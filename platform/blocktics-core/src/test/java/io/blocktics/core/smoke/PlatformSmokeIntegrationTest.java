@@ -827,9 +827,9 @@ class PlatformSmokeIntegrationTest {
         MockHttpSession session = loginAdmin();
         assertThat(widgetHtml("/admin/dashboard", session)).contains("hx-get=\"/admin/monitoring/card\"")
             .doesNotContain("hx-get=\"/admin/dashboard/health\"");
-        assertThat(widgetHtml("/admin/monitoring/card", session)).contains("Encendido", "Hilos bloqueados");
+        assertThat(widgetHtml("/admin/monitoring/card", session)).contains("Encendido", "Hilos bloqueados", "stroke-dasharray");
         assertThat(widgetHtml("/admin/monitoring", session))
-            .contains("Base de datos · funciona", "Núcleo de BlockTics", "Conexiones a la base de datos", "monitoring.js");
+            .contains("Base de datos · funciona", "Núcleo de BlockTics", "Conexiones a la base", "monitoring.js");
         assertThat(widgetHtml("/admin/monitoring/detail", session)).contains("Por aplicación").doesNotContain("admin-sidebar", "monitoring.js");
         for (String path : List.of("", "/card", "/detail")) {
             mockMvc.perform(get("/admin/monitoring" + path).with(user("admin-prueba").roles("ADMIN")))

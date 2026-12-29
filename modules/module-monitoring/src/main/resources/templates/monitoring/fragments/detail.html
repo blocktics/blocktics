@@ -20,55 +20,40 @@
         </ul>
     </section>
 
-    <section aria-label="Recursos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div class="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">CPU de BlockTics</h2>
-            <p class="text-2xl font-bold text-gray-900" th:text="${fmt.percent(res.appCpuPercent())}">4 %</p>
-            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.appCpuPercent()}" aria-label="CPU de BlockTics"></progress>
-            <p class="text-xs text-gray-500 mt-1">
-                <span th:text="${res.processors()} + (${res.processors()} == 1 ? ' procesador' : ' procesadores')">8 procesadores</span><th:block
-                    th:if="${res.serverCpuPercent() != null}"> · servidor en total: <span th:text="${res.serverCpuPercent()} + ' %'">20 %</span></th:block>
-            </p>
-        </div>
-        <div class="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">Memoria de BlockTics</h2>
-            <p class="text-2xl font-bold text-gray-900"
-               th:text="${fmt.bytes(res.processMemory() != null ? res.processMemory() : res.heap().used())}">620 MB</p>
-            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.heap().percent()}" aria-label="Memoria de datos de Java"></progress>
-            <p class="text-xs text-gray-500 mt-1"
-               th:text="'Datos de Java: ' + ${fmt.bytes(res.heap().used())} + ' de ' + ${fmt.bytes(res.heap().max())} + ' permitidos'">Datos de Java: 300 MB de 2 GB permitidos</p>
-        </div>
-        <div class="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">Memoria del servidor</h2>
-            <p class="text-2xl font-bold text-gray-900" th:text="${res.serverMemory().percent()} + ' %'">40 %</p>
-            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.serverMemory().percent()}" aria-label="Memoria del servidor"></progress>
-            <p class="text-xs text-gray-500 mt-1"
-               th:text="${fmt.bytes(res.serverMemory().used())} + ' de ' + ${fmt.bytes(res.serverMemory().max())}">12 GB de 32 GB</p>
-        </div>
-        <div class="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">Disco</h2>
-            <p class="text-2xl font-bold text-gray-900" th:text="${res.disk().percent()} + ' %'">40 %</p>
-            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.disk().percent()}" aria-label="Disco"></progress>
-            <p class="text-xs text-gray-500 mt-1"
-               th:text="${fmt.bytes(res.disk().used())} + ' de ' + ${fmt.bytes(res.disk().max())}">50 GB de 200 GB</p>
-        </div>
-        <div th:if="${res.database() != null}" class="bg-white rounded-xl border border-gray-200 p-5" th:with="db=${res.database()}">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">Conexiones a la base de datos</h2>
-            <p class="text-2xl font-bold text-gray-900" th:text="${db.active()} + ' en uso'">1 en uso</p>
-            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" th:max="${db.max()}" th:value="${db.active()}" aria-label="Conexiones a la base de datos"></progress>
-            <p class="text-xs text-gray-500 mt-1"
-               th:text="'Máximo ' + ${db.max()} + ' · ' + ${db.idle()} + ' libres · ' + ${db.waiting()} + ' en espera'">Máximo 10 · 2 libres · 0 en espera</p>
-        </div>
-        <div class="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 class="text-sm font-medium text-gray-500 mb-1">Hilos</h2>
-            <p class="text-2xl font-bold" th:classappend="${overview.blockedThreads() > 0 ? 'text-amber-700' : 'text-gray-900'}"
-               th:text="${overview.blockedThreads()} + (${overview.blockedThreads()} == 1 ? ' bloqueado' : ' bloqueados')">0 bloqueados</p>
-            <p class="text-xs text-gray-500 mt-1"
-               th:text="${threads.live()} + ' de plataforma: ' + ${threads.runnable()} + ' activos y ' + ${threads.waiting()} + ' en espera'">40 de plataforma: 10 activos y 30 en espera</p>
-            <p class="text-xs text-gray-500"
-               th:text="'Virtuales: ' + ${threads.virtualRunning()} + ' trabajando y ' + ${threads.virtualQueued()} + ' en cola'">Virtuales: 1 trabajando y 0 en cola</p>
+    <section aria-label="Recursos" class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div th:each="g : ${charts.gauges()}" class="bg-white rounded-xl border border-gray-200 p-4">
+            <span th:replace="~{monitoring/fragments/charts :: gauge(${g})}"></span>
         </div>
     </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-requests">
+            <h2 id="monitoring-requests" class="text-sm font-semibold text-gray-700 mb-3">Peticiones por aplicación</h2>
+            <div th:replace="~{monitoring/fragments/charts :: donut(${charts.requestsByApp()}, 'peticiones')}"></div>
+        </section>
+        <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-times">
+            <h2 id="monitoring-times" class="text-sm font-semibold text-gray-700 mb-3">Tiempo medio de respuesta</h2>
+            <ul class="space-y-3 text-sm" th:with="bars=${charts.responseTimes()}">
+                <li th:each="b : ${bars}">
+                    <span class="flex justify-between gap-3">
+                        <span class="text-gray-700" th:text="${b.name()}">CMS</span>
+                        <span class="font-medium text-gray-900 whitespace-nowrap" th:text="${fmt.millis(b.millis())}">35 ms</span>
+                    </span>
+                    <svg viewBox="0 0 100 4" preserveAspectRatio="none" class="block w-full h-2 mt-1 rounded-full" aria-hidden="true">
+                        <rect width="100" height="4" fill="#e5e7eb"/>
+                        <rect height="4" fill="#2563eb" th:attr="width=${b.percent()}"/>
+                    </svg>
+                </li>
+                <li th:if="${#lists.isEmpty(bars)}" class="text-gray-500">Todavía no hay datos.</li>
+            </ul>
+        </section>
+        <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-threads">
+            <h2 id="monitoring-threads" class="text-sm font-semibold text-gray-700 mb-3">Hilos</h2>
+            <div th:replace="~{monitoring/fragments/charts :: donut(${charts.threads()}, 'hilos')}"></div>
+            <p class="text-xs text-gray-500 mt-3"
+               th:text="'Virtuales, aparte: ' + ${threads.virtualRunning()} + ' trabajando y ' + ${threads.virtualQueued()} + ' en cola'">Virtuales, aparte: 1 trabajando y 0 en cola</p>
+        </section>
+    </div>
 
     <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-apps">
         <h2 id="monitoring-apps" class="text-sm font-semibold text-gray-700">Por aplicación</h2>

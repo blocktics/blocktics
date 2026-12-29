@@ -13,33 +13,31 @@
         </span>
         <span class="text-sm font-medium text-brand-700">Ver detalle →</span>
     </span>
-    <span class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <span class="block">
-            <span class="block text-xs text-gray-500">Encendido</span>
-            <span class="block text-lg font-bold text-gray-900" th:text="${fmt.duration(res.uptime())}">3 días 4 h</span>
+    <span class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-center">
+        <span class="grid grid-cols-3 lg:col-span-3 gap-3 sm:gap-4 items-start">
+            <th:block th:each="g : ${charts.summary()}">
+                <span th:replace="~{monitoring/fragments/charts :: gauge(${g})}"></span>
+            </th:block>
         </span>
-        <span class="block">
-            <span class="block text-xs text-gray-500">CPU</span>
-            <span class="block text-lg font-bold text-gray-900" th:text="${fmt.percent(res.appCpuPercent())}">4 %</span>
-        </span>
-        <span class="block">
-            <span class="block text-xs text-gray-500">Memoria</span>
-            <span class="block text-lg font-bold text-gray-900"
-                  th:text="${fmt.bytes(res.processMemory() != null ? res.processMemory() : res.heap().used())}">620 MB</span>
-        </span>
-        <span class="block">
-            <span class="block text-xs text-gray-500">Peticiones en curso</span>
-            <span class="block text-lg font-bold text-gray-900" th:text="${#lists.size(overview.activeRequests())}">0</span>
-        </span>
-        <span class="block">
-            <span class="block text-xs text-gray-500">Apps con errores (1 h)</span>
-            <span class="block text-lg font-bold" th:with="n=${overview.appsWithRecentErrors()}"
-                  th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
-        </span>
-        <span class="block">
-            <span class="block text-xs text-gray-500">Hilos bloqueados</span>
-            <span class="block text-lg font-bold" th:with="n=${overview.blockedThreads()}"
-                  th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
+        <span class="grid grid-cols-2 lg:col-span-2 gap-4">
+            <span class="block">
+                <span class="block text-xs text-gray-500">Encendido</span>
+                <span class="block text-lg font-bold text-gray-900" th:text="${fmt.duration(res.uptime())}">0</span>
+            </span>
+            <span class="block">
+                <span class="block text-xs text-gray-500">Peticiones en curso</span>
+                <span class="block text-lg font-bold text-gray-900" th:text="${#lists.size(overview.activeRequests())}">0</span>
+            </span>
+            <span class="block">
+                <span class="block text-xs text-gray-500">Apps con errores (1 h)</span>
+                <span class="block text-lg font-bold" th:with="n=${overview.appsWithRecentErrors()}"
+                      th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
+            </span>
+            <span class="block">
+                <span class="block text-xs text-gray-500">Hilos bloqueados</span>
+                <span class="block text-lg font-bold" th:with="n=${overview.blockedThreads()}"
+                      th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
+            </span>
         </span>
     </span>
 </a>

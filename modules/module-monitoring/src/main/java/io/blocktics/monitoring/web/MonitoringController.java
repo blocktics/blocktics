@@ -1,6 +1,7 @@
 package io.blocktics.monitoring.web;
 
 import io.blocktics.monitoring.service.MonitoringService;
+import io.blocktics.monitoring.service.MonitoringService.OverviewDto;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -38,8 +39,11 @@ public class MonitoringController {
     }
 
     private String fill(Model model, String view) {
-        model.addAttribute("overview", monitoring.overview());
-        model.addAttribute("fmt", new MonitoringFormat());
+        OverviewDto overview = monitoring.overview();
+        MonitoringFormat fmt = new MonitoringFormat();
+        model.addAttribute("overview", overview);
+        model.addAttribute("fmt", fmt);
+        model.addAttribute("charts", new MonitoringCharts(overview, fmt));
         return view;
     }
 }

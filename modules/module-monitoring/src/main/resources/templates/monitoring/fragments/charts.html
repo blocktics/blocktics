@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Velocímetro: media circunferencia de 100 unidades; la marca señala el 90 %, donde el estado pide atención -->
+<span th:fragment="gauge(g)" class="block text-center">
+    <span class="flex min-h-10 items-end justify-center text-sm leading-5 font-medium text-gray-500 xl:min-h-0" th:text="${g.title()}">CPU</span>
+    <svg viewBox="0 0 120 68" class="block w-full max-w-[11rem] mx-auto mt-2" aria-hidden="true">
+        <path d="M12 60 A48 48 0 0 1 108 60" fill="none" stroke="#e5e7eb" stroke-width="11" pathLength="100"/>
+        <path d="M12 60 A48 48 0 0 1 108 60" fill="none" stroke-width="11" pathLength="100"
+              th:attr="stroke=${g.color()},stroke-dasharray=${g.percent() + ' 200'}"/>
+        <line x1="5" y1="60" x2="19" y2="60" stroke="#6b7280" stroke-width="1.5" transform="rotate(162 60 60)"/>
+        <line x1="60" y1="60" x2="25" y2="60" stroke="#111827" stroke-width="2.5" stroke-linecap="round"
+              th:attr="transform=${'rotate(' + (g.percent() * 1.8) + ' 60 60)'}"/>
+        <circle cx="60" cy="60" r="4.5" fill="#111827"/>
+    </svg>
+    <span class="block text-xl sm:text-2xl font-bold text-gray-900" th:text="${g.value()}">4 %</span>
+    <span th:if="${g.warning() != null}" class="block text-xs font-semibold text-gray-900" th:text="${'⚠ ' + g.warning()}">⚠ Alto</span>
+    <span class="block text-xs text-gray-500 mt-1" th:text="${g.detail()}">8 procesadores</span>
+</span>
+
+<!-- Dona con el total en el centro y su leyenda con cifras -->
+<div th:fragment="donut(d, unit)" class="flex flex-wrap items-center justify-center gap-5">
+    <svg viewBox="0 0 120 120" class="w-36 h-36 flex-shrink-0" aria-hidden="true">
+        <circle cx="60" cy="60" r="46" fill="none" stroke="#e5e7eb" stroke-width="16"/>
+        <!-- Cada parte deja un hueco de una unidad, salvo si está sola o es demasiado fina -->
+        <circle th:each="s : ${d.slices()}" cx="60" cy="60" r="46" fill="none" stroke-width="16" pathLength="100"
+                transform="rotate(-90 60 60)"
+                th:attr="stroke=${s.color()},stroke-dasharray=${(#lists.size(d.slices()) > 1 and s.percent() > 2 ? s.percent() - 1 : s.percent()) + ' 200'},stroke-dashoffset=${0 - s.start()}">
+            <title th:text="${s.name() + ': ' + s.value()}">CMS: 10</title>
+        </circle>
+        <text x="60" y="62" text-anchor="middle" font-size="22" font-weight="700" fill="#111827" th:text="${d.total()}">120</text>
+        <text x="60" y="77" text-anchor="middle" font-size="10" fill="#6b7280" th:text="${unit}">peticiones</text>
+    </svg>
+    <ul class="flex-1 min-w-[9rem] space-y-1.5 text-sm">
+        <li th:each="s : ${d.slices()}" class="flex items-center gap-2">
+            <svg viewBox="0 0 10 10" class="w-2.5 h-2.5 flex-shrink-0" aria-hidden="true"><rect width="10" height="10" rx="2" th:attr="fill=${s.color()}"/></svg>
+            <span class="min-w-0 flex-1 text-gray-700" th:text="${s.name()}">CMS</span>
+            <span class="font-medium text-gray-900" th:text="${s.value()}">80</span>
+        </li>
+        <li th:if="${d.total() == 0}" class="text-gray-500">Todavía no hay datos.</li>
+    </ul>
+</div>
+
+</body>
+</html>
