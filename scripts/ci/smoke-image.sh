@@ -25,7 +25,7 @@ limpiar() {
 sed -e "s|^PROJECT_NAME=.*|PROJECT_NAME=$NAME|" -e "s|^APP_PORT=.*|APP_PORT=$PORT|" \
     -e "s|^BLOCKTICS_CORE_IMAGE=.*|BLOCKTICS_CORE_IMAGE=$IMAGE|" \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
-    -e "s|^BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=.*|BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=Kx9!$(openssl rand -hex 8)Wq|" \
+    -e "s|^BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=.*|BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=Kx9!$(openssl rand -hex 8 | tr 123abc 456def)Wq|" \
     docker/.env.example > docker/.env
 trap limpiar EXIT
 
@@ -44,6 +44,8 @@ for i in $(seq 1 60); do
 done
 curl -fsS "http://localhost:$PORT/public/mi-proyecto/inicio" | grep "Tu sitio ya está en marcha" >/dev/null || { echo "La portada no se publicó"; exit 1; }
 [ "$(curl -fsS "http://localhost:$PORT/extensions/smoke.js")" = smoke-static ] || { echo "No se sirven los estáticos"; exit 1; }
+SUPER=$("${C[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -Atc "$0"' "SELECT count(*) FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id WHERE u.username = 'admin' AND u.status = 'ACTIVE' AND r.name = 'SUPER_ADMIN'")
+[ "$SUPER" = 1 ] || { echo "La instalación no dejó un SUPER_ADMIN utilizable"; exit 1; }
 "${C[@]}" exec -T app sh -c 'touch /app/plugins/enabled/.w && rm /app/plugins/enabled/.w && cat /app/secrets/jwt-private.pem /app/secrets/media-s3-secret-key >/dev/null'
 [ "$("${C[@]}" ps --status running --services | sort | paste -sd' ' -)" = "app postgres redis seaweedfs" ] || { echo "Falta algún servicio:"; "${C[@]}" ps -a; exit 1; }
 echo "OK: $IMAGE arranca un workspace nuevo"

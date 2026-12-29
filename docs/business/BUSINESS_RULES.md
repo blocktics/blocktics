@@ -237,6 +237,13 @@ Los IDs son referenciales: `AGENTS.md`, el código y las pruebas los citan.
 - Config: `blocktics.setup.token` (`BLOCKTICS_SETUP_TOKEN`)
 - Estado: activa
 
+**RULE-SETUP-002 — Primer SUPER_ADMIN de una instalación desde archivos**
+- Source: `HeadlessInitializerRunner`, `SetupService.provisionFirstAdmin` (module-site-initializer)
+- Rule: La cuenta `blocktics.initializer.admin-*` recibe el rol `SUPER_ADMIN`; si no existe, se crea
+- Rule: Solo mientras todas las cuentas sean las de las migraciones y conserven su contraseña de relleno. En una instalación en uso no cambia roles
+- Rule: La contraseña debe cumplir la política; si no, la instalación se detiene con el motivo y no crea nada
+- Estado: activa
+
 ---
 
 ## DOMAIN: Jerarquía multi-tenant

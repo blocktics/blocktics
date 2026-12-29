@@ -286,6 +286,89 @@ public class SetupService {
     }
 
     /**
+     * Convierte la cuenta configurada en el workspace en el SUPER_ADMIN de una instalación nueva (RULE-SETUP-002).
+     *
+     * <p>Las migraciones dejan una instancia activa y cuentas con contraseña de relleno, así que la provisión desde
+     * archivos no pasa por {@link #executeSetup(SetupForm)}: sin este paso nadie podría administrar la plataforma. Solo
+     * actúa mientras nunca hubo un administrador utilizable; después, los roles los decide quien administra.</p>
+     *
+     * @return {@code true} si creó el administrador
+     */
+    public boolean provisionFirstAdmin(SetupForm form) {
+        if (isBlank(form.getAdminUsername()) || isBlank(form.getAdminPassword())) {
+            return false;
+        }
+        setupLock.lock();
+        try {
+            // La transacción va dentro del lock, igual que en el asistente: nadie entra antes del commit
+            boolean created = Boolean.TRUE.equals(transactionTemplate.execute(status -> createFirstAdmin(form)));
+            if (created) {
+                wizardClosed.set(true);
+            }
+            return created;
+        } finally {
+            setupLock.unlock();
+        }
+    }
+
+    private boolean createFirstAdmin(SetupForm form) {
+        if (!isPristine()) {
+            return false;
+        }
+        Instance instance = instanceRepository.findAll().stream()
+                .filter(i -> i.getStatus() == Instance.InstanceStatus.ACTIVE)
+                .findFirst()
+                .orElse(null);
+        if (instance == null) {
+            return false;
+        }
+        validateAdminPassword(form.getAdminPassword());
+
+        String username = form.getAdminUsername().trim();
+        User admin = userRepository.findAll().stream()
+                .filter(u -> username.equalsIgnoreCase(u.getUsername()))
+                .findFirst()
+                .orElseGet(() -> newAdmin(username, form, instance));
+        if (!isBlank(form.getAdminEmail())) {
+            admin.setEmail(form.getAdminEmail().trim().toLowerCase());
+        }
+        admin.setPasswordHash(passwordEncoder.encode(form.getAdminPassword()));
+        admin.setStatus(User.UserStatus.ACTIVE);
+        List<Role> roles = new ArrayList<>(admin.getRoles() != null ? admin.getRoles() : List.of());
+        if (roles.stream().noneMatch(role -> "SUPER_ADMIN".equals(role.getName()))) {
+            roles.add(resolveSuperAdminRole());
+        }
+        admin.setRoles(roles);
+        admin = userRepository.save(admin);
+        if (instance.getOwner() == null) {
+            instance.setOwner(admin);
+            instanceRepository.save(instance);
+        }
+        log.info("Instalación nueva: '{}' es el SUPER_ADMIN de la plataforma", username);
+        return true;
+    }
+
+    private User newAdmin(String username, SetupForm form, Instance instance) {
+        if (isBlank(form.getAdminEmail())) {
+            throw new IllegalStateException(
+                    "Propiedad obligatoria faltante para crear el administrador: blocktics.initializer.admin-email");
+        }
+        User admin = new User();
+        admin.setUsername(username);
+        admin.setFirstName("Admin");
+        admin.setLastName(!isBlank(form.getOrganizationName()) ? form.getOrganizationName().trim() : instance.getName());
+        admin.setInstance(instance);
+        admin.setOrganizationId(resolveExistingOrganizationId(null));
+        admin.setLocale(!isBlank(form.getLocale()) ? form.getLocale() : "es-CO");
+        admin.setTimezone(!isBlank(form.getTimezone()) ? form.getTimezone() : "America/Bogota");
+        return admin;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    /**
      * Ejecuta los {@link SiteInitializerHandler} aún pendientes contra la instancia activa existente.
      * Permite provisionar un Site Initializer declarativo de workspace aunque Flyway haya creado
      * la instancia/organización por defecto en la migración inicial. Es idempotente vía

@@ -59,6 +59,7 @@ public class HeadlessInitializerRunner implements CommandLineRunner {
         List<String> sites = manifest.sites() != null ? manifest.sites() : List.of();
 
         if (setupService.isAlreadySetup()) {
+            setupService.provisionFirstAdmin(form);
             if (initializerDir != null && Files.isDirectory(initializerDir)) {
                 log.info("Sistema ya inicializado — verificando Site Initializers pendientes en {}", initializerDir);
                 setupService.runPendingInitializers(form, initializerDir, attributes, sites);

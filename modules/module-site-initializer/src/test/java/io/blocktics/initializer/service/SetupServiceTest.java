@@ -382,6 +382,77 @@ class SetupServiceTest {
         assertThatThrownBy(() -> service.executeWizardSetup(form)).isInstanceOf(IllegalStateException.class);
     }
 
+    private static SetupForm workspaceAdmin(String username) {
+        SetupForm form = new SetupForm();
+        form.setAdminUsername(username);
+        form.setAdminEmail("Ana@sitio.example.com");
+        form.setAdminPassword("StrongPass!2026");
+        return form;
+    }
+
+    private void canSaveASuperAdmin() {
+        when(roleRepository.findByNameAndInstanceIdIsNull("SUPER_ADMIN"))
+                .thenReturn(Optional.of(Role.builder().name("SUPER_ADMIN").build()));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passwordEncoder.encode("StrongPass!2026")).thenReturn("encoded-hash");
+    }
+
+    @Test
+    void workspaceAdminBecomesTheFirstSuperAdminOnlyOnce() {
+        Instance seeded = seededInstance();
+        User admin = account("admin", PLACEHOLDER);
+        admin.setRoles(List.of(Role.builder().name("ADMIN").build()));
+        User superadmin = account("superadmin", PLACEHOLDER);
+        database(List.of(seeded), admin, superadmin);
+        canSaveASuperAdmin();
+
+        SetupService service = createService(List.of());
+        assertThat(service.provisionFirstAdmin(workspaceAdmin("admin"))).isTrue();
+
+        assertThat(admin.getRoles()).extracting(Role::getName).containsExactly("ADMIN", "SUPER_ADMIN");
+        assertThat(admin.getStatus()).isEqualTo(User.UserStatus.ACTIVE);
+        assertThat(admin.getPasswordHash()).isEqualTo("encoded-hash");
+        assertThat(admin.getEmail()).isEqualTo("ana@sitio.example.com");
+        assertThat(seeded.getOwner()).isSameAs(admin);
+        assertThat(superadmin.getPasswordHash()).isEqualTo(PLACEHOLDER);
+        assertThat(service.isPristine()).isFalse();
+        assertThat(service.provisionFirstAdmin(workspaceAdmin("admin"))).isFalse();
+        verify(userRepository, times(1)).save(any(User.class));
+    }
+
+    @Test
+    void workspaceAdminWithAnotherUsernameIsCreated() {
+        Instance seeded = seededInstance();
+        database(List.of(seeded), account("admin", PLACEHOLDER));
+        canSaveASuperAdmin();
+
+        assertThat(createService(List.of()).provisionFirstAdmin(workspaceAdmin("ana"))).isTrue();
+
+        User ana = seeded.getOwner();
+        assertThat(ana.getUsername()).isEqualTo("ana");
+        assertThat(ana.getInstance()).isSameAs(seeded);
+        assertThat(ana.getRoles()).extracting(Role::getName).containsExactly("SUPER_ADMIN");
+    }
+
+    @Test
+    void installationInUseNeverGetsANewSuperAdmin() {
+        database(List.of(seededInstance()), account("admin", "hash-propio"), account("superadmin", PLACEHOLDER));
+        assertThat(createService(List.of()).provisionFirstAdmin(workspaceAdmin("admin"))).isFalse();
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void weakWorkspacePasswordStopsTheInstallation() throws Exception {
+        database(List.of(seededInstance()), account("admin", PLACEHOLDER));
+        doThrow(new PasswordPolicyService.PasswordValidationException("débil"))
+                .when(passwordPolicyService).validatePassword("StrongPass!2026");
+        SetupService service = createService(List.of());
+        assertThatThrownBy(() -> service.provisionFirstAdmin(workspaceAdmin("admin")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("débil");
+        verify(userRepository, never()).save(any(User.class));
+        assertThat(service.isPristine()).isTrue();
+    }
+
     @Test
     void failedCommitLeavesTheWizardOpenToRetry() {
         Instance seeded = seededInstance();

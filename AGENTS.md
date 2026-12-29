@@ -148,6 +148,8 @@ SETUP — module-site-initializer
   RULE-SETUP-001  /setup solo se abre si nunca hubo un administrador utilizable y con el código
                   de instalación (mínimo 16 caracteres). Sin código permanece cerrado
                   Config: blocktics.setup.token (BLOCKTICS_SETUP_TOKEN)
+  RULE-SETUP-002  La instalación desde archivos deja la cuenta blocktics.initializer.admin-* como
+                  SUPER_ADMIN, solo si nunca hubo un administrador utilizable
 
 MONITOR — module-monitoring
   RULE-MONITOR-001  Tarjeta y pantalla de monitoreo solo para SUPER_ADMIN. Los errores guardan tipo y ruta declarada,
