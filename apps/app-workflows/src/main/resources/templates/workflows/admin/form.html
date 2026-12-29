@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${isNew} ? 'Workflow Studio — Nuevo Flujo' : 'Workflow Studio — ' + ${workflow.name}">Workflow Studio</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+
+    <div th:if="${successMessage}" class="mb-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-700" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700" th:text="${errorMessage}"></div>
+
+    <!-- Pasos iniciales serializados sin th:inline="javascript" -->
+    <textarea id="initial-steps-json" class="hidden" th:text="${initialStepsJson}"></textarea>
+
+    <form id="workflowForm"
+          method="post"
+          th:action="${isNew} ? @{/admin/workflows/new} : @{'/admin/workflows/' + ${workflow.id} + '/edit'}"
+          x-data="workflowStudio()"
+          @submit="beforeSubmit($event)"
+          class="space-y-4">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <input type="hidden" name="stepsJson" :value="stepsJsonPayload"/>
+        <input type="hidden" name="category" th:value="${workflow.category != null ? workflow.category : 'STANDARD'}"/>
+        <input type="hidden" name="description" th:value="${workflow.description}"/>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- DECK HEADER                                                         -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <header class="bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                <a th:href="@{/admin/workflows}"
+                   class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                   title="Volver a Flujos de Trabajo">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                </a>
+                <div class="min-w-0 flex-1 max-w-md">
+                    <input id="wf-name" type="text" name="name" th:value="${workflow.name}" required
+                           placeholder="Nombre del flujo..."
+                           class="w-full text-base font-bold text-gray-900 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-indigo-500 focus:outline-none px-0 py-0.5"/>
+                    <div class="flex items-center gap-2 mt-0.5 text-xs text-gray-400">
+                        <span class="font-mono">/w/</span>
+                        <input id="wf-slug" type="text" name="slug" th:value="${workflow.slug}" required
+                               placeholder="slug-del-flujo"
+                               class="font-mono text-xs text-indigo-600 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-indigo-500 focus:outline-none px-0 py-0 w-44"/>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Segmented Toggle -->
+            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
+                <button type="button" @click="activeMode = 'design'"
+                        :class="activeMode === 'design' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors">
+                    Diseño
+                </button>
+                <button type="button" @click="activeMode = 'connections'"
+                        :class="activeMode === 'connections' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors">
+                    Conexiones
+                </button>
+                <button type="button" @click="activeMode = 'diagram'"
+                        :class="activeMode === 'diagram' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors">
+                    Diagrama
+                </button>
+                <button type="button" @click="startSimulation()"
+                        :class="activeMode === 'simulate' ? 'bg-indigo-600 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors">
+                    ▶ Simular
+                </button>
+            </div>
+
+            <!-- Estado + Exportar + Guardar -->
+            <div class="flex items-center gap-2">
+                <select name="status" class="px-2.5 py-1.5 text-xs font-semibold border border-gray-300 rounded-lg bg-white text-gray-700">
+                    <option value="DRAFT" th:selected="${workflow.status != null and workflow.status.name() == 'DRAFT'}">Borrador</option>
+                    <option value="PUBLISHED" th:selected="${workflow.status != null and workflow.status.name() == 'PUBLISHED'}">Publicado</option>
+                    <option value="ARCHIVED" th:selected="${workflow.status != null and workflow.status.name() == 'ARCHIVED'}">Archivado</option>
+                </select>
+                <button type="button" @click="downloadStudioJson()"
+                        class="px-2.5 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Exportar JSON
+                </button>
+                <button type="submit"
+                        class="px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                    Guardar
+                </button>
+            </div>
+        </header>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- MODO 1: DISEÑO (Deck lateral + Stage WYSIWYG + Columna derecha)     -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <div x-show="activeMode === 'design'" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- COLUMNA IZQUIERDA: DECK DE PANTALLAS Y PASOS LÓGICOS (sin overflow-hidden para no recortar el menú) -->
+            <aside class="lg:col-span-3 bg-white border border-gray-200 rounded-xl shadow-xs overflow-visible">
+                <div class="px-3.5 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/70 rounded-t-xl">
+                    <div>
+                        <h2 class="text-xs font-bold text-gray-800 uppercase tracking-wider">Pasos (<span x-text="steps.length"></span>)</h2>
+                        <p class="text-[10px] text-gray-400">Arrastra para reordenar</p>
+                    </div>
+                    <div class="relative">
+                        <button type="button" @click="showAddMenu = !showAddMenu"
+                                class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                            + Añadir
+                        </button>
+
+                        <!-- Menú desplegable amplio y scrollable (nunca se recorta) -->
+                        <div x-show="showAddMenu"
+                             x-transition
+                             @click.away="showAddMenu = false"
+                             class="absolute left-0 lg:left-auto lg:right-0 mt-2 w-72 max-h-[72vh] overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-2xl py-2 z-50">
+                            <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                                Pantallas (Usuario)
+                            </div>
+                            <template x-for="st in screenCatalogItems" :key="st.id">
+                                <button type="button" @click="addCatalogStep(st.id)"
+                                        class="w-full px-3 py-2 text-left hover:bg-indigo-50/70 flex items-start gap-2.5 transition-colors">
+                                    <span class="w-6 h-6 shrink-0 rounded-md border text-xs flex items-center justify-center mt-0.5"
+                                          :class="st.color" x-text="st.badge"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-gray-800" x-text="st.label"></div>
+                                        <div class="text-[10px] text-gray-500 leading-tight" x-text="st.desc"></div>
+                                    </div>
+                                </button>
+                            </template>
+
+                            <div class="my-1.5 border-t border-gray-100"></div>
+                            <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-600">
+                                Pasos Lógicos y Automatización
+                            </div>
+                            <template x-for="st in logicCatalogItems" :key="st.id">
+                                <button type="button" @click="addCatalogStep(st.id)"
+                                        class="w-full px-3 py-2 text-left hover:bg-violet-50/70 flex items-start gap-2.5 transition-colors">
+                                    <span class="w-6 h-6 shrink-0 rounded-md border text-xs flex items-center justify-center mt-0.5"
+                                          :class="st.color" x-text="st.badge"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-gray-800" x-text="st.label"></div>
+                                        <div class="text-[10px] text-gray-500 leading-tight" x-text="st.desc"></div>
+                                    </div>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-2.5 space-y-2 max-h-[640px] overflow-y-auto">
+                    <template x-for="(step, idx) in steps" :key="step._uid">
+                        <div draggable="true"
+                             @dragstart="onStepDragStart(idx)"
+                             @dragover.prevent
+                             @drop="onStepDrop(idx)"
+                             @click="selectStep(idx)"
+                             :class="selectedStepIndex === idx ? 'border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-100' : 'border-gray-200 bg-white hover:border-gray-300'"
+                             class="rounded-xl border p-2.5 cursor-pointer transition-all group">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-start gap-2 min-w-0">
+                                    <span class="w-5 h-5 shrink-0 rounded-md bg-gray-100 text-gray-600 text-[10px] font-bold flex items-center justify-center mt-0.5"
+                                          x-text="idx + 1"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-gray-900 truncate" x-text="step.title"></div>
+                                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                            <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold"
+                                                  :class="stepMeta(step).color"
+                                                  x-text="stepMeta(step).short"></span>
+                                            <span x-show="step.objectBinding && step.objectBinding.objectCode"
+                                                  class="px-1.5 py-0.5 rounded border text-[9px] font-bold bg-teal-50 text-teal-700 border-teal-200"
+                                                  x-text="'DB: ' + step.objectBinding.objectCode"></span>
+                                            <span x-show="step.fields.length > 0" class="text-[10px] text-gray-400"
+                                                  x-text="step.fields.length + ' campo(s)'"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-0.5 opacity-70 group-hover:opacity-100" @click.stop>
+                                    <button type="button" @click="openScreenSettings(idx)" class="p-1 text-[11px] text-gray-400 hover:text-indigo-600" title="Configuración de pantalla">⚙</button>
+                                    <button type="button" @click="duplicateStep(idx)" class="p-1 text-[11px] text-gray-400 hover:text-indigo-600" title="Duplicar">⧉</button>
+                                    <button type="button" @click="removeStep(idx)" class="p-1 text-[11px] text-gray-400 hover:text-red-600" title="Eliminar">✕</button>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-1.5 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-400">
+                                <span class="truncate">→ <span class="text-gray-600 font-medium" x-text="targetLabel(step.onSuccess)"></span></span>
+                                <span x-show="step.rules.length > 0" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold"
+                                      x-text="step.rules.length + ' regla(s)'"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </aside>
+
+            <!-- COLUMNA CENTRAL: STAGE WYSIWYG LIMPIO -->
+            <section class="lg:col-span-5" x-show="currentStep">
+                <div class="bg-slate-100/80 border border-gray-200 rounded-2xl p-5 min-h-[580px] flex flex-col justify-center">
+                    <template x-if="currentStep">
+                        <div @dragover.prevent="isStageDragOver = true"
+                             @dragleave="isStageDragOver = false"
+                             @drop="onStageDrop($event, null)"
+                             :class="isStageDragOver ? 'ring-2 ring-indigo-400 border-indigo-400' : 'border-gray-200'"
+                             class="bg-white border rounded-2xl shadow-sm p-6 space-y-5 transition-all">
+
+                            <!-- Encabezado editable + botón engranaje ⚙ para configuración de pantalla -->
+                            <div class="space-y-1 border-b border-gray-100 pb-4">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                                              :class="stepMeta(currentStep).color"
+                                              x-text="stepMeta(currentStep).label"></span>
+                                        <span x-show="currentStep.objectBinding && currentStep.objectBinding.objectCode"
+                                              class="px-2 py-0.5 rounded-full border text-[10px] font-bold bg-teal-50 text-teal-700 border-teal-200"
+                                              x-text="'DB: ' + currentStep.objectBinding.objectCode + ' (' + currentStep.objectBinding.operation + ')'"></span>
+                                        <span class="text-[11px] text-gray-400 font-mono" x-text="'Paso ' + (selectedStepIndex + 1) + ' de ' + steps.length"></span>
+                                    </div>
+                                    <button type="button"
+                                            @click="openScreenSettings()"
+                                            :class="rightPanel === 'screen' ? 'bg-indigo-100 text-indigo-700 border-indigo-300' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-800'"
+                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-medium transition-colors"
+                                            title="Configuración de pantalla">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        </svg>
+                                        <span>Configurar</span>
+                                    </button>
+                                </div>
+                                <input type="text" x-model="currentStep.title" @input="syncPayload()"
+                                       class="w-full text-xl font-bold text-gray-900 bg-transparent border-0 focus:outline-none focus:ring-0 p-0"
+                                       placeholder="Título de la pantalla"/>
+                                <input type="text" x-model="currentStep.subtitle" @input="syncPayload()"
+                                       class="w-full text-sm text-gray-500 bg-transparent border-0 focus:outline-none focus:ring-0 p-0"
+                                       placeholder="Subtítulo o descripción..."/>
+                            </div>
+
+                            <!-- STAGE PARA SCREEN_MESSAGE -->
+                            <div x-show="currentStep.stepType === 'SCREEN_MESSAGE'" class="space-y-2">
+                                <textarea x-model="currentStep.message" @input="syncPayload()" rows="6"
+                                          placeholder="Escribe el mensaje o aviso que verá el usuario..."
+                                          class="w-full px-3.5 py-2.5 text-sm text-gray-700 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"></textarea>
+                            </div>
+
+                            <!-- STAGE PARA PASOS LÓGICOS (ACTION_LOGIC) -->
+                            <div x-show="currentStep.stepType === 'ACTION_LOGIC'" class="space-y-4">
+                                <!-- Condición / Bifurcación -->
+                                <div x-show="currentStep.logicKind === 'condition'"
+                                     class="p-4 rounded-xl bg-violet-50 border border-violet-200 space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold text-violet-900">Reglas de Bifurcación (<span x-text="currentStep.rules.length"></span>)</span>
+                                        <button type="button" @click="activeMode = 'connections'"
+                                                class="text-xs font-semibold text-violet-700 hover:underline">Editar reglas →</button>
+                                    </div>
+                                    <div x-show="currentStep.rules.length === 0" class="text-xs text-violet-700/80">
+                                        Sin reglas aún. Agrega reglas condicionales en <strong>Conexiones</strong> para ramificar según los datos capturados.
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <template x-for="r in currentStep.rules" :key="r._uid">
+                                            <div class="px-3 py-1.5 rounded-lg bg-white border border-violet-200 text-xs flex items-center justify-between">
+                                                <span class="font-mono text-gray-700" x-text="r.field + ' ' + r.operator + ' ' + r.value"></span>
+                                                <span class="font-semibold text-violet-700" x-text="'→ ' + targetLabel(r.target)"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Webhook / API -->
+                                <div x-show="currentStep.logicKind === 'webhook'" class="p-4 rounded-xl bg-fuchsia-50/70 border border-fuchsia-200 space-y-3">
+                                    <div class="grid grid-cols-4 gap-2">
+                                        <div>
+                                            <label class="block text-[11px] font-semibold text-gray-700 mb-1">Método</label>
+                                            <select x-model="currentStep.logicConfig.method" @change="syncPayload()"
+                                                    class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                                <option value="POST">POST</option>
+                                                <option value="GET">GET</option>
+                                                <option value="PUT">PUT</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-span-3">
+                                            <label class="block text-[11px] font-semibold text-gray-700 mb-1">URL del servicio</label>
+                                            <input type="url" x-model="currentStep.logicConfig.url" @input="syncPayload()"
+                                                   placeholder="https://api.ejemplo.com/validar"
+                                                   class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Guardar respuesta en variable</label>
+                                        <input type="text" x-model="currentStep.logicConfig.responseVar" @input="syncPayload()"
+                                               placeholder="api_response"
+                                               class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                    </div>
+                                </div>
+
+                                <!-- Notificación / Correo -->
+                                <div x-show="currentStep.logicKind === 'notification'" class="p-4 rounded-xl bg-cyan-50/70 border border-cyan-200 space-y-3">
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <div>
+                                            <label class="block text-[11px] font-semibold text-gray-700 mb-1">Canal</label>
+                                            <select x-model="currentStep.logicConfig.channel" @change="syncPayload()"
+                                                    class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                                <option value="EMAIL">Correo</option>
+                                                <option value="WEBHOOK">Webhook</option>
+                                                <option value="IN_APP">Alerta interna</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <label class="block text-[11px] font-semibold text-gray-700 mb-1">Destinatario</label>
+                                            <input type="text" x-model="currentStep.logicConfig.to" @input="syncPayload()"
+                                                   placeholder="{{email}} o admin@empresa.com"
+                                                   class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Asunto</label>
+                                        <input type="text" x-model="currentStep.logicConfig.subject" @input="syncPayload()"
+                                               placeholder="Confirmación de solicitud"
+                                               class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"/>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Mensaje</label>
+                                        <textarea rows="3" x-model="currentStep.logicConfig.body" @input="syncPayload()"
+                                                  placeholder="Hola {{nombre}}, tu solicitud fue recibida."
+                                                  class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"></textarea>
+                                    </div>
+                                </div>
+
+                                <!-- Asignar Variable -->
+                                <div x-show="currentStep.logicKind === 'set_variable'" class="p-4 rounded-xl bg-orange-50/70 border border-orange-200 space-y-3">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Nombre de variable en contexto</label>
+                                        <input type="text" x-model="currentStep.logicConfig.variable" @input="syncPayload()"
+                                               placeholder="estado_validacion"
+                                               class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Valor o expresión</label>
+                                        <input type="text" x-model="currentStep.logicConfig.expression" @input="syncPayload()"
+                                               placeholder="APROBADO_AUTO"
+                                               class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                    </div>
+                                </div>
+
+                                <!-- Invocar Subflujo -->
+                                <div x-show="currentStep.logicKind === 'subflow'" class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                                    <label class="block text-[11px] font-semibold text-gray-700">Slug del flujo destino</label>
+                                    <input type="text" x-model="currentStep.logicConfig.targetSlug" @input="syncPayload()"
+                                           placeholder="ej: verificacion-identidad"
+                                           class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white"/>
+                                    <p class="text-[11px] text-gray-500">Al llegar a este nodo, se transfiere el contexto al flujo indicado.</p>
+                                </div>
+                            </div>
+
+                            <!-- STAGE WYSIWYG PARA CAMPOS (SCREEN_FORM, SCREEN_DOCUMENT_UPLOAD, GATE_APPROVAL) -->
+                            <div x-show="currentStepSupportsFields" class="space-y-3">
+                                <div x-show="currentStep.fields.length === 0"
+                                     class="border-2 border-dashed border-gray-200 rounded-xl p-10 text-center text-xs text-gray-400">
+                                    Arrastra un tipo de campo desde la columna derecha (o haz clic en uno) para añadirlo a esta pantalla.
+                                </div>
+
+                                <template x-for="(field, fIdx) in currentStep.fields" :key="field._uid">
+                                    <div draggable="true"
+                                         @dragstart="onStageFieldDragStart($event, fIdx)"
+                                         @dragover.prevent
+                                         @drop.stop="onStageDrop($event, fIdx)"
+                                         @click.stop="selectField(fIdx)"
+                                         :class="rightPanel === 'field' && selectedFieldIndex === fIdx ? 'border-indigo-500 ring-2 ring-indigo-100 bg-indigo-50/20' : 'border-gray-200 hover:border-gray-300 bg-white'"
+                                         class="rounded-xl border p-3.5 cursor-pointer transition-all">
+                                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                                            <label class="text-xs font-semibold text-gray-800 flex items-center gap-1.5">
+                                                <span class="text-gray-300 cursor-grab">⋮⋮</span>
+                                                <span x-text="field.label"></span>
+                                                <span x-show="field.required" class="text-red-500">*</span>
+                                                <span x-show="field.mode && field.mode !== 'capture'"
+                                                      class="px-1.5 py-0.5 text-[9px] rounded bg-slate-100 text-slate-600 uppercase"
+                                                      x-text="field.mode"></span>
+                                            </label>
+                                            <div class="flex items-center gap-1" @click.stop>
+                                                <button type="button" @click="moveField(fIdx, -1)" :disabled="fIdx === 0" class="text-[11px] text-gray-400 hover:text-gray-700 disabled:opacity-30">↑</button>
+                                                <button type="button" @click="moveField(fIdx, 1)" :disabled="fIdx === currentStep.fields.length - 1" class="text-[11px] text-gray-400 hover:text-gray-700 disabled:opacity-30">↓</button>
+                                                <button type="button" @click="removeField(fIdx)" class="text-[11px] text-red-400 hover:text-red-600 ml-1">✕</button>
+                                            </div>
+                                        </div>
+
+                                        <div class="pointer-events-none">
+                                            <template x-if="field.type === 'textarea'">
+                                                <div class="h-14 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-400" x-text="field.placeholder || 'Área de texto...'"></div>
+                                            </template>
+                                            <template x-if="field.type === 'select'">
+                                                <div class="h-9 rounded-lg border border-gray-200 bg-gray-50 px-3 flex items-center justify-between text-xs text-gray-500">
+                                                    <span x-text="(field.options && field.options.length) ? field.options.join(' / ') : 'Seleccionar opción...'"></span>
+                                                    <span>▾</span>
+                                                </div>
+                                            </template>
+                                            <template x-if="field.type === 'boolean'">
+                                                <div class="flex items-center gap-2 text-xs text-gray-500"><span class="w-4 h-4 rounded border border-gray-300 inline-block bg-white"></span> Sí / No</div>
+                                            </template>
+                                            <template x-if="field.type === 'file'">
+                                                <div class="h-12 rounded-lg border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center text-xs text-gray-400">📎 Seleccionar o arrastrar archivo</div>
+                                            </template>
+                                            <template x-if="field.type !== 'textarea' && field.type !== 'select' && field.type !== 'boolean' && field.type !== 'file'">
+                                                <div class="h-9 rounded-lg border border-gray-200 bg-gray-50 px-3 flex items-center text-xs text-gray-400" x-text="field.placeholder || ('Campo tipo ' + field.type)"></div>
+                                            </template>
+                                        </div>
+                                        <p x-show="field.helpText" class="text-[11px] text-gray-400 mt-1" x-text="field.helpText"></p>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Pie del Stage -->
+                            <div x-show="currentStep.stepType !== 'ACTION_LOGIC'" class="pt-3 border-t border-gray-100 flex items-center justify-end">
+                                <span class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-xs"
+                                      x-text="currentStep.buttonLabel || 'Continuar'"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA: PALETA DE CAMPOS (por defecto) | INSPECTOR DE CAMPO | CONFIGURACIÓN DE PANTALLA (al pulsar ⚙) -->
+            <aside class="lg:col-span-4 bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-4">
+
+                <!-- 1) PALETA DE CAMPOS (vista por defecto cuando la pantalla admite campos) -->
+                <div x-show="rightPanel === 'palette'" class="space-y-3">
+                    <div class="border-b border-gray-100 pb-2.5 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-xs font-bold text-gray-800 uppercase tracking-wider">Agregar Campo</h2>
+                            <p class="text-[11px] text-gray-400 mt-0.5">Arrastra a la pantalla o haz clic para añadir</p>
+                        </div>
+                        <button type="button" @click="openScreenSettings()"
+                                class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                                title="Configuración de pantalla">
+                            ⚙
+                        </button>
+                    </div>
+
+                    <div x-show="!currentStepSupportsFields" class="py-8 text-center text-xs text-gray-400 space-y-2">
+                        <p>Este tipo de paso no usa campos de formulario.</p>
+                        <button type="button" @click="openScreenSettings()"
+                                class="text-indigo-600 font-semibold hover:underline">Abrir configuración del paso →</button>
+                    </div>
+
+                    <div x-show="currentStepSupportsFields" class="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
+                        <template x-for="ft in fieldTypes" :key="ft.type">
+                            <div draggable="true"
+                                 @dragstart="onPaletteFieldDragStart($event, ft.type)"
+                                 @click="addField(ft.type)"
+                                 class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-gray-200 bg-gray-50/70 hover:bg-indigo-50/70 hover:border-indigo-300 cursor-grab active:cursor-grabbing transition-colors">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-7 h-7 shrink-0 rounded-lg border text-[11px] font-bold flex items-center justify-center"
+                                          :class="ft.color"
+                                          x-text="ft.badge"></span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-semibold text-gray-800 truncate" x-text="ft.label"></div>
+                                        <div class="text-[10px] text-gray-500 truncate" x-text="ft.desc"></div>
+                                    </div>
+                                </div>
+                                <button type="button"
+                                        @click.stop="addField(ft.type)"
+                                        class="shrink-0 w-6 h-6 rounded-md bg-white border border-gray-200 text-gray-500 hover:text-indigo-600 hover:border-indigo-300 text-xs font-bold flex items-center justify-center"
+                                        title="Agregar campo">+</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 2) INSPECTOR DE CAMPO (al hacer clic en un campo del Stage) -->
+                <template x-if="rightPanel === 'field' && currentField">
+                    <div class="space-y-3.5">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                            <h2 class="text-xs font-bold text-indigo-700 uppercase tracking-wider">Propiedades del Campo</h2>
+                            <button type="button" @click="showPalette()" class="text-[11px] font-medium text-gray-500 hover:text-indigo-600">← Agregar campos</button>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Etiqueta visible</label>
+                            <input type="text" x-model="currentField.label" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre variable (clave)</label>
+                            <input type="text" x-model="currentField.name" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm font-mono border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Tipo</label>
+                                <select x-model="currentField.type" @change="syncPayload()"
+                                        class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                                    <template x-for="ft in fieldTypes" :key="ft.type">
+                                        <option :value="ft.type" x-text="ft.label"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Modo del campo</label>
+                                <select x-model="currentField.mode" @change="syncPayload()"
+                                        class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                                    <option value="capture">Capturar</option>
+                                    <option value="edit">Editar</option>
+                                    <option value="validate">Validar</option>
+                                    <option value="show">Solo mostrar</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-700">
+                            <input type="checkbox" x-model="currentField.required" @change="syncPayload()" class="rounded border-gray-300 text-indigo-600"/>
+                            <span>Campo obligatorio</span>
+                        </label>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Placeholder</label>
+                            <input type="text" x-model="currentField.placeholder" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Texto de ayuda</label>
+                            <input type="text" x-model="currentField.helpText" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div x-show="currentField.type === 'select'">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Opciones (una por línea)</label>
+                            <textarea x-model="optionsText" @input="onFieldOptionsInput()" rows="4"
+                                      class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg"></textarea>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- 3) CONFIGURACIÓN DE PANTALLA / PASO (solo al hacer clic en el engranaje ⚙) -->
+                <template x-if="rightPanel === 'screen' && currentStep">
+                    <div class="space-y-3.5">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                            <h2 class="text-xs font-bold text-gray-800 uppercase tracking-wider">⚙ Configuración del Paso</h2>
+                            <button type="button" x-show="currentStepSupportsFields" @click="showPalette()"
+                                    class="text-[11px] font-medium text-indigo-600 hover:underline">← Agregar campos</button>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Clave del paso (`stepKey`)</label>
+                            <input type="text" x-model="currentStep.stepKey" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm font-mono border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div x-show="currentStep.stepType !== 'ACTION_LOGIC'">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Texto del botón continuar</label>
+                            <input type="text" x-model="currentStep.buttonLabel" @input="syncPayload()"
+                                   class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Ruta por defecto (al continuar ir a):</label>
+                            <select x-model="currentStep.onSuccess" @change="syncPayload()"
+                                    class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                                <optgroup label="Estados finales">
+                                    <template x-for="tt in terminalTargets" :key="tt.value">
+                                        <option :value="tt.value" x-text="tt.label"></option>
+                                    </template>
+                                </optgroup>
+                                <optgroup label="Pasos del flujo">
+                                    <template x-for="s in steps" :key="s._uid">
+                                        <option :value="s.stepKey" :disabled="s.stepKey === currentStep.stepKey" x-text="s.title + ' (' + s.stepKey + ')'"></option>
+                                    </template>
+                                </optgroup>
+                            </select>
+                            <button type="button" @click="activeMode = 'connections'"
+                                    class="mt-1.5 text-[11px] font-semibold text-indigo-600 hover:underline">
+                                Configurar reglas condicionales (<span x-text="currentStep.rules.length"></span>) →
+                            </button>
+                        </div>
+
+                        <!-- Enlace a Objeto Dinámico (BD PostgreSQL) -->
+                        <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-teal-800">Enlace a Objeto Dinámico (BD)</span>
+                                <a th:href="@{/admin/objects}" target="_blank" class="text-[10px] text-teal-700 hover:underline">Gestionar →</a>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-700 mb-1">Objeto publicado</label>
+                                <select x-model="currentStep.objectBinding.objectCode" @change="syncPayload()"
+                                        class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                    <option value="">— Sin enlace a objeto —</option>
+                                    <template x-for="obj in publishedObjects" :key="obj.code">
+                                        <option :value="obj.code" x-text="obj.name + ' (' + obj.code + ')'"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <template x-if="currentStep.objectBinding && currentStep.objectBinding.objectCode">
+                                <div class="space-y-2.5">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Operación en BD al continuar</label>
+                                        <select x-model="currentStep.objectBinding.operation" @change="syncPayload()"
+                                                class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                            <option value="CREATE">CREATE — Crear nuevo registro</option>
+                                            <option value="UPSERT">UPSERT — Actualizar si existe o crear</option>
+                                            <option value="UPDATE">UPDATE — Actualizar registro existente</option>
+                                            <option value="VALIDATE">VALIDATE — Verificar existencia y cargar datos</option>
+                                        </select>
+                                    </div>
+                                    <div x-show="currentStep.objectBinding.operation !== 'CREATE'">
+                                        <label class="block text-[11px] font-semibold text-gray-700 mb-1">Campo clave de búsqueda</label>
+                                        <select x-model="currentStep.objectBinding.lookupField" @change="syncPayload()"
+                                                class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg bg-white">
+                                            <option value="">— Selecciona campo clave —</option>
+                                            <template x-for="ofld in (getBoundObject(currentStep)?.fields || [])" :key="ofld.name">
+                                                <option :value="ofld.name" x-text="ofld.label + ' (' + ofld.name + ')'"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                    <button type="button" x-show="currentStepSupportsFields" @click="importFieldsFromBoundObject()"
+                                            class="w-full px-3 py-1.5 text-xs font-semibold text-teal-800 bg-white border border-teal-300 hover:bg-teal-100 rounded-lg transition-colors">
+                                        + Importar campos del Objeto a esta pantalla
+                                    </button>
+                                    <p class="text-[10px] text-teal-800/80 leading-tight">
+                                        Al validar o guardar, el motor expone <code class="font-mono font-bold">_object_found</code> (true/false) para usarlo en reglas de <strong>Conexiones</strong>.
+                                    </p>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="pt-2 border-t border-gray-100">
+                            <button type="button" @click="showStepJson = !showStepJson"
+                                    class="text-[11px] font-mono text-gray-400 hover:text-gray-700">
+                                <span x-text="showStepJson ? '▾ Ocultar JSON del paso' : '▸ Ver JSON del paso'"></span>
+                            </button>
+                            <pre x-show="showStepJson" x-text="currentStepDebugJson"
+                                 class="mt-2 p-2.5 rounded-lg bg-slate-950 text-emerald-200 text-[10px] font-mono overflow-x-auto max-h-48"></pre>
+                        </div>
+                    </div>
+                </template>
+            </aside>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- MODO 2: CONEXIONES Y REGLAS CONDICIONALES                           -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <div x-show="activeMode === 'connections'" class="space-y-4">
+            <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900">Conexiones y Reglas de Transición</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Define hacia qué pantalla o estado final avanza cada paso según las respuestas del usuario.</p>
+                </div>
+
+                <div class="space-y-4">
+                    <template x-for="(step, idx) in steps" :key="step._uid">
+                        <div class="rounded-xl border border-gray-200 p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-md bg-gray-100 text-gray-700 text-xs font-bold flex items-center justify-center" x-text="idx + 1"></span>
+                                    <span class="font-semibold text-sm text-gray-900" x-text="step.title"></span>
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold" :class="stepMeta(step).color" x-text="stepMeta(step).short"></span>
+                                    <code class="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 font-mono" x-text="step.stepKey"></code>
+                                </div>
+                                <button type="button" @click="addRule(step)"
+                                        class="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100">
+                                    + Regla condicional
+                                </button>
+                            </div>
+
+                            <div x-show="step.rules.length > 0" class="space-y-2">
+                                <template x-for="(rule, rIdx) in step.rules" :key="rule._uid">
+                                    <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-amber-50/50 border border-amber-200/70 rounded-lg p-2.5">
+                                        <div class="md:col-span-3">
+                                            <input type="text" list="all-wf-fields" x-model="rule.field" @input="syncPayload()"
+                                                   placeholder="Campo (ej: monto)"
+                                                   class="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-md bg-white"/>
+                                        </div>
+                                        <div class="md:col-span-3">
+                                            <select x-model="rule.operator" @change="syncPayload()"
+                                                    class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white">
+                                                <template x-for="op in operators" :key="op.value">
+                                                    <option :value="op.value" x-text="op.label"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <input type="text" x-model="rule.value" @input="syncPayload()"
+                                                   :disabled="rule.operator === 'exists' || rule.operator === 'empty'"
+                                                   placeholder="Valor"
+                                                   class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-md bg-white disabled:bg-gray-100"/>
+                                        </div>
+                                        <div class="md:col-span-3">
+                                            <select x-model="rule.target" @change="syncPayload()"
+                                                    class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white">
+                                                <optgroup label="Estados finales">
+                                                    <template x-for="tt in terminalTargets" :key="tt.value">
+                                                        <option :value="tt.value" x-text="tt.label"></option>
+                                                    </template>
+                                                </optgroup>
+                                                <optgroup label="Ir a paso">
+                                                    <template x-for="s in steps" :key="s._uid">
+                                                        <option :value="s.stepKey" x-text="s.title"></option>
+                                                    </template>
+                                                </optgroup>
+                                            </select>
+                                        </div>
+                                        <div class="md:col-span-1 text-right">
+                                            <button type="button" @click="removeRule(step, rIdx)" class="text-xs text-red-500 hover:text-red-700 font-bold">✕</button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3 pt-1">
+                                <span class="text-xs font-medium text-gray-600">Si no aplica ninguna regla (por defecto) →</span>
+                                <select x-model="step.onSuccess" @change="syncPayload()"
+                                        class="px-3 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                    <optgroup label="Estados finales">
+                                        <template x-for="tt in terminalTargets" :key="tt.value">
+                                            <option :value="tt.value" x-text="tt.label"></option>
+                                        </template>
+                                    </optgroup>
+                                    <optgroup label="Ir a paso">
+                                        <template x-for="s in steps" :key="s._uid">
+                                            <option :value="s.stepKey" :disabled="s.stepKey === step.stepKey" x-text="s.title + ' (' + s.stepKey + ')'"></option>
+                                        </template>
+                                    </optgroup>
+                                </select>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <datalist id="all-wf-fields">
+                    <template x-for="fn in allFieldNames" :key="fn">
+                        <option :value="fn"></option>
+                    </template>
+                </datalist>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- MODO 3: DIAGRAMA VISUAL DEL FLUJO                                   -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <div x-show="activeMode === 'diagram'" class="bg-slate-50 border border-gray-200 rounded-2xl p-6 min-h-[520px]">
+            <div class="mb-5 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900">Diagrama de Flujo</h2>
+                    <p class="text-xs text-gray-500">Haz clic en cualquier nodo para abrirlo en el Stage de diseño.</p>
+                </div>
+                <span class="text-xs text-gray-500" x-text="steps.length + ' nodo(s) en el flujo'"></span>
+            </div>
+
+            <div class="flex flex-col items-center gap-4">
+                <span class="px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">Inicio</span>
+                <template x-for="(step, idx) in steps" :key="step._uid">
+                    <div class="flex flex-col items-center w-full max-w-xl">
+                        <div class="w-0.5 h-4 bg-slate-300"></div>
+                        <div @click="selectStep(idx); activeMode = 'design'"
+                             class="w-full bg-white border border-gray-200 hover:border-indigo-400 hover:shadow-md rounded-xl p-4 cursor-pointer transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center" x-text="idx + 1"></span>
+                                    <div>
+                                        <div class="text-sm font-bold text-gray-900" x-text="step.title"></div>
+                                        <code class="text-[11px] text-gray-400 font-mono" x-text="step.stepKey"></code>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                                      :class="stepMeta(step).color"
+                                      x-text="stepMeta(step).label"></span>
+                            </div>
+
+                            <div class="mt-3 pt-2.5 border-t border-gray-100 flex flex-wrap gap-2">
+                                <template x-for="rule in step.rules" :key="rule._uid">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-amber-50 text-amber-800 border border-amber-200">
+                                        <span class="font-mono" x-text="rule.field + ' ' + rule.operator + ' ' + rule.value"></span>
+                                        <span>→</span>
+                                        <strong x-text="targetLabel(rule.target)"></strong>
+                                    </span>
+                                </template>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <span>Continuar →</span>
+                                    <strong x-text="targetLabel(step.onSuccess)"></strong>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- MODO 4: SIMULADOR INTERACTIVO (FlowWalk)                            -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <div x-show="activeMode === 'simulate'" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 bg-slate-100/80 border border-gray-200 rounded-2xl p-6 flex flex-col justify-center min-h-[460px]">
+                <template x-if="simCurrentStep">
+                    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 space-y-5">
+                        <div>
+                            <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold"
+                                  :class="stepMeta(simCurrentStep).color"
+                                  x-text="stepMeta(simCurrentStep).label"></span>
+                            <h3 class="text-xl font-bold text-gray-900 mt-2" x-text="simCurrentStep.title"></h3>
+                            <p x-show="simCurrentStep.subtitle" class="text-sm text-gray-500 mt-0.5" x-text="simCurrentStep.subtitle"></p>
+                        </div>
+
+                        <div x-show="simCurrentStep.stepType === 'SCREEN_MESSAGE'" class="text-sm text-gray-700 whitespace-pre-line" x-text="simCurrentStep.message"></div>
+
+                        <div x-show="simCurrentStep.stepType === 'ACTION_LOGIC'" class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs text-violet-900">
+                            Paso lógico automático (<strong><span x-text="stepMeta(simCurrentStep).label"></span></strong>). Pulsa continuar para evaluar su transición.
+                        </div>
+
+                        <div class="space-y-3">
+                            <template x-for="f in simCurrentStep.fields" :key="f._uid">
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                        <span x-text="f.label"></span>
+                                        <span x-show="f.required" class="text-red-500">*</span>
+                                    </label>
+                                    <template x-if="f.type === 'select'">
+                                        <select x-model="simData[f.name]" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                                            <option value="">— Seleccionar —</option>
+                                            <template x-for="opt in (f.options || [])" :key="opt">
+                                                <option :value="opt" x-text="opt"></option>
+                                            </template>
+                                        </select>
+                                    </template>
+                                    <template x-if="f.type === 'textarea'">
+                                        <textarea rows="3" x-model="simData[f.name]" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"></textarea>
+                                    </template>
+                                    <template x-if="f.type === 'boolean'">
+                                        <input type="checkbox" x-model="simData[f.name]" class="rounded border-gray-300 text-indigo-600"/>
+                                    </template>
+                                    <template x-if="f.type !== 'select' && f.type !== 'textarea' && f.type !== 'boolean'">
+                                        <input :type="f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : (f.type === 'email' ? 'email' : 'text'))"
+                                               x-model="simData[f.name]" :placeholder="f.placeholder || ''"
+                                               class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"/>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="flex justify-end pt-2 border-t border-gray-100">
+                            <button type="button" @click="advanceSimulation()"
+                                    class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl"
+                                    x-text="simCurrentStep.stepType === 'ACTION_LOGIC' ? 'Ejecutar paso lógico →' : (simCurrentStep.buttonLabel || 'Continuar')"></button>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="simOutcome">
+                    <div class="bg-white border border-emerald-200 rounded-2xl p-8 text-center space-y-3">
+                        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">✓</div>
+                        <h3 class="text-lg font-bold text-gray-900">Flujo finalizado</h3>
+                        <p class="text-sm text-gray-600">Resultado: <strong x-text="targetLabel(simOutcome)"></strong></p>
+                        <button type="button" @click="startSimulation()"
+                                class="mt-2 px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 rounded-lg hover:bg-indigo-100">
+                            Reiniciar simulación
+                        </button>
+                    </div>
+                </template>
+            </div>
+
+            <aside class="lg:col-span-5 bg-white border border-gray-200 rounded-2xl p-5 space-y-4 h-fit">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-gray-800 uppercase tracking-wider">Traza de ejecución</h3>
+                    <button type="button" @click="startSimulation()" class="text-xs text-indigo-600 hover:underline">Reiniciar</button>
+                </div>
+                <div x-show="simHistory.length === 0" class="text-xs text-gray-400">
+                    Completa el paso actual y pulsa Continuar para ver qué regla o paso lógico se evalúa.
+                </div>
+                <ol class="space-y-2">
+                    <template x-for="(h, i) in simHistory" :key="i">
+                        <li class="p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs space-y-0.5">
+                            <div class="font-semibold text-gray-900" x-text="(i + 1) + '. ' + h.stepTitle"></div>
+                            <div class="text-amber-700" x-text="h.reason"></div>
+                            <div class="text-gray-500">→ <strong x-text="h.target"></strong></div>
+                        </li>
+                    </template>
+                </ol>
+            </aside>
+        </div>
+    </form>
+
+    <script th:src="@{/workflows/workflow-studio.js}"></script>
+</th:block>
+</body>
+</html>

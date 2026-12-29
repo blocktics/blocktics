@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title th:text="${pageTitle} + ' — BlockTics'">Bloque</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6 max-w-3xl">
+        <a th:href="@{/admin/dashboards/{id}(id=${dashboard.id})}" class="text-xs text-indigo-600 hover:underline">
+            ← Volver a <span th:text="${dashboard.name}"></span>
+        </a>
+        <h1 class="text-2xl font-bold text-gray-900 mt-1" th:text="${pageTitle}">Bloque</h1>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 max-w-3xl p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 max-w-3xl p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${errorMessage}"></div>
+
+    <script type="application/json" id="bt-block-form" th:utext="${formJson}">{}</script>
+
+    <form th:action="@{/admin/dashboards/{id}/blocks(id=${dashboard.id})}" method="post"
+          x-data="btBlockForm()" class="max-w-3xl bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-6">
+        <input type="hidden" name="index" th:value="${index}"/>
+
+        <div class="space-y-1">
+            <label for="title" class="block text-sm font-medium text-gray-700">Título <span class="text-red-500">*</span></label>
+            <input id="title" name="title" type="text" required x-model="b.title" placeholder="Ej.: Pedidos de hoy"
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
+        </div>
+
+        <!-- 1. De dónde salen los datos -->
+        <section class="space-y-2">
+            <h2 class="text-sm font-bold text-gray-900">1. ¿De dónde salen los datos?</h2>
+            <select name="source" x-model="b.source" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                <option value="">— Elige un objeto o un flujo —</option>
+                <template x-for="s in sources" :key="s.key">
+                    <option :value="s.key" x-text="s.name" :selected="s.key === b.source"></option>
+                </template>
+            </select>
+        </section>
+
+        <!-- 2. Qué se mide -->
+        <section class="space-y-2" x-show="source">
+            <h2 class="text-sm font-bold text-gray-900">2. ¿Qué se mide?</h2>
+            <div class="flex flex-wrap gap-4 text-sm text-gray-700">
+                <label class="flex items-center gap-2"><input type="radio" name="metric" value="count" x-model="b.metric" class="text-indigo-600"/> Cuántos registros hay</label>
+                <label class="flex items-center gap-2" :class="numberFields.length ? '' : 'opacity-40'"><input type="radio" name="metric" value="sum" x-model="b.metric" :disabled="!numberFields.length" class="text-indigo-600"/> La suma de un número</label>
+                <label class="flex items-center gap-2" :class="numberFields.length ? '' : 'opacity-40'"><input type="radio" name="metric" value="avg" x-model="b.metric" :disabled="!numberFields.length" class="text-indigo-600"/> El promedio de un número</label>
+            </div>
+            <div x-show="b.metric !== 'count'" class="grid sm:grid-cols-2 gap-3">
+                <select name="field" x-model="b.field" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Campo numérico">
+                    <option value="">— Campo numérico —</option>
+                    <template x-for="f in numberFields" :key="f.name">
+                        <option :value="f.name" x-text="f.label" :selected="f.name === b.field"></option>
+                    </template>
+                </select>
+                <label class="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" name="money" value="true" x-model="b.money" class="rounded text-indigo-600"/> Mostrar como pesos ($)
+                </label>
+            </div>
+        </section>
+
+        <!-- 3. Cómo se ve -->
+        <section class="space-y-2" x-show="source">
+            <h2 class="text-sm font-bold text-gray-900">3. ¿Cómo se ve?</h2>
+            <div class="grid sm:grid-cols-3 gap-2">
+                <template x-for="d in displays" :key="d.code">
+                    <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50"
+                           :class="b.display === d.code ? 'border-indigo-400 bg-indigo-50/40' : 'border-gray-200'"
+                           x-show="d.code !== 'records' || isObject">
+                        <input type="radio" name="display" :value="d.code" x-model="b.display" class="mt-0.5 text-indigo-600"/>
+                        <span><span class="block text-sm font-medium text-gray-800" x-text="d.label"></span>
+                              <span class="block text-xs text-gray-500" x-text="d.help"></span></span>
+                    </label>
+                </template>
+            </div>
+            <div x-show="needsGroup" class="space-y-1 pt-1">
+                <label for="groupBy" class="block text-sm font-medium text-gray-700">Agrupar por <span class="text-red-500">*</span></label>
+                <select id="groupBy" name="groupBy" x-model="b.groupBy" :disabled="!needsGroup" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                    <option value="">— Elige —</option>
+                    <template x-for="g in groupOptions" :key="g.value">
+                        <option :value="g.value" x-text="g.label" :selected="g.value === b.groupBy"></option>
+                    </template>
+                </select>
+            </div>
+        </section>
+
+        <!-- 4. Periodo y filtros -->
+        <section class="space-y-3" x-show="source">
+            <h2 class="text-sm font-bold text-gray-900">4. Periodo y filtros <span class="font-normal text-gray-500">(opcional)</span></h2>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label for="dateField" class="block text-xs font-medium text-gray-600">Fecha que se usa</label>
+                    <select id="dateField" name="dateField" x-model="b.dateField" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <option value="">— Ninguna —</option>
+                        <template x-for="f in dateFields" :key="f.name">
+                            <option :value="f.name" x-text="f.label" :selected="f.name === b.dateField"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label for="range" class="block text-xs font-medium text-gray-600">Periodo</label>
+                    <select id="range" name="range" x-model="b.range" :disabled="!b.dateField" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white disabled:bg-gray-50">
+                        <option value="">Todo</option>
+                        <template x-for="p in presets" :key="p.code">
+                            <option :value="p.code" x-text="p.label" :selected="p.code === b.range"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-gray-700" x-show="b.display === 'number' && b.range && ['manana','proximos7','desde_hoy'].indexOf(b.range) < 0">
+                <input type="checkbox" name="compare" value="true" x-model="b.compare" class="rounded text-indigo-600"/>
+                Comparar con el periodo anterior (▲/▼ y %)
+            </label>
+            <div class="space-y-2">
+                <p class="text-xs text-gray-500">Solo cuenta los registros donde… (escribe <code class="font-mono">!valor</code> para excluir un valor;
+                    en un campo de lista, <code class="font-mono">@sitio</code> deja solo los elementos del sitio del tablero)</p>
+                <template x-for="(f, i) in b.filters" :key="i">
+                    <div class="grid grid-cols-2 gap-3">
+                        <select :name="'filterField' + i" x-model="f.field" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Campo del filtro">
+                            <option value="">— Campo —</option>
+                            <template x-for="fl in filterFields" :key="fl.name">
+                                <option :value="fl.name" x-text="fl.label" :selected="fl.name === f.field"></option>
+                            </template>
+                        </select>
+                        <input type="text" :name="'filterValue' + i" x-model="f.value" :list="'bt-opts-' + i" placeholder="valor"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"/>
+                        <datalist :id="'bt-opts-' + i">
+                            <template x-for="o in optionsOf(f.field)" :key="o">
+                                <option :value="o"></option>
+                            </template>
+                        </datalist>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- 5. Tamaño -->
+        <section class="space-y-2" x-show="source">
+            <h2 class="text-sm font-bold text-gray-900">5. Tamaño</h2>
+            <div class="flex flex-wrap items-center gap-4 text-sm text-gray-700">
+                <label class="flex items-center gap-2"><input type="radio" name="width" value="1" x-model="b.width" class="text-indigo-600"/> Un tercio</label>
+                <label class="flex items-center gap-2"><input type="radio" name="width" value="2" x-model="b.width" class="text-indigo-600"/> Dos tercios</label>
+                <label class="flex items-center gap-2"><input type="radio" name="width" value="3" x-model="b.width" class="text-indigo-600"/> Ancho completo</label>
+                <label class="flex items-center gap-2 ml-auto" x-show="b.display !== 'number'">
+                    Máximo <input type="number" name="limit" min="1" max="100" x-model="b.limit" class="w-20 px-2 py-1 border border-gray-300 rounded-lg text-sm"/>
+                    <span x-text="b.display === 'records' ? 'registros' : 'grupos'"></span>
+                </label>
+            </div>
+        </section>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+            <a th:href="@{/admin/dashboards/{id}(id=${dashboard.id})}"
+               class="px-4 py-2 text-sm font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</a>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">Guardar bloque</button>
+        </div>
+    </form>
+
+    <script>
+        function btBlockForm() {
+            var data = JSON.parse(document.getElementById('bt-block-form').textContent || '{}');
+            var b = data.block || {};
+            b.title = b.title || '';
+            b.source = b.source || '';
+            b.metric = b.metric || 'count';
+            b.display = b.display || 'number';
+            b.width = String(b.width || 1);
+            b.limit = b.limit || 10;
+            b.money = !!b.money;
+            b.compare = !!b.compare;
+            return {
+                sources: data.sources || [],
+                presets: data.presets || [],
+                b: b,
+                displays: [
+                    { code: 'number', label: 'Cifra', help: 'Un número grande: total, suma o promedio.' },
+                    { code: 'bars', label: 'Barras', help: 'Compara grupos: por estado, por marca…' },
+                    { code: 'columns', label: 'Columnas por fecha', help: 'Cómo cambia por día, semana o mes.' },
+                    { code: 'line', label: 'Línea por fecha', help: 'La tendencia en el tiempo, con muchos puntos.' },
+                    { code: 'split', label: 'Proporciones', help: 'Cómo se reparte un total: una barra por partes.' },
+                    { code: 'funnel', label: 'Embudo', help: 'Qué parte del total va en cada grupo.' },
+                    { code: 'table', label: 'Tabla', help: 'Grupos y valores con su total.' },
+                    { code: 'records', label: 'Lista de registros', help: 'Los registros, con enlace a cada uno.' }
+                ],
+                get source() { var k = this.b.source; return this.sources.find(function (s) { return s.key === k; }) || null; },
+                get isObject() { return this.b.source.indexOf('object:') === 0; },
+                get fields() { return this.source ? this.source.fields : []; },
+                get numberFields() { return this.fields.filter(function (f) { return f.type === 'number'; }); },
+                get dateFields() { return this.fields.filter(function (f) { return f.type === 'date'; }); },
+                get filterFields() { return this.fields.filter(function (f) { return f.type !== 'repeatable'; }); },
+                get needsGroup() { return ['bars', 'columns', 'line', 'split', 'funnel', 'table'].indexOf(this.b.display) >= 0; },
+                get groupOptions() {
+                    var out = [];
+                    if (this.b.display === 'columns' || this.b.display === 'line') {
+                        out.push({ value: '_date:day', label: 'Por día (según la fecha elegida abajo)' });
+                        out.push({ value: '_date:week', label: 'Por semana' });
+                        out.push({ value: '_date:month', label: 'Por mes' });
+                        return out;
+                    }
+                    if (this.source && this.source.siteScoped) out.push({ value: '_site', label: 'Por sitio' });
+                    this.fields.forEach(function (f) {
+                        if (['select', 'text', 'boolean', 'phone', 'email'].indexOf(f.type) >= 0) out.push({ value: f.name, label: f.label });
+                    });
+                    if (this.b.display === 'split') return out;
+                    out.push({ value: '_date:day', label: 'Por día' });
+                    out.push({ value: '_date:week', label: 'Por semana' });
+                    out.push({ value: '_date:month', label: 'Por mes' });
+                    return out;
+                },
+                optionsOf: function (name) {
+                    var f = this.fields.find(function (x) { return x.name === name; });
+                    if (!f) return [];
+                    if (f.type === 'boolean') return ['true', 'false'];
+                    return f.options || [];
+                }
+            };
+        }
+    </script>
+</th:block>
+</body>
+</html>

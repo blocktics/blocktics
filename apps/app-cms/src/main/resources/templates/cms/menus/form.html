@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${pageTitle} + ' — BlockTics'">Menú de Navegación</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6">
+        <a th:href="@{/admin/cms/menus}" class="text-xs text-indigo-600 hover:underline">← Volver a Menús</a>
+        <h1 class="text-2xl font-bold text-gray-900 mt-1" th:text="${pageTitle}">Menú</h1>
+    </div>
+
+    <div th:if="${error}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${error}"></div>
+
+    <form th:action="${isEdit} ? @{/admin/cms/menus/{id}(id=${menu.id})} : @{/admin/cms/menus}"
+          method="post"
+          th:object="${menu}"
+          id="menu-form"
+          class="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-5 max-w-4xl">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre del menú</label>
+                <input type="text" th:field="*{name}" required placeholder="Ej: Menú Principal"
+                       class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"/>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Código (menuCode)</label>
+                <input type="text" th:field="*{code}" placeholder="ej: menu-principal"
+                       class="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded-lg"/>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Sitio (opcional)</label>
+                <select th:field="*{siteId}" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                    <option value="">Global (todos los sitios)</option>
+                    <option th:each="s : ${sites}" th:value="${s.id}" th:text="${s.name}"></option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Descripción</label>
+            <input type="text" th:field="*{description}" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"/>
+        </div>
+
+        <!-- Editor Visual de Ítems y Sub-ítems -->
+        <div class="border border-gray-200 rounded-xl p-4 bg-slate-50 space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-800">Estructura del Menú (Nivel 1 y Submenús)</h2>
+                    <p class="text-xs text-gray-500">Usa <strong>Slug de página</strong> (ej. <code>servicios</code>) o una <strong>URL</strong> directa (ej. <code>https://...</code>).</p>
+                </div>
+                <button type="button" id="btn-add-root-item"
+                        class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                    + Agregar enlace
+                </button>
+            </div>
+            <div id="visual-menu-tree" class="space-y-2"></div>
+        </div>
+
+        <details class="border border-gray-200 rounded-xl p-3">
+            <summary class="text-xs font-semibold text-gray-600 cursor-pointer">Ver / Editar JSON avanzado</summary>
+            <textarea th:field="*{itemsJson}" id="items-json-field" rows="8"
+                      class="mt-2 w-full px-3 py-2 text-xs font-mono border border-gray-300 rounded-lg bg-slate-950 text-emerald-200"></textarea>
+        </details>
+
+        <label class="inline-flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" th:field="*{isActive}" class="rounded border-gray-300 text-indigo-600"/>
+            <span>Activo</span>
+        </label>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-gray-100">
+            <a th:href="@{/admin/cms/menus}" class="px-4 py-2 text-sm font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</a>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                Guardar Menú
+            </button>
+        </div>
+    </form>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const jsonField = document.getElementById('items-json-field');
+            const treeEl = document.getElementById('visual-menu-tree');
+            let items = [];
+            try { items = JSON.parse(jsonField.value || '[]'); } catch (_) { items = []; }
+
+            function syncJson() {
+                jsonField.value = JSON.stringify(items, null, 2);
+            }
+
+            function renderTree() {
+                treeEl.innerHTML = '';
+                items.forEach((item, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border border-gray-200 rounded-xl p-3 space-y-2';
+                    card.innerHTML = `
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <input type="text" value="${item.label || ''}" placeholder="Etiqueta" class="sm:col-span-4 px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg item-label"/>
+                            <input type="text" value="${item.pageSlug || ''}" placeholder="Slug página (ej: inicio)" class="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg item-slug"/>
+                            <input type="text" value="${item.url || ''}" placeholder="O URL externa" class="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-lg item-url"/>
+                            <div class="sm:col-span-2 flex items-center justify-end gap-1">
+                                <button type="button" class="btn-add-child px-2 py-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 rounded hover:bg-indigo-100" title="Agregar sub-ítem">+ Sub</button>
+                                <button type="button" class="btn-up px-1.5 py-1 text-xs text-gray-500 hover:text-gray-900" title="Subir">↑</button>
+                                <button type="button" class="btn-down px-1.5 py-1 text-xs text-gray-500 hover:text-gray-900" title="Bajar">↓</button>
+                                <button type="button" class="btn-del px-1.5 py-1 text-xs text-red-500 hover:text-red-700" title="Eliminar">✕</button>
+                            </div>
+                        </div>
+                        <div class="children-box pl-6 space-y-1.5"></div>
+                    `;
+                    card.querySelector('.item-label').addEventListener('input', e => { item.label = e.target.value; syncJson(); });
+                    card.querySelector('.item-slug').addEventListener('input', e => { item.pageSlug = e.target.value; syncJson(); });
+                    card.querySelector('.item-url').addEventListener('input', e => { item.url = e.target.value; syncJson(); });
+                    card.querySelector('.btn-add-child').addEventListener('click', () => {
+                        item.children = item.children || [];
+                        item.children.push({ label: 'Sub-enlace', pageSlug: '', url: '', children: [] });
+                        syncJson(); renderTree();
+                    });
+                    card.querySelector('.btn-up').addEventListener('click', () => {
+                        if (idx > 0) { [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]]; syncJson(); renderTree(); }
+                    });
+                    card.querySelector('.btn-down').addEventListener('click', () => {
+                        if (idx < items.length - 1) { [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]]; syncJson(); renderTree(); }
+                    });
+                    card.querySelector('.btn-del').addEventListener('click', () => {
+                        items.splice(idx, 1); syncJson(); renderTree();
+                    });
+
+                    const cBox = card.querySelector('.children-box');
+                    (item.children || []).forEach((ch, cIdx) => {
+                        const row = document.createElement('div');
+                        row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-200';
+                        row.innerHTML = `
+                            <input type="text" value="${ch.label || ''}" placeholder="Sub-etiqueta" class="sm:col-span-4 px-2 py-1 text-xs border border-gray-300 rounded bg-white ch-label"/>
+                            <input type="text" value="${ch.pageSlug || ''}" placeholder="Slug página" class="sm:col-span-3 px-2 py-1 text-xs font-mono border border-gray-300 rounded bg-white ch-slug"/>
+                            <input type="text" value="${ch.url || ''}" placeholder="O URL" class="sm:col-span-4 px-2 py-1 text-xs font-mono border border-gray-300 rounded bg-white ch-url"/>
+                            <button type="button" class="sm:col-span-1 text-xs text-red-500 hover:text-red-700 ch-del">✕</button>
+                        `;
+                        row.querySelector('.ch-label').addEventListener('input', e => { ch.label = e.target.value; syncJson(); });
+                        row.querySelector('.ch-slug').addEventListener('input', e => { ch.pageSlug = e.target.value; syncJson(); });
+                        row.querySelector('.ch-url').addEventListener('input', e => { ch.url = e.target.value; syncJson(); });
+                        row.querySelector('.ch-del').addEventListener('click', () => { item.children.splice(cIdx, 1); syncJson(); renderTree(); });
+                        cBox.appendChild(row);
+                    });
+                    treeEl.appendChild(card);
+                });
+            }
+
+            document.getElementById('btn-add-root-item').addEventListener('click', () => {
+                items.push({ label: 'Nuevo enlace', pageSlug: '', url: '', children: [] });
+                syncJson(); renderTree();
+            });
+
+            renderTree();
+            syncJson();
+        });
+    </script>
+
+</th:block>
+</body>
+</html>

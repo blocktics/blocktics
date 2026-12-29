@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title th:text="${pageTitle} + ' — BlockTics'">Vista de gestión</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <!-- Vista de gestión de un objeto (capa 2): cómo ve y edita sus registros el equipo que los administra -->
+    <div class="mb-6 max-w-3xl">
+        <a th:if="${objectDef.published}" th:href="@{/admin/objects/{code}/entries(code=${objectDef.code})}" class="text-xs text-indigo-600 hover:underline">
+            ← Volver a <span th:text="${objectDef.pluralName}"></span>
+        </a>
+        <a th:unless="${objectDef.published}" th:href="@{/admin/objects}" class="text-xs text-indigo-600 hover:underline">← Objetos Dinámicos</a>
+        <h1 class="text-2xl font-bold text-gray-900 mt-1">Vista de gestión: <span th:text="${objectDef.pluralName}"></span></h1>
+        <p class="text-sm text-gray-500 mt-1">Elige cómo se muestran y se editan estos registros en el panel. No cambia los datos ni el sitio público.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 max-w-3xl p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 max-w-3xl p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${errorMessage}"></div>
+
+    <form th:action="@{/admin/objects/{id}/view(id=${objectDef.id})}" method="post"
+          class="max-w-3xl bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-7">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+        <!-- 1. Forma de la lista -->
+        <section class="space-y-3">
+            <h2 class="text-sm font-bold text-gray-900">1. Cómo se ve la lista</h2>
+            <div class="grid sm:grid-cols-3 gap-2">
+                <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                    <input type="radio" name="list" value="cards" th:checked="${view.list() == 'cards'}" class="mt-0.5 text-indigo-600"/>
+                    <span><span class="block text-sm font-medium text-gray-800">Tarjetas</span>
+                          <span class="block text-xs text-gray-500">Con foto. Ideal para productos.</span></span>
+                </label>
+                <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                    <input type="radio" name="list" value="board" th:checked="${view.list() == 'board'}" class="mt-0.5 text-indigo-600"/>
+                    <span><span class="block text-sm font-medium text-gray-800">Tablero</span>
+                          <span class="block text-xs text-gray-500">Columnas por estado. Ideal para pedidos.</span></span>
+                </label>
+                <label class="flex items-start gap-2 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                    <input type="radio" name="list" value="table" th:checked="${view.list() == 'table'}" class="mt-0.5 text-indigo-600"/>
+                    <span><span class="block text-sm font-medium text-gray-800">Tabla</span>
+                          <span class="block text-xs text-gray-500">Todas las columnas.</span></span>
+                </label>
+            </div>
+        </section>
+
+        <!-- 2. Qué muestra cada registro -->
+        <section class="space-y-3">
+            <h2 class="text-sm font-bold text-gray-900">2. Qué muestra cada tarjeta</h2>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div th:each="slot : ${ {'title','subtitle','image','date','groupBy','phone'} }" class="space-y-1">
+                    <label th:for="'v_' + ${slot}" class="block text-sm font-medium text-gray-700"
+                           th:text="${slot == 'title'} ? 'Título' : (${slot == 'subtitle'} ? 'Subtítulo' : (${slot == 'image'} ? 'Foto' : (${slot == 'date'} ? 'Fecha (filtros Hoy, Mañana…)' : (${slot == 'groupBy'} ? 'Agrupar por (columnas y filtro)' : 'Teléfono para WhatsApp'))))">Campo</label>
+                    <select th:id="'v_' + ${slot}" th:name="${slot}"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <option value="">— Ninguno —</option>
+                        <option th:each="f : ${objectDef.fields}"
+                                th:if="${(slot == 'image' and f['type'] == 'image') or (slot == 'date' and f['type'] == 'date') or (slot == 'groupBy' and f['type'] == 'select') or (slot == 'phone' and (f['type'] == 'phone' or f['type'] == 'text')) or ((slot == 'title' or slot == 'subtitle') and f['type'] != 'repeatable')}"
+                                th:value="${f['name']}" th:text="${f['label']}"
+                                th:selected="${(slot == 'title' and view.titleField() == f['name']) or (slot == 'subtitle' and view.subtitleField() == f['name']) or (slot == 'image' and view.imageField() == f['name']) or (slot == 'date' and view.dateField() == f['name']) or (slot == 'groupBy' and view.groupBy() == f['name']) or (slot == 'phone' and view.phoneField() == f['name'])}"></option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label for="v_cc" class="block text-sm font-medium text-gray-700">Indicativo del país para WhatsApp</label>
+                    <input id="v_cc" type="text" name="phoneCountryCode" th:value="${view.phoneCountryCode()}" placeholder="57"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"/>
+                </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4 pt-2">
+                <fieldset class="space-y-1.5">
+                    <legend class="text-sm font-medium text-gray-700 mb-1">Líneas de detalle</legend>
+                    <label th:each="f : ${objectDef.fields}" th:if="${f['type'] != 'repeatable' and f['type'] != 'textarea' and f['type'] != 'richtext' and f['type'] != 'image'}"
+                           class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" name="details" th:value="${f['name']}" th:checked="${#lists.contains(view.details(), f['name'])}" class="rounded text-indigo-600"/>
+                        <span th:text="${f['label']}">Campo</span>
+                    </label>
+                </fieldset>
+                <fieldset class="space-y-1.5">
+                    <legend class="text-sm font-medium text-gray-700 mb-1">Etiquetas</legend>
+                    <label th:each="f : ${objectDef.fields}" th:if="${f['type'] == 'select' or f['type'] == 'text' or f['type'] == 'boolean'}"
+                           class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" name="badges" th:value="${f['name']}" th:checked="${#lists.contains(view.badges(), f['name'])}" class="rounded text-indigo-600"/>
+                        <span th:text="${f['label']}">Campo</span>
+                    </label>
+                </fieldset>
+                <fieldset class="space-y-1.5">
+                    <legend class="text-sm font-medium text-gray-700 mb-1">Interruptores (se cambian con un clic)</legend>
+                    <label th:each="f : ${objectDef.fields}" th:if="${f['type'] == 'boolean'}" class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" name="toggles" th:value="${f['name']}" th:checked="${#lists.contains(view.toggles(), f['name'])}" class="rounded text-indigo-600"/>
+                        <span th:text="${f['label']}">Campo</span>
+                    </label>
+                </fieldset>
+                <fieldset class="space-y-1.5">
+                    <legend class="text-sm font-medium text-gray-700 mb-1">Montos en pesos</legend>
+                    <label th:each="f : ${objectDef.fields}" th:if="${f['type'] == 'number'}" class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" name="money" th:value="${f['name']}" th:checked="${#lists.contains(view.money(), f['name'])}" class="rounded text-indigo-600"/>
+                        <span th:text="${f['label']}">Campo</span>
+                    </label>
+                </fieldset>
+            </div>
+        </section>
+
+        <!-- 3. Orden -->
+        <section class="space-y-3">
+            <h2 class="text-sm font-bold text-gray-900">3. Orden</h2>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <select name="sort" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Ordenar por">
+                    <option value="">Más recientes primero</option>
+                    <option th:each="f : ${objectDef.fields}" th:if="${f['type'] != 'repeatable'}"
+                            th:value="${f['name']}" th:text="${f['label']}" th:selected="${view.sortField() == f['name']}"></option>
+                </select>
+                <select name="sortDirection" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Dirección">
+                    <option value="asc" th:selected="${view.sortAscending()}">Ascendente (A→Z, menor primero)</option>
+                    <option value="desc" th:selected="${!view.sortAscending()}">Descendente (Z→A, mayor primero)</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- 4. Formulario por secciones -->
+        <section class="space-y-2">
+            <h2 class="text-sm font-bold text-gray-900">4. Secciones del formulario</h2>
+            <p class="text-xs text-gray-500">Una sección por línea: <code class="font-mono">Título: campo1, campo2</code>. Los campos que no pongas aparecen al final en «Otros datos».</p>
+            <textarea name="sectionsText" rows="5" th:text="${view.sectionsText()}"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-mono"></textarea>
+            <p class="text-xs text-gray-500">Campos:
+                <span th:each="f, st : ${objectDef.fields}"><code class="font-mono" th:text="${f['name']}"></code><span th:unless="${st.last}">, </span></span>
+            </p>
+        </section>
+
+        <!-- 5. Nombres de las opciones -->
+        <section class="space-y-2">
+            <h2 class="text-sm font-bold text-gray-900">5. Cómo se leen las opciones</h2>
+            <p class="text-xs text-gray-500">Una por línea: <code class="font-mono">valor = Texto</code>. Por ejemplo <code class="font-mono">en_preparacion = En preparación</code>.</p>
+            <textarea name="labelsText" rows="4" th:text="${view.labelsText()}"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-mono"></textarea>
+        </section>
+
+        <!-- 6. Menú -->
+        <section class="space-y-2">
+            <h2 class="text-sm font-bold text-gray-900">6. Acceso desde el menú</h2>
+            <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" name="menu" value="true" th:checked="${view.menu()}" class="rounded text-indigo-600"/>
+                Mostrar en «Gestión del Sitio» del menú lateral
+            </label>
+            <input type="text" name="menuLabel" th:value="${view.menuLabel()}" th:placeholder="${objectDef.pluralName}"
+                   class="w-full sm:w-1/2 px-3 py-2 border border-gray-300 rounded-lg text-sm" aria-label="Texto en el menú"/>
+        </section>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+            <a th:href="${objectDef.published} ? @{/admin/objects/{code}/entries(code=${objectDef.code})} : @{/admin/objects}"
+               class="px-4 py-2 text-sm font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</a>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                Guardar vista
+            </button>
+        </div>
+    </form>
+
+</th:block>
+</body>
+</html>

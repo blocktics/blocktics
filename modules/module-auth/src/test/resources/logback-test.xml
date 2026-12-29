@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Configuracion de logging SOLO para tests de module-auth.
+     El test de fail-closed (IntrospectionRedisIntegrationTest) se conecta a
+     proposito a un puerto cerrado para verificar que los servicios devuelven
+     fallo sin excepcion; el ConnectionWatchdog de Lettuce registra WARN de
+     reconexion que son ruido esperado. Se eleva su nivel a ERROR para que la
+     salida de la suite sea legible sin ocultar fallos reales. -->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="io.lettuce.core.protocol.ConnectionWatchdog" level="ERROR"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

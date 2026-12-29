@@ -1,0 +1,17 @@
+<div class="bg-white rounded-xl border border-gray-200 p-5 shadow-xs">
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-gray-900">Notificaciones</h3>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700"
+              th:text="${unreadCount} + ' sin leer'">0 sin leer</span>
+    </div>
+    <ul class="space-y-2" th:if="${!recent.isEmpty()}">
+        <li th:each="n : ${recent}" class="text-xs border-l-2 border-indigo-500 pl-2.5">
+            <div class="font-medium text-gray-900" th:text="${n.title}">Título</div>
+            <div class="text-gray-500 line-clamp-1" th:text="${n.body}">Mensaje</div>
+        </li>
+    </ul>
+    <p th:if="${recent.isEmpty()}" class="text-xs text-gray-500">Al día — sin notificaciones sin leer.</p>
+    <a th:href="@{/admin/notifications}" class="inline-block mt-3 text-xs font-semibold text-indigo-600 hover:underline">
+        Ver bandeja completa →
+    </a>
+</div>

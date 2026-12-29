@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="'Apariencia: ' + ${site.name} + ' — BlockTics'">Apariencia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="h-screen overflow-hidden bg-slate-100 text-slate-900 flex flex-col">
+
+    <!-- Barra Superior -->
+    <header class="h-14 shrink-0 bg-slate-950 text-white px-4 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-3">
+            <a th:href="@{/admin/cms/pages}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors">
+                ← Panel
+            </a>
+            <div>
+                <h1 class="text-sm font-bold leading-tight">Apariencia</h1>
+                <p th:if="${appearanceSites == null or appearanceSites.size() < 2}" class="text-[11px] text-slate-400" th:text="${site.name}">Sitio</p>
+                <select th:if="${appearanceSites != null and appearanceSites.size() >= 2}" aria-label="Sitio"
+                        onchange="window.location.href='/admin/cms/appearance?siteId=' + this.value"
+                        class="mt-0.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-slate-200 px-1.5 py-0.5">
+                    <option th:each="s : ${appearanceSites}" th:value="${s.id}" th:text="${s.name}" th:selected="${s.id == site.id}"></option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Selector de dispositivo -->
+        <div class="hidden md:flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
+            <button type="button" data-vp="100%" class="vp-btn px-3 py-1 rounded-md bg-indigo-600 text-white">Desktop</button>
+            <button type="button" data-vp="768px" class="vp-btn px-3 py-1 rounded-md text-slate-400 hover:text-white">Tablet</button>
+            <button type="button" data-vp="390px" class="vp-btn px-3 py-1 rounded-md text-slate-400 hover:text-white">Móvil</button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <label class="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" id="toggle-auto-preview" checked class="rounded border-slate-600 text-indigo-500 bg-slate-800"/>
+                <span>⚡ Auto-aplicar</span>
+            </label>
+            <a th:href="@{/public/{code}(code=${site.code})}" target="_blank"
+               class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors">
+                Abrir sitio ↗
+            </a>
+            <button type="button" id="btn-save-theme"
+                    class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition-colors">
+                Guardar y Aplicar
+            </button>
+        </div>
+    </header>
+
+    <!-- Workspace Dividido: Controles (Izquierda) + Vista Previa en Vivo (Derecha) -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+
+        <!-- PANEL IZQUIERDO DE CONTROLES -->
+        <aside class="w-80 sm:w-96 shrink-0 bg-white border-r border-slate-200 overflow-y-auto p-4 space-y-4">
+
+            <!-- 1. Marca y logo -->
+            <details open class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Marca y logo
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Logo (dirección de la imagen PNG/SVG)</label>
+                        <input type="text" id="f-logoUrl" data-bt-media th:value="${siteTheme.logoUrl}" placeholder="/cms/mi-logo.png"
+                               class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input type="checkbox" id="f-showSiteNameWithLogo" th:checked="${siteTheme.showSiteNameWithLogo}" class="rounded border-slate-300 text-indigo-600"/>
+                        <span>Mostrar nombre junto al logo</span>
+                    </label>
+                </div>
+            </details>
+
+            <!-- 2. Colores -->
+            <details open class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Colores
+                </summary>
+                <div class="p-4 space-y-3">
+                    <input type="hidden" id="f-preset" th:value="${siteTheme.preset}"/>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button th:each="tp : ${themePresets}" type="button"
+                                class="preset-btn flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:border-indigo-400 text-left transition-all"
+                                th:classappend="${siteTheme.preset == tp.preset ? 'ring-2 ring-indigo-500 bg-indigo-50/40' : ''}"
+                                th:attr="data-preset=${tp.preset}, data-primary=${tp.primaryColor}, data-accent=${tp.accentColor}, data-surface=${tp.surfaceColor}, data-text=${tp.textColor}, data-hfont=${tp.headingFont}, data-bfont=${tp.bodyFont}, data-hlayout=${tp.headerLayout}, data-hstyle=${tp.headerStyle}, data-flayout=${tp.footerLayout}, data-ftone=${tp.footerTone}, data-bgtype=${tp.bgType}, data-cardstyle=${tp.cardStyle}, data-radius=${tp.borderRadius}, data-cwidth=${tp.containerWidth}, data-cscheme=${tp.colorScheme}, data-ctoggle=${tp.colorSchemeToggle}, data-dsurface=${tp.darkSurfaceColor}, data-dcard=${tp.darkCardColor}, data-dtext=${tp.darkTextColor}">
+                            <span class="w-4 h-4 rounded-full shrink-0 border border-black/10" th:style="'background:' + ${tp.primaryColor}"></span>
+                            <span class="text-[11px] font-semibold text-slate-700 truncate" th:text="${tp.label}">Preset</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+                        <label class="block text-[11px] font-semibold text-slate-600">Primario
+                            <input type="color" id="f-primaryColor" th:value="${siteTheme.primaryColor}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                        </label>
+                        <label class="block text-[11px] font-semibold text-slate-600">Acento
+                            <input type="color" id="f-accentColor" th:value="${siteTheme.accentColor}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                        </label>
+                        <label class="block text-[11px] font-semibold text-slate-600">Superficie / Fondo
+                            <input type="color" id="f-surfaceColor" th:value="${siteTheme.surfaceColor}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                        </label>
+                        <label class="block text-[11px] font-semibold text-slate-600">Texto Principal
+                            <input type="color" id="f-textColor" th:value="${siteTheme.textColor}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                        </label>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Tipografía -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Tipografía
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fuente Títulos</label>
+                            <select id="f-headingFont" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="Plus Jakarta Sans" th:selected="${siteTheme.headingFont == 'Plus Jakarta Sans'}">Plus Jakarta Sans</option>
+                                <option value="Playfair Display" th:selected="${siteTheme.headingFont == 'Playfair Display'}">Playfair Display</option>
+                                <option value="Outfit" th:selected="${siteTheme.headingFont == 'Outfit'}">Outfit</option>
+                                <option value="Merriweather" th:selected="${siteTheme.headingFont == 'Merriweather'}">Merriweather</option>
+                                <option value="Space Grotesk" th:selected="${siteTheme.headingFont == 'Space Grotesk'}">Space Grotesk</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fuente Cuerpo</label>
+                            <select id="f-bodyFont" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="Inter" th:selected="${siteTheme.bodyFont == 'Inter'}">Inter</option>
+                                <option value="DM Sans" th:selected="${siteTheme.bodyFont == 'DM Sans'}">DM Sans</option>
+                                <option value="Source Sans 3" th:selected="${siteTheme.bodyFont == 'Source Sans 3'}">Source Sans 3</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 1B. Fondo y Degradados (Sólido / Fijo / Dinámico) -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Fondo
+                </summary>
+                <div class="p-4 space-y-3">
+                    <input type="hidden" id="f-bgType" th:value="${siteTheme.bgType}"/>
+                    <input type="hidden" id="f-bgGradientDirection" th:value="${siteTheme.bgGradientDirection}"/>
+                    <input type="hidden" id="f-bgGradientSpeed" th:value="${siteTheme.bgGradientSpeed}"/>
+
+                    <!-- Selector visual de modo de fondo -->
+                    <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl text-[11px] font-semibold">
+                        <button type="button" data-bg-mode="solid" class="bg-mode-btn py-1.5 rounded-lg transition-all">⬜ Sólido</button>
+                        <button type="button" data-bg-mode="gradient-fixed" class="bg-mode-btn py-1.5 rounded-lg transition-all">🎨 Fijo</button>
+                        <button type="button" data-bg-mode="gradient-animated" class="bg-mode-btn py-1.5 rounded-lg transition-all">✨ Dinámico</button>
+                        <button type="button" data-bg-mode="cyber-grid" class="bg-mode-btn py-1.5 rounded-lg transition-all">⚡ Cyber Grid</button>
+                    </div>
+
+                    <!-- Controles de degradado (solo visibles si es fijo o dinámico) -->
+                    <div id="gradient-controls" class="space-y-3 pt-1">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Degradados listos en 1 clic</p>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-black/10 text-[10px] font-bold text-slate-800 shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 50%, #f5f3ff 100%);"
+                                        data-from="#eef2ff" data-via="#e0f2fe" data-to="#f5f3ff" data-text="#0f172a">Aurora Suave</button>
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-black/10 text-[10px] font-bold text-teal-950 shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 50%, #e0f2fe 100%);"
+                                        data-from="#f0fdfa" data-via="#ffffff" data-to="#e0f2fe" data-text="#0f172a">Brisa Clínica</button>
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-black/10 text-[10px] font-bold text-amber-950 shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #fafaf9 0%, #fef3c7 50%, #fff7ed 100%);"
+                                        data-from="#fafaf9" data-via="#fef3c7" data-to="#fff7ed" data-text="#1c1917">Dorado Suave</button>
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-black/10 text-[10px] font-bold text-blue-950 shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 50%, #ede9fe 100%);"
+                                        data-from="#eff6ff" data-via="#f8fafc" data-to="#ede9fe" data-text="#0f172a">Campus Azul</button>
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-black/10 text-[10px] font-bold text-rose-950 shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #fff1f2 0%, #ffedd5 50%, #fefce8 100%);"
+                                        data-from="#fff1f2" data-via="#ffedd5" data-to="#fefce8" data-text="#1f2937">Atardecer Cálido</button>
+                                <button type="button" class="grad-recipe-btn h-10 rounded-lg border border-white/15 text-[10px] font-bold text-white shadow-2xs hover:scale-[1.02] transition-transform"
+                                        style="background: linear-gradient(135deg, #0f172a 0%, #312e81 50%, #155e75 100%);"
+                                        data-from="#0f172a" data-via="#312e81" data-to="#155e75" data-text="#f8fafc">Noche Cósmica</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="block text-[10px] font-semibold text-slate-600">Inicio
+                                <input type="color" id="f-bgGradientFrom" th:value="${siteTheme.bgGradientFrom}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                            </label>
+                            <label class="block text-[10px] font-semibold text-slate-600">Medio
+                                <input type="color" id="f-bgGradientVia" th:value="${siteTheme.bgGradientVia}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                            </label>
+                            <label class="block text-[10px] font-semibold text-slate-600">Fin
+                                <input type="color" id="f-bgGradientTo" th:value="${siteTheme.bgGradientTo}" class="mt-1 w-full h-8 rounded border border-slate-300 cursor-pointer"/>
+                            </label>
+                        </div>
+
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-600 mb-1">Dirección</p>
+                            <div class="grid grid-cols-4 gap-1 text-[10px] font-semibold">
+                                <button type="button" data-dir="135deg" class="dir-btn py-1.5 rounded-lg border border-slate-200">↘ Diag</button>
+                                <button type="button" data-dir="90deg" class="dir-btn py-1.5 rounded-lg border border-slate-200">→ Horiz</button>
+                                <button type="button" data-dir="180deg" class="dir-btn py-1.5 rounded-lg border border-slate-200">↓ Vert</button>
+                                <button type="button" data-dir="radial" class="dir-btn py-1.5 rounded-lg border border-slate-200">◉ Aurora</button>
+                            </div>
+                        </div>
+
+                        <div id="gradient-speed-box">
+                            <p class="text-[11px] font-semibold text-slate-600 mb-1">Velocidad de movimiento</p>
+                            <div class="grid grid-cols-3 gap-1 text-[10px] font-semibold">
+                                <button type="button" data-speed="slow" class="speed-btn py-1.5 rounded-lg border border-slate-200">Suave</button>
+                                <button type="button" data-speed="normal" class="speed-btn py-1.5 rounded-lg border border-slate-200">Media</button>
+                                <button type="button" data-speed="fast" class="speed-btn py-1.5 rounded-lg border border-slate-200">Dinámica</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 5. Encabezado -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Encabezado
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Botón destacado (texto)</label>
+                            <input type="text" id="f-headerCtaLabel" th:value="${siteTheme.headerCtaLabel}" placeholder="Agendar cita"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Enlace del botón</label>
+                            <input type="text" id="f-headerCtaUrl" th:value="${siteTheme.headerCtaUrl}" placeholder="/public/sitio/contacto"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Distribución de Cabecera</label>
+                        <select id="f-headerLayout" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <option value="classic" th:selected="${siteTheme.headerLayout == 'classic'}">Clásica (Logo izq. · Menú der.)</option>
+                            <option value="split-cta" th:selected="${siteTheme.headerLayout == 'split-cta'}">Split SaaS (Logo izq. · Menú centro · CTA der.)</option>
+                            <option value="centered" th:selected="${siteTheme.headerLayout == 'centered'}">Editorial Centrada (Logo arriba · Menú centro)</option>
+                            <option value="sidebar-left" th:selected="${siteTheme.headerLayout == 'sidebar-left'}">Navegación Lateral Fija (Izquierda)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Estilo</label>
+                            <select id="f-headerStyle" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="glass" th:selected="${siteTheme.headerStyle == 'glass'}">Glass (Blur)</option>
+                                <option value="solid" th:selected="${siteTheme.headerStyle == 'solid'}">Sólido Blanco</option>
+                                <option value="dark" th:selected="${siteTheme.headerStyle == 'dark'}">Oscuro</option>
+                                <option value="brand" th:selected="${siteTheme.headerStyle == 'brand'}">Color Marca</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Altura</label>
+                            <select id="f-headerHeight" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="compact" th:selected="${siteTheme.headerHeight == 'compact'}">Compacta</option>
+                                <option value="normal" th:selected="${siteTheme.headerHeight == 'normal'}">Normal</option>
+                                <option value="tall" th:selected="${siteTheme.headerHeight == 'tall'}">Amplia</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input type="checkbox" id="f-headerSticky" th:checked="${siteTheme.headerSticky}" class="rounded border-slate-300 text-indigo-600"/>
+                        <span>Cabecera fija al hacer scroll (Sticky)</span>
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Botón secundario (texto)</label>
+                            <input type="text" id="f-headerSecondaryCtaLabel" th:value="${siteTheme.headerSecondaryCtaLabel}" placeholder="Iniciar sesión"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Enlace del secundario</label>
+                            <input type="text" id="f-headerSecondaryCtaUrl" th:value="${siteTheme.headerSecondaryCtaUrl}" placeholder="/login"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input type="checkbox" id="f-showLocaleSwitcher" th:checked="${siteTheme.showLocaleSwitcher}" class="rounded border-slate-300 text-indigo-600"/>
+                        <span>Selector de idioma (si el sitio tiene varios idiomas)</span>
+                    </label>
+                </div>
+            </details>
+
+            <!-- Modo de color -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Modo claro / oscuro
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Esquema inicial</label>
+                        <select id="f-colorScheme" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <option value="light" th:selected="${siteTheme.colorScheme == 'light'}">Claro</option>
+                            <option value="dark" th:selected="${siteTheme.colorScheme == 'dark'}">Oscuro</option>
+                            <option value="system" th:selected="${siteTheme.colorScheme == 'system'}">Según el sistema del visitante</option>
+                        </select>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input type="checkbox" id="f-colorSchemeToggle" th:checked="${siteTheme.colorSchemeToggle}" class="rounded border-slate-300 text-indigo-600"/>
+                        <span>Botón para cambiar de modo en la cabecera</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fondo</label>
+                            <input type="color" id="f-darkSurfaceColor" th:value="${siteTheme.darkSurfaceColor}" class="w-full h-8 rounded-lg border border-slate-300"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjetas</label>
+                            <input type="color" id="f-darkCardColor" th:value="${siteTheme.darkCardColor}" class="w-full h-8 rounded-lg border border-slate-300"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Texto</label>
+                            <input type="color" id="f-darkTextColor" th:value="${siteTheme.darkTextColor}" class="w-full h-8 rounded-lg border border-slate-300"/>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 4. Contenedor y Cuerpo -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Espaciado y tarjetas
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ancho del Contenido</label>
+                            <select id="f-containerWidth" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="narrow" th:selected="${siteTheme.containerWidth == 'narrow'}">Lectura (4xl)</option>
+                                <option value="boxed" th:selected="${siteTheme.containerWidth == 'boxed'}">Estándar (6xl)</option>
+                                <option value="wide" th:selected="${siteTheme.containerWidth == 'wide'}">Amplio (7xl)</option>
+                                <option value="full" th:selected="${siteTheme.containerWidth == 'full'}">Ancho Total (100%)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Espaciado</label>
+                            <select id="f-sectionSpacing" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="compact" th:selected="${siteTheme.sectionSpacing == 'compact'}">Compacto</option>
+                                <option value="normal" th:selected="${siteTheme.sectionSpacing == 'normal'}">Equilibrado</option>
+                                <option value="spacious" th:selected="${siteTheme.sectionSpacing == 'spacious'}">Amplio / Aireado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Estilo de Tarjetas</label>
+                            <select id="f-cardStyle" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="elevated" th:selected="${siteTheme.cardStyle == 'elevated'}">Elevadas (Sombra)</option>
+                                <option value="bordered" th:selected="${siteTheme.cardStyle == 'bordered'}">Borde Fino</option>
+                                <option value="glass" th:selected="${siteTheme.cardStyle == 'glass'}">Glass (Translúcido)</option>
+                                <option value="spotlight" th:selected="${siteTheme.cardStyle == 'spotlight'}">Spotlight (Glow + Cursor)</option>
+                                <option value="flat" th:selected="${siteTheme.cardStyle == 'flat'}">Minimal / Plano</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Bordes Redondeados</label>
+                            <select id="f-borderRadius" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="none" th:selected="${siteTheme.borderRadius == 'none'}">Recto (0px)</option>
+                                <option value="md" th:selected="${siteTheme.borderRadius == 'md'}">Suave (8px)</option>
+                                <option value="xl" th:selected="${siteTheme.borderRadius == 'xl'}">Moderno (16px)</option>
+                                <option value="3xl" th:selected="${siteTheme.borderRadius == '3xl'}">Muy Redondeado (24px)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 5. Pie de Página -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Pie de página
+                </summary>
+                <div class="p-4 grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Distribución</label>
+                        <select id="f-footerLayout" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <option value="columns-3" th:selected="${siteTheme.footerLayout == 'columns-3'}">3 Columnas</option>
+                            <option value="minimal-bar" th:selected="${siteTheme.footerLayout == 'minimal-bar'}">Barra Minimal</option>
+                            <option value="centered" th:selected="${siteTheme.footerLayout == 'centered'}">Editorial Centrado</option>
+                            <option value="cta-band" th:selected="${siteTheme.footerLayout == 'cta-band'}">Con Banda CTA</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tono</label>
+                        <select id="f-footerTone" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <option value="dark" th:selected="${siteTheme.footerTone == 'dark'}">Oscuro</option>
+                            <option value="light" th:selected="${siteTheme.footerTone == 'light'}">Claro</option>
+                            <option value="brand" th:selected="${siteTheme.footerTone == 'brand'}">Color Marca</option>
+                        </select>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Área privada (páginas con sesión) -->
+            <details class="border border-slate-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-800 cursor-pointer select-none">
+                    Área privada
+                </summary>
+                <div class="p-4 space-y-2">
+                    <select id="f-privateLayout" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                        <option value="site" th:selected="${siteTheme.privateLayout != 'app'}">Igual al sitio público</option>
+                        <option value="app" th:selected="${siteTheme.privateLayout == 'app'}">Aplicación de trabajo</option>
+                    </select>
+                    <p class="text-[11px] text-slate-500">«Aplicación de trabajo»: menú lateral con las páginas privadas, el usuario y cambio de sitio, sin la cabecera ni el pie de la tienda.</p>
+                </div>
+            </details>
+
+            <!-- Avanzado: solo para desarrolladores -->
+            <details class="border border-amber-200 rounded-xl overflow-hidden">
+                <summary class="px-4 py-3 bg-amber-50 text-xs font-bold uppercase tracking-wider text-amber-900 cursor-pointer select-none">
+                    Avanzado (CSS)
+                </summary>
+                <div class="p-4 space-y-3">
+                    <p class="text-[11px] text-slate-500">Para ajustes que las opciones de arriba no cubren. Un error aquí puede afectar todo el sitio.</p>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">CSS personalizado</label>
+                        <textarea id="f-customCss" rows="5" placeholder="/* Ej: h1 { letter-spacing: -0.03em; } */"
+                                  class="w-full px-3 py-2 text-[11px] font-mono border border-slate-300 rounded-lg bg-slate-950 text-emerald-200"
+                                  th:text="${siteTheme.customCss}"></textarea>
+                    </div>
+                </div>
+            </details>
+
+        </aside>
+
+        <!-- PANEL DERECHO: VISTA PREVIA EN VIVO -->
+        <main class="flex-1 bg-slate-200/80 flex items-center justify-center p-4 overflow-hidden">
+            <iframe id="preview-frame"
+                    th:src="@{/public/{code}(code=${site.code})}"
+                    class="w-full h-full bg-white rounded-xl shadow-2xl border border-slate-300 transition-all duration-300"></iframe>
+        </main>
+    </div>
+
+    <div id="customizer-toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-emerald-300 text-xs font-bold shadow-xl border border-emerald-500/40"></div>
+
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        const siteId = /*[[${site.id}]]*/ '';
+        const csrfToken = /*[[${_csrf != null ? _csrf.token : ''}]]*/ '';
+        const csrfHeader = /*[[${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}]]*/ 'X-CSRF-TOKEN';
+        window.BT_CSRF = { token: csrfToken, header: csrfHeader, param: '_csrf' };
+        const previewFrame = document.getElementById('preview-frame');
+        const btnSave = document.getElementById('btn-save-theme');
+        const toast = document.getElementById('customizer-toast');
+
+        // Selector de viewport Desktop/Tablet/Móvil
+        document.querySelectorAll('.vp-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.vp-btn').forEach(b => {
+                    b.className = 'vp-btn px-3 py-1 rounded-md text-slate-400 hover:text-white';
+                });
+                btn.className = 'vp-btn px-3 py-1 rounded-md bg-indigo-600 text-white';
+                previewFrame.style.width = btn.dataset.vp;
+            });
+        });
+
+        // Aplicar preset completo
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('ring-2', 'ring-indigo-500', 'bg-indigo-50/40'));
+                btn.classList.add('ring-2', 'ring-indigo-500', 'bg-indigo-50/40');
+                document.getElementById('f-preset').value = btn.dataset.preset;
+                document.getElementById('f-primaryColor').value = btn.dataset.primary;
+                document.getElementById('f-accentColor').value = btn.dataset.accent;
+                document.getElementById('f-surfaceColor').value = btn.dataset.surface;
+                document.getElementById('f-textColor').value = btn.dataset.text;
+                document.getElementById('f-headingFont').value = btn.dataset.hfont;
+                document.getElementById('f-bodyFont').value = btn.dataset.bfont;
+                document.getElementById('f-headerLayout').value = btn.dataset.hlayout;
+                document.getElementById('f-headerStyle').value = btn.dataset.hstyle;
+                document.getElementById('f-footerLayout').value = btn.dataset.flayout;
+                document.getElementById('f-footerTone').value = btn.dataset.ftone;
+                if (btn.dataset.bgtype) document.getElementById('f-bgType').value = btn.dataset.bgtype;
+                if (btn.dataset.cardstyle) document.getElementById('f-cardStyle').value = btn.dataset.cardstyle;
+                if (btn.dataset.radius) document.getElementById('f-borderRadius').value = btn.dataset.radius;
+                if (btn.dataset.cwidth) document.getElementById('f-containerWidth').value = btn.dataset.cwidth;
+                if (btn.dataset.cscheme) document.getElementById('f-colorScheme').value = btn.dataset.cscheme;
+                if (btn.dataset.ctoggle !== undefined) document.getElementById('f-colorSchemeToggle').checked = btn.dataset.ctoggle === 'true';
+                if (btn.dataset.dsurface) document.getElementById('f-darkSurfaceColor').value = btn.dataset.dsurface;
+                if (btn.dataset.dcard) document.getElementById('f-darkCardColor').value = btn.dataset.dcard;
+                if (btn.dataset.dtext) document.getElementById('f-darkTextColor').value = btn.dataset.dtext;
+                syncBackgroundUi();
+                saveAndReload();
+            });
+        });
+
+        const autoPreviewToggle = document.getElementById('toggle-auto-preview');
+        let autoSaveTimer = null;
+
+        function scheduleAutoPreview() {
+            if (!autoPreviewToggle || !autoPreviewToggle.checked) return;
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(saveAndReload, 450);
+        }
+
+        // Sincronizar UI visual de modos de fondo, dirección y velocidad
+        function syncBackgroundUi() {
+            const mode = document.getElementById('f-bgType').value || 'solid';
+            const dir = document.getElementById('f-bgGradientDirection').value || '135deg';
+            const speed = document.getElementById('f-bgGradientSpeed').value || 'slow';
+
+            document.querySelectorAll('.bg-mode-btn').forEach(b => {
+                b.className = b.dataset.bgMode === mode
+                    ? 'bg-mode-btn py-1.5 rounded-lg bg-white text-indigo-700 shadow-xs transition-all'
+                    : 'bg-mode-btn py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+            });
+            document.getElementById('gradient-controls').classList.toggle('hidden', mode === 'solid' || mode === 'cyber-grid');
+            document.getElementById('gradient-speed-box').classList.toggle('hidden', mode !== 'gradient-animated');
+
+            document.querySelectorAll('.dir-btn').forEach(b => {
+                b.className = b.dataset.dir === dir
+                    ? 'dir-btn py-1.5 rounded-lg border border-indigo-500 bg-indigo-50 text-indigo-700'
+                    : 'dir-btn py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50';
+            });
+            document.querySelectorAll('.speed-btn').forEach(b => {
+                b.className = b.dataset.speed === speed
+                    ? 'speed-btn py-1.5 rounded-lg border border-indigo-500 bg-indigo-50 text-indigo-700'
+                    : 'speed-btn py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50';
+            });
+        }
+
+        document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('f-bgType').value = btn.dataset.bgMode;
+                syncBackgroundUi();
+                scheduleAutoPreview();
+            });
+        });
+        document.querySelectorAll('.dir-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('f-bgGradientDirection').value = btn.dataset.dir;
+                syncBackgroundUi();
+                scheduleAutoPreview();
+            });
+        });
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('f-bgGradientSpeed').value = btn.dataset.speed;
+                syncBackgroundUi();
+                scheduleAutoPreview();
+            });
+        });
+        document.querySelectorAll('.grad-recipe-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('f-bgGradientFrom').value = btn.dataset.from;
+                document.getElementById('f-bgGradientVia').value = btn.dataset.via;
+                document.getElementById('f-bgGradientTo').value = btn.dataset.to;
+                if (btn.dataset.text) document.getElementById('f-textColor').value = btn.dataset.text;
+                if (document.getElementById('f-bgType').value === 'solid') {
+                    document.getElementById('f-bgType').value = 'gradient-fixed';
+                }
+                syncBackgroundUi();
+                scheduleAutoPreview();
+            });
+        });
+
+        // Auto-preview al cambiar cualquier control del panel izquierdo
+        document.querySelectorAll('aside input, aside select').forEach(el => {
+            el.addEventListener('change', scheduleAutoPreview);
+        });
+        syncBackgroundUi();
+
+        function collectPayload() {
+            return {
+                preset: document.getElementById('f-preset').value,
+                primaryColor: document.getElementById('f-primaryColor').value,
+                accentColor: document.getElementById('f-accentColor').value,
+                surfaceColor: document.getElementById('f-surfaceColor').value,
+                textColor: document.getElementById('f-textColor').value,
+                bgType: document.getElementById('f-bgType').value,
+                bgGradientFrom: document.getElementById('f-bgGradientFrom').value,
+                bgGradientVia: document.getElementById('f-bgGradientVia').value,
+                bgGradientTo: document.getElementById('f-bgGradientTo').value,
+                bgGradientDirection: document.getElementById('f-bgGradientDirection').value,
+                bgGradientSpeed: document.getElementById('f-bgGradientSpeed').value,
+                logoUrl: document.getElementById('f-logoUrl').value,
+                showSiteNameWithLogo: document.getElementById('f-showSiteNameWithLogo').checked,
+                headerCtaLabel: document.getElementById('f-headerCtaLabel').value,
+                headerCtaUrl: document.getElementById('f-headerCtaUrl').value,
+                headerLayout: document.getElementById('f-headerLayout').value,
+                headerStyle: document.getElementById('f-headerStyle').value,
+                headerHeight: document.getElementById('f-headerHeight').value,
+                headerSticky: document.getElementById('f-headerSticky').checked,
+                headerSecondaryCtaLabel: document.getElementById('f-headerSecondaryCtaLabel').value,
+                headerSecondaryCtaUrl: document.getElementById('f-headerSecondaryCtaUrl').value,
+                showLocaleSwitcher: document.getElementById('f-showLocaleSwitcher').checked,
+                colorScheme: document.getElementById('f-colorScheme').value,
+                colorSchemeToggle: document.getElementById('f-colorSchemeToggle').checked,
+                darkSurfaceColor: document.getElementById('f-darkSurfaceColor').value,
+                darkCardColor: document.getElementById('f-darkCardColor').value,
+                darkTextColor: document.getElementById('f-darkTextColor').value,
+                containerWidth: document.getElementById('f-containerWidth').value,
+                sectionSpacing: document.getElementById('f-sectionSpacing').value,
+                cardStyle: document.getElementById('f-cardStyle').value,
+                borderRadius: document.getElementById('f-borderRadius').value,
+                footerLayout: document.getElementById('f-footerLayout').value,
+                footerTone: document.getElementById('f-footerTone').value,
+                privateLayout: document.getElementById('f-privateLayout').value,
+                headingFont: document.getElementById('f-headingFont').value,
+                bodyFont: document.getElementById('f-bodyFont').value,
+                customCss: document.getElementById('f-customCss').value
+            };
+        }
+
+        async function saveAndReload() {
+            btnSave.disabled = true;
+            btnSave.textContent = 'Aplicando...';
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken) headers[csrfHeader] = csrfToken;
+                const res = await fetch('/admin/cms/sites/' + siteId + '/customizer', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(collectPayload())
+                });
+                if (res.ok) {
+                    previewFrame.contentWindow.location.reload();
+                    toast.textContent = '✓ Diseño actualizado en vivo';
+                    toast.classList.remove('hidden');
+                    setTimeout(() => toast.classList.add('hidden'), 2500);
+                }
+            } finally {
+                btnSave.disabled = false;
+                btnSave.textContent = 'Guardar y Aplicar';
+            }
+        }
+
+        btnSave.addEventListener('click', saveAndReload);
+        /*]]>*/
+    </script>
+    <script th:src="@{/cms/bt-media-picker.js}"></script>
+</body>
+</html>

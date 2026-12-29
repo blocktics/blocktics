@@ -1,0 +1,17 @@
+name: Install blocktics-sdk
+description: >
+  Compila blocktics-sdk y lo instala en ~/.m2 con la versión de gradle/libs.versions.toml. Sobra en cuanto esa versión esté en
+  Maven Central; la plantilla que usa scripts/ci/smoke-image.sh se seguiría tomando de aquí.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        repository: blocktics/blocktics-sdk
+        path: .blocktics-sdk
+    - shell: bash
+      run: |
+        VERSION=$(sed -n 's/^blockticsSdk = "\(.*\)"/\1/p' gradle/libs.versions.toml)
+        cd .blocktics-sdk
+        sh ./gradlew publishToMavenLocal "-PreleaseVersion=$VERSION" --no-daemon
+        echo "BLOCKTICS_SDK_DIR=$PWD" >> "$GITHUB_ENV"

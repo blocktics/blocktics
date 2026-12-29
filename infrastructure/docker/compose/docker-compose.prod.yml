@@ -1,0 +1,148 @@
+version: '3.8'
+
+# Docker Compose para producción
+# Arquitectura: Modular Monolith — un solo proceso Spring Boot (incluye Thymeleaf + HTMX)
+#
+# Una sola réplica de blocktics-core: las sesiones del panel, las notificaciones en vivo y las tareas
+# programadas viven en cada proceso. Ver "Réplicas" en README.md antes de subir APP_REPLICAS.
+
+services:
+
+  # ── Infraestructura ─────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: blocktics-postgres-prod
+    environment:
+      POSTGRES_DB: blocktics_prod
+      POSTGRES_USER: ${DB_USER:-blocktics}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-blocktics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.database == true
+
+  redis:
+    image: redis:8-alpine
+    container_name: blocktics-redis-prod
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.cache == true
+
+  # ── Aplicación ──────────────────────────────────────────────────────────────
+
+  blocktics-core:
+    build:
+      context: ../../..
+      dockerfile: platform/blocktics-core/Dockerfile
+    image: blocktics-core:${IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/blocktics_prod
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-blocktics}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      SPRING_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Clave de firma RS256: PKCS#8 en base64 de una línea. Si falta la pública, el core la deriva de la privada
+      JWT_ACTIVE_KID: ${JWT_ACTIVE_KID:?Define JWT_ACTIVE_KID}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:?Define JWT_PRIVATE_KEY_BASE64}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:-}
+      JWT_INTROSPECTION_CLIENT_ID: ${JWT_INTROSPECTION_CLIENT_ID:-}
+      JWT_INTROSPECTION_CLIENT_SECRET: ${JWT_INTROSPECTION_CLIENT_SECRET:-}
+      # Exigir MFA en el login por API igual que en el panel. false para integraciones que no pueden enviar el código
+      BLOCKTICS_MFA_ENFORCE_API: ${BLOCKTICS_MFA_ENFORCE_API:-true}
+      # Passkeys (ADR-0062): dominio del panel, sin https://. Vacío: apagado
+      BLOCKTICS_PASSKEYS_RP_ID: ${BLOCKTICS_PASSKEYS_RP_ID:-}
+      BLOCKTICS_PASSKEYS_ORIGINS: ${BLOCKTICS_PASSKEYS_ORIGINS:-}
+      # Proxies con IP pública delante del tuyo (p. ej. una CDN): rangos CIDR separados por comas
+      BLOCKTICS_TRUSTED_PROXIES: ${BLOCKTICS_TRUSTED_PROXIES:-}
+      # Solo para la primera instalación: abre /setup. Quitar al terminar
+      BLOCKTICS_SETUP_TOKEN: ${BLOCKTICS_SETUP_TOKEN:-}
+      # Clave que oculta las IP guardadas por chat y feedback (openssl rand -base64 32). Sin ella se genera una en Redis
+      BLOCKTICS_IP_HASH_KEY: ${BLOCKTICS_IP_HASH_KEY:-}
+      # Respaldos programados (ADR-0060): clave que los cifra y hora en UTC. Se activan en /admin/backups
+      BLOCKTICS_BACKUP_KEY: ${BLOCKTICS_BACKUP_KEY:-}
+      BLOCKTICS_BACKUP_SCHEDULE_CRON: ${BLOCKTICS_BACKUP_SCHEDULE_CRON:-0 0 3 * * *}
+      # Archivos y respaldos en S3 o SeaweedFS. Sin endpoint se guardan en /app/media
+      BLOCKTICS_MEDIA_S3_ENDPOINT: ${BLOCKTICS_MEDIA_S3_ENDPOINT:-}
+      BLOCKTICS_MEDIA_S3_BUCKET: ${BLOCKTICS_MEDIA_S3_BUCKET:-blocktics-media}
+      BLOCKTICS_MEDIA_S3_REGION: ${BLOCKTICS_MEDIA_S3_REGION:-us-east-1}
+      BLOCKTICS_MEDIA_S3_ACCESS_KEY: ${BLOCKTICS_MEDIA_S3_ACCESS_KEY:-}
+      BLOCKTICS_MEDIA_S3_SECRET_KEY: ${BLOCKTICS_MEDIA_S3_SECRET_KEY:-}
+      CORS_ALLOWED_ORIGINS: https://${FRONTEND_HOSTNAME:-app.blocktics.com}
+    volumes:
+      # Imágenes y documentos del CMS (y respaldos) cuando no se usa S3
+      - core_prod_media:/app/media
+      # Plugins instalados desde el panel o el Marketplace (enabled/, disabled/, pending/)
+      - core_prod_plugins:/app/plugins
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - persistence-network
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      placement:
+        constraints:
+          - node.labels.backend == true
+
+volumes:
+  postgres_prod_data:
+    driver: local
+  redis_prod_data:
+    driver: local
+  core_prod_media:
+    driver: local
+  core_prod_plugins:
+    driver: local
+
+networks:
+  persistence-network:
+    driver: overlay
+    attachable: true
+  app-network:
+    driver: overlay
+    attachable: true

@@ -1,0 +1,147 @@
+version: '3.8'
+
+# BlockTics Production Environment — Modular Monolith Architecture
+# Orquesta PostgreSQL, Redis y BlockTics Core. El proxy inverso (TLS) se instala aparte
+
+services:
+  # ── PostgreSQL Database ───────────────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: blocktics-postgres-prod
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blocktics_prod}
+      POSTGRES_USER: ${POSTGRES_USER:-blocktics}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en produccion}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - blocktics-prod-net
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blocktics} -d ${POSTGRES_DB:-blocktics_prod}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # ── Redis Cache & Sessions ───────────────────────────────────────────────────
+  redis:
+    # Al pasar de Redis 7 a 8, respaldar antes el volumen: Redis 7 puede no leer los datos escritos por el 8
+    image: redis:8-alpine
+    container_name: blocktics-redis-prod
+    command: >
+      redis-server
+        --requirepass ${REDIS_PASSWORD:?Defina REDIS_PASSWORD en produccion}
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+        --appendonly yes
+        --appendfsync everysec
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - blocktics-prod-net
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # ── BlockTics Core (Modular Monolith) ──────────────────────────────────────────
+  blocktics-core:
+    build:
+      context: ../../..
+      dockerfile: platform/blocktics-core/Dockerfile
+    image: blocktics-core:${IMAGE_TAG:-latest}
+    container_name: blocktics-core-prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blocktics_prod}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-blocktics}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_ISSUER: ${JWT_ISSUER:-https://auth.blocktics.com}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-blocktics-external}
+      # Clave de firma RS256: PKCS#8 en base64 de una línea. Si falta la pública, el core la deriva de la privada
+      JWT_ACTIVE_KID: ${JWT_ACTIVE_KID:?Defina JWT_ACTIVE_KID en produccion}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:?Defina JWT_PRIVATE_KEY_BASE64 en produccion}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:-}
+      JWT_INTROSPECTION_CLIENT_ID: ${JWT_INTROSPECTION_CLIENT_ID:-}
+      JWT_INTROSPECTION_CLIENT_SECRET: ${JWT_INTROSPECTION_CLIENT_SECRET:-}
+      # Exigir MFA en el login por API igual que en el panel. false para integraciones que no pueden enviar el código
+      BLOCKTICS_MFA_ENFORCE_API: ${BLOCKTICS_MFA_ENFORCE_API:-true}
+      # Passkeys (ADR-0062): dominio del panel, sin https://. Vacío: apagado
+      BLOCKTICS_PASSKEYS_RP_ID: ${BLOCKTICS_PASSKEYS_RP_ID:-}
+      BLOCKTICS_PASSKEYS_ORIGINS: ${BLOCKTICS_PASSKEYS_ORIGINS:-}
+      # Proxies con IP pública delante del tuyo (p. ej. una CDN): rangos CIDR separados por comas
+      BLOCKTICS_TRUSTED_PROXIES: ${BLOCKTICS_TRUSTED_PROXIES:-}
+      # Solo para la primera instalación: abre /setup. Quitar al terminar
+      BLOCKTICS_SETUP_TOKEN: ${BLOCKTICS_SETUP_TOKEN:-}
+      # Clave que oculta las IP guardadas por chat y feedback (openssl rand -base64 32). Sin ella se genera una en Redis
+      BLOCKTICS_IP_HASH_KEY: ${BLOCKTICS_IP_HASH_KEY:-}
+      # Respaldos programados (ADR-0060): clave que los cifra y hora en UTC. Se activan en /admin/backups
+      BLOCKTICS_BACKUP_KEY: ${BLOCKTICS_BACKUP_KEY:-}
+      BLOCKTICS_BACKUP_SCHEDULE_CRON: ${BLOCKTICS_BACKUP_SCHEDULE_CRON:-0 0 3 * * *}
+      # Archivos y respaldos en S3 o SeaweedFS. Sin endpoint se guardan en /app/media
+      BLOCKTICS_MEDIA_S3_ENDPOINT: ${BLOCKTICS_MEDIA_S3_ENDPOINT:-}
+      BLOCKTICS_MEDIA_S3_BUCKET: ${BLOCKTICS_MEDIA_S3_BUCKET:-blocktics-media}
+      BLOCKTICS_MEDIA_S3_REGION: ${BLOCKTICS_MEDIA_S3_REGION:-us-east-1}
+      BLOCKTICS_MEDIA_S3_ACCESS_KEY: ${BLOCKTICS_MEDIA_S3_ACCESS_KEY:-}
+      BLOCKTICS_MEDIA_S3_SECRET_KEY: ${BLOCKTICS_MEDIA_S3_SECRET_KEY:-}
+      LOGGING_LEVEL_IO_BLOCKTICS: INFO
+    volumes:
+      # Imágenes y documentos del CMS (y respaldos) cuando no se usa S3
+      - core_prod_media:/app/media
+      # Plugins instalados desde el panel o el Marketplace (enabled/, disabled/, pending/)
+      - core_prod_plugins:/app/plugins
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      # Solo local: el proxy (TLS) corre en este servidor. Abrirlo permite entrar sin pasar por él y falsear la IP
+      - "${BLOCKTICS_BIND_ADDRESS:-127.0.0.1}:8081:8081"
+    networks:
+      - blocktics-prod-net
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+volumes:
+  postgres_prod_data:
+    driver: local
+  redis_prod_data:
+    driver: local
+  core_prod_media:
+    driver: local
+  core_prod_plugins:
+    driver: local
+
+networks:
+  blocktics-prod-net:
+    driver: bridge

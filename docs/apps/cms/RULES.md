@@ -1,0 +1,77 @@
+# Reglas de Negocio — app-cms
+
+Reglas específicas de la app de CMS headless (`app-cms`).
+Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINESS_RULES.md](../../business/BUSINESS_RULES.md).
+
+---
+
+## Ciclo de vida del contenido
+
+**RULE-CONTENT-001 — Workflow de estados**
+- Source: `Content.ContentStatus` enum, `ContentService` (en `apps/app-cms/`)
+- Rule: El ciclo de estados válido es:
+  ```
+  DRAFT → REVIEW → APPROVED → PUBLISHED → ARCHIVED
+                └→ REJECTED
+  ```
+- Rule: Transiciones inválidas (ej: `PUBLISHED → DRAFT`) deben lanzar `InvalidStateTransitionException`
+- Estado: **stub** — los estados existen en el enum pero `ContentService` NO valida
+  las transiciones aún. Cualquier transición es actualmente posible.
+- Acción pendiente: Implementar validación en `app-cms/ContentService` (Fase 5 de migración)
+
+**RULE-CONTENT-002 — Cómputo automático de wordCount**
+- Source: `Content.updateComputedFields()` (`@PrePersist`, `@PreUpdate`)
+- Rule: `wordCount = body.trim().split("\\s+").length`
+- Rule: Se recalcula en cada persist y update automáticamente
+- Estado: activa
+
+**RULE-CONTENT-003 — Cómputo automático de readingTimeMinutes**
+- Source: `Content.updateComputedFields()`
+- Rule: `readingTimeMinutes = Math.max(1, wordCount / 200)`
+- Rule: Velocidad de lectura asumida: 200 palabras por minuto
+- Rule: Mínimo 1 minuto, sin importar cuán corto sea el contenido
+- Estado: activa
+
+**RULE-CONTENT-004 — Generación automática de slug**
+- Source: `Content.generateSlug()`
+- Rule: El slug se genera SOLO cuando el campo `slug` es `null` en persist (no sobreescribe slugs explícitos)
+- Rule: Algoritmo: `title → lowercase → remover no-alfanumérico-ni-guion → espacios a guiones → colapsar guiones dobles`
+- Estado: activa
+
+**RULE-CONTENT-005 — Campos requeridos al crear**
+- Source: `ContentService.create()`
+- Rule: `title` y `body` son obligatorios y no pueden ser strings vacíos
+- Rule: El `instanceId` se obtiene de `PlatformAPI.currentTenant()` — nunca de parámetros externos
+- Rule: Si no hay tenant en el contexto, lanza excepción (no crea contenido sin scope)
+- Estado: activa (parcial — la auto-asignación de instancia actual es un workaround a eliminar)
+
+**RULE-CONTENT-006 — Lo que no está publicado solo lo ve quien edita**
+- Source: `CmsPageViewController`
+- Rule: Una página o un contenido que no esté en `PUBLISHED` responde 404, también como portada del sitio
+- Rule: La vista previa exige un permiso en ese sitio: `cms:pages:write` para páginas; `cms:content:write` o `cms:content:publish`
+  para contenidos en `DRAFT`. Iniciar sesión no basta, y un rol global solo vale para los sitios de su instancia
+- Estado: activa
+
+---
+
+## Slugs de páginas
+
+**RULE-PAGE-001 — Unicidad de slug por site**
+- Source: `Page.java` `@UniqueConstraint(columnNames = {"site_id", "slug"})`
+- Rule: El slug de una página es único dentro de su site (no globalmente)
+- Estado: activa (enforced por constraint de DB)
+
+**RULE-PAGE-002 — Generación automática de slug**
+- Source: `Page.generateSlug()`
+- Rule: Mismo algoritmo que RULE-CONTENT-004
+- Estado: activa
+
+---
+
+## Stubs pendientes
+
+| RULE-ID | Comportamiento actual | Acción en Fase 5 |
+|---------|----------------------|-----------------|
+| RULE-CONTENT-001 | No valida transiciones | Implementar `ContentStateMachine` |
+| RULE-CONTENT-005 | Auto-asigna primera instancia | Requerir `PlatformAPI.currentTenant()` |
+| — | `PageService` retorna mock data | Implementar contra `PageRepository` |

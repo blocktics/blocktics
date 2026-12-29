@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="htmx-config" content='{"defaultSwapStyle":"innerHTML"}'>
+    <title th:text="${pageTitle != null ? pageTitle + ' — BlockTics' : 'BlockTics'}">BlockTics</title>
+
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/brand/favicon.svg}">
+    <link rel="alternate icon" th:href="@{/images/brand/favicon.ico}">
+
+    <!-- Tailwind CSS (CDN play para desarrollo — reemplazar con build compilado en producción) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1e40af', 900: '#0f1f3d' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
+
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <!-- CSS global compilado -->
+    <link rel="stylesheet" th:href="@{/css/app.css}" onerror="this.remove()">
+
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+
+    <!-- Head adicional de la página -->
+    <th:block layout:fragment="head"></th:block>
+</head>
+<body class="bg-gray-50 text-gray-900 antialiased">
+
+<div class="flex h-screen overflow-hidden"
+     x-data="{
+         sidebarOpen: localStorage.getItem('blocktics.adminSidebarOpen') !== 'false',
+         mobileSidebarOpen: false,
+         toggleSidebar() {
+             if (window.innerWidth < 768) {
+                 this.mobileSidebarOpen = !this.mobileSidebarOpen;
+             } else {
+                 this.sidebarOpen = !this.sidebarOpen;
+                 localStorage.setItem('blocktics.adminSidebarOpen', this.sidebarOpen);
+             }
+         }
+     }"
+     @keydown.window="if (($event.ctrlKey || $event.metaKey) && $event.key.toLowerCase() === 'b' && !['INPUT','TEXTAREA','SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) { $event.preventDefault(); toggleSidebar(); }">
+
+    <!-- Backdrop mobile para el sidebar -->
+    <div x-show="mobileSidebarOpen"
+         x-cloak
+         x-transition.opacity
+         @click="mobileSidebarOpen = false"
+         class="fixed inset-0 z-40 bg-gray-900/60 backdrop-blur-xs md:hidden"></div>
+
+    <!-- Sidebar (Product Menu + Control Panel estilo Liferay) -->
+    <aside :class="[
+               mobileSidebarOpen ? 'fixed inset-y-0 left-0 z-50 flex w-[17rem]' : 'hidden md:flex',
+               sidebarOpen ? 'md:w-[17rem]' : 'md:w-0 md:overflow-hidden'
+           ]"
+           class="md:flex-shrink-0 transition-[width] duration-200 ease-in-out overflow-hidden">
+        <div th:replace="~{layout/fragments/admin-sidebar :: sidebarContent}"></div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="flex flex-col flex-1 overflow-hidden">
+
+        <!-- ═══ TOP CONTEXT BAR (Control Menu estilo Liferay) ═══ -->
+        <header class="flex items-center justify-between h-14 px-5 bg-white border-b border-gray-200 flex-shrink-0">
+            <div class="flex items-center gap-2 text-sm min-w-0">
+                <!-- Botón Mostrar / Ocultar barra lateral BlockTics -->
+                <button type="button"
+                        @click="toggleSidebar()"
+                        :title="sidebarOpen ? 'Ocultar barra BlockTics (Ctrl+B)' : 'Mostrar barra BlockTics (Ctrl+B)'"
+                        :aria-label="sidebarOpen ? 'Ocultar barra BlockTics' : 'Mostrar barra BlockTics'"
+                        class="inline-flex items-center justify-center p-1.5 mr-1 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+
+                <!-- Logo compacto cuando la barra está oculta o en mobile -->
+                <a th:href="@{/admin/dashboard}"
+                   :class="sidebarOpen ? 'md:hidden' : 'flex'"
+                   class="flex items-center gap-2 mr-2">
+                    <img th:src="@{/images/brand/blocktics-simbolo.svg}" alt="BlockTics" class="w-7 h-7">
+                </a>
+
+                <!-- Contexto Instancia -->
+                <div class="flex items-center gap-1.5" th:if="${activeInstance != null}">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Instancia</span>
+                    <th:block th:if="${isSuperAdmin and availableInstances != null and availableInstances.size() > 1}">
+                        <form th:action="@{/admin/context/instance}" method="post" class="inline-flex items-center">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="returnUrl" th:value="${currentUri}">
+                            <select name="instanceId" onchange="this.form.submit()"
+                                    aria-label="Cambiar instancia activa"
+                                    class="text-xs font-semibold text-gray-800 bg-gray-100 hover:bg-gray-200/80 border border-gray-200 rounded-md py-1 pl-2 pr-6 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                                <option th:each="inst : ${availableInstances}"
+                                        th:value="${inst.id}"
+                                        th:text="${inst.name + ' (' + inst.domain + ')'}"
+                                        th:selected="${activeInstanceId == inst.id}"></option>
+                            </select>
+                        </form>
+                    </th:block>
+                    <span th:unless="${isSuperAdmin and availableInstances != null and availableInstances.size() > 1}"
+                          class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gray-100 text-xs font-semibold text-gray-800">
+                        <span th:text="${activeInstance.name}">Instancia</span>
+                        <span class="text-gray-400 font-normal font-mono" th:text="${activeInstance.domain}"></span>
+                    </span>
+                </div>
+
+                <!-- Separador + Ámbito / Sitio activo -->
+                <th:block th:if="${shellActiveSite != null}">
+                    <span class="text-gray-300">/</span>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400"
+                          th:text="${isGlobalScope ? 'Ámbito' : 'Sitio'}">Sitio</span>
+                    <span th:if="${isGlobalScope}"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold">
+                        ✨ Global (Todos los sitios)
+                    </span>
+                    <span th:unless="${isGlobalScope}"
+                          class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200/60 text-xs font-semibold truncate">
+                        <span th:text="${shellActiveSite.name()}">Sitio</span>
+                    </span>
+                </th:block>
+            </div>
+
+            <!-- Accesos rápidos del sitio activo -->
+            <!-- ADR-0057: solo para quien puede abrir el editor de páginas (roles de equipo) -->
+            <div class="flex items-center gap-2" th:if="${shellActiveSite != null and !isGlobalScope and @access.can('cms:pages:read')}">
+                <a th:href="@{/admin/cms/pages(tab='public')}"
+                   class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200/70 rounded-md transition-colors">
+                    🌐 Páginas Públicas
+                </a>
+                <a th:href="@{/admin/cms/pages(tab='private')}"
+                   class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200/70 rounded-md transition-colors">
+                    🔒 Páginas Privadas
+                </a>
+            </div>
+        </header>
+
+        <!-- Banner informativo cuando estás trabajando en Ámbito Global -->
+        <div th:if="${isGlobalScope}"
+             class="px-6 py-2 bg-indigo-50 border-b border-indigo-200/80 text-xs text-indigo-800 flex items-center justify-between gap-3 flex-shrink-0">
+            <div class="flex items-center gap-2">
+                <span>✨</span>
+                <span><strong>Ámbito Global activo:</strong> las plantillas y contenidos que configures aquí trascienden y quedan disponibles en todos los sitios de esta instancia.</span>
+            </div>
+            <a th:href="@{/admin/cms/sites}" th:if="${@access.can('cms:sites:read')}" class="text-indigo-700 hover:underline font-medium flex-shrink-0">Ir a Sitios →</a>
+        </div>
+
+        <!-- Page content -->
+        <main class="flex-1 overflow-y-auto p-6" id="main-content">
+            <th:block layout:fragment="content">
+                <!-- Las páginas definen su contenido aquí -->
+            </th:block>
+        </main>
+
+    </div>
+</div>
+
+<!-- Scripts adicionales de la página -->
+<th:block layout:fragment="scripts"></th:block>
+
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Contexto de build Docker — raíz del repo
+# Excluir artefactos locales y VCS
+
+# VCS
+.git
+.gitlab
+.gitlab-ci.yml
+.github
+
+# Builds
+**/target/
+**/build/
+
+# IDEs / editores
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Config local de agentes (nunca en imagen)
+.claude/
+.claire/
+.opencode/
+
+# Frontend legacy (no existe en la imagen)
+src/
+frontend/
+node_modules/
+
+# Documentación (no necesaria en imagen)
+docs/
+
+# Datos locales
+data/
+persistence/
+*.data
+
+# Entorno
+.env
+*.log

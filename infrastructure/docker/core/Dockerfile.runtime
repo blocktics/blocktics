@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# BlockTics Core — Imagen base extensible (Runtime)
+#
+# Build (después de ./gradlew :platform:blocktics-core:bootJar -x test):
+#   docker build -f infrastructure/docker/core/Dockerfile.runtime -t blocktics/core:2.0.0 .
+#
+# La versión publicada la construye .github/workflows/publish-image.yml (ver docs/guides/PUBLICAR_IMAGEN.md)
+#
+# Cada workspace de negocio monta:
+#   - /app/extensions   → JARs compilados contra io.blocktics:blocktics-sdk
+#   - /app/initializer  → manifest.json y recursos del blueprint del negocio
+#   - /app/config       → application.yml opcional de overrides
+#   - /app/plugins      → hot-deploy opcional
+#   - /app/static       → logos, imágenes y JavaScript propios
+#   - /app/static-build → frontend compilado
+#   - /app/media        → biblioteca de medios, solo con BLOCKTICS_MEDIA_STORAGE=disk
+# ==============================================================================
+FROM eclipse-temurin:25.0.5.1_2-jre
+
+WORKDIR /app
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -r blocktics && \
+    useradd -r -g blocktics -d /app -s /sbin/nologin blocktics && \
+    mkdir -p /app/extensions \
+             /app/initializer \
+             /app/config \
+             /app/media \
+             /app/static \
+             /app/static-build \
+             /app/plugins/enabled \
+             /app/plugins/disabled \
+             /app/plugins/pending && \
+    chown -R blocktics:blocktics /app
+
+COPY --chown=blocktics:blocktics platform/blocktics-core/build/libs/blocktics-core.jar /app/blocktics-core.jar
+
+# LGPL v3 (core)
+COPY LICENSE COPYING NOTICE /app/licenses/
+# Librerías incluidas, también el SDK (Apache 2.0): lo genera bootJar
+COPY platform/blocktics-core/build/licenses/THIRD-PARTY.txt /app/licenses/
+
+LABEL org.opencontainers.image.licenses="LGPL-3.0-or-later AND Apache-2.0"
+
+USER blocktics
+
+EXPOSE 8081
+
+# Sin perfil, Spring usaría las credenciales de desarrollo: prod exige configurarlas o no arranca
+ENV SPRING_PROFILES_ACTIVE=prod \
+    SERVER_PORT=8081 \
+    BLOCKTICS_MEDIA_DIR=/app/media \
+    LOADER_PATH=/app/extensions \
+    PLUGINS_DIR=/app/plugins \
+    BLOCKTICS_INITIALIZER_DIR=/app/initializer \
+    SPRING_CONFIG_ADDITIONAL_LOCATION=optional:file:/app/config/ \
+    JAVA_TOOL_OPTIONS="-XX:+UseCompactObjectHeaders"
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=35s --retries=5 \
+    CMD curl -f http://localhost:${SERVER_PORT}/actuator/health || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/blocktics-core.jar"]

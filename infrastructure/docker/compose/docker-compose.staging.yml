@@ -1,0 +1,134 @@
+version: '3.8'
+
+# BlockTics Staging Environment — Modular Monolith Architecture
+# Orquesta PostgreSQL, Redis y el contenedor único blocktics-core
+
+services:
+  # ── Base de Datos PostgreSQL ──────────────────────────────────────────────────
+  postgres-staging:
+    image: postgres:17-alpine
+    container_name: blocktics-postgres-staging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blocktics_staging}
+      POSTGRES_USER: ${POSTGRES_USER:-blocktics}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blocktics_staging_pass}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_staging_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    networks:
+      - blocktics-staging-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blocktics} -d ${POSTGRES_DB:-blocktics_staging}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Capa de Caché y Sesiones Redis ───────────────────────────────────────────
+  redis-staging:
+    # Al pasar de Redis 7 a 8, respaldar antes el volumen: Redis 7 puede no leer los datos escritos por el 8
+    image: redis:8-alpine
+    container_name: blocktics-redis-staging
+    command: >
+      redis-server
+        --maxmemory 256mb
+        --maxmemory-policy allkeys-lru
+        --appendonly yes
+        --appendfsync everysec
+    volumes:
+      - redis_staging_data:/data
+    ports:
+      - "127.0.0.1:6380:6379"
+    networks:
+      - blocktics-staging-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Monolito Modular Spring Boot (BlockTics Core) ──────────────────────────────
+  blocktics-core-staging:
+    build:
+      context: ../../..
+      dockerfile: platform/blocktics-core/Dockerfile
+    container_name: blocktics-core-staging
+    environment:
+      - SPRING_PROFILES_ACTIVE=staging
+      - SERVER_PORT=8081
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-staging:5432/${POSTGRES_DB:-blocktics_staging}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-blocktics}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-blocktics_staging_pass}
+      - SPRING_DATA_REDIS_HOST=redis-staging
+      - SPRING_DATA_REDIS_PORT=6379
+      - JWT_ISSUER=blocktics-staging
+      - JWT_AUDIENCE=blocktics-external
+      # Clave de firma RS256: PKCS#8 en base64 de una línea. Si falta la pública, el core la deriva de la privada
+      - JWT_ACTIVE_KID=${JWT_ACTIVE_KID:?Defina JWT_ACTIVE_KID en staging}
+      - JWT_PRIVATE_KEY_BASE64=${JWT_PRIVATE_KEY_BASE64:?Defina JWT_PRIVATE_KEY_BASE64 en staging}
+      - JWT_PUBLIC_KEY_BASE64=${JWT_PUBLIC_KEY_BASE64:-}
+      - JWT_INTROSPECTION_CLIENT_ID=${JWT_INTROSPECTION_CLIENT_ID:-}
+      - JWT_INTROSPECTION_CLIENT_SECRET=${JWT_INTROSPECTION_CLIENT_SECRET:-}
+      # Exigir MFA en el login por API igual que en el panel. false para integraciones que no pueden enviar el código
+      - BLOCKTICS_MFA_ENFORCE_API=${BLOCKTICS_MFA_ENFORCE_API:-true}
+      # Passkeys (ADR-0062): dominio del panel, sin https://. Vacío: apagado
+      - BLOCKTICS_PASSKEYS_RP_ID=${BLOCKTICS_PASSKEYS_RP_ID:-}
+      - BLOCKTICS_PASSKEYS_ORIGINS=${BLOCKTICS_PASSKEYS_ORIGINS:-}
+      # Igual que en el perfil prod: IP y https reales detrás de un proxy
+      - SERVER_FORWARD_HEADERS_STRATEGY=native
+      # Proxies con IP pública delante del tuyo (p. ej. una CDN): rangos CIDR separados por comas
+      - SERVER_TOMCAT_REMOTEIP_TRUSTED_PROXIES=${BLOCKTICS_TRUSTED_PROXIES:-}
+      # Solo para la primera instalación: abre /setup. Quitar al terminar
+      - BLOCKTICS_SETUP_TOKEN=${BLOCKTICS_SETUP_TOKEN:-}
+      # Clave que oculta las IP guardadas por chat y feedback (openssl rand -base64 32). Sin ella se genera una en Redis
+      - BLOCKTICS_IP_HASH_KEY=${BLOCKTICS_IP_HASH_KEY:-}
+      # Respaldos programados (ADR-0060): clave que los cifra y hora en UTC. Se activan en /admin/backups
+      - BLOCKTICS_BACKUP_KEY=${BLOCKTICS_BACKUP_KEY:-}
+      - BLOCKTICS_BACKUP_SCHEDULE_CRON=${BLOCKTICS_BACKUP_SCHEDULE_CRON:-0 0 3 * * *}
+      # Archivos y respaldos en S3 o SeaweedFS. Sin endpoint se guardan en /app/media
+      - BLOCKTICS_MEDIA_S3_ENDPOINT=${BLOCKTICS_MEDIA_S3_ENDPOINT:-}
+      - BLOCKTICS_MEDIA_S3_BUCKET=${BLOCKTICS_MEDIA_S3_BUCKET:-blocktics-media}
+      - BLOCKTICS_MEDIA_S3_REGION=${BLOCKTICS_MEDIA_S3_REGION:-us-east-1}
+      - BLOCKTICS_MEDIA_S3_ACCESS_KEY=${BLOCKTICS_MEDIA_S3_ACCESS_KEY:-}
+      - BLOCKTICS_MEDIA_S3_SECRET_KEY=${BLOCKTICS_MEDIA_S3_SECRET_KEY:-}
+      - LOGGING_LEVEL_IO_BLOCKTICS=INFO
+    volumes:
+      # Imágenes y documentos del CMS (y respaldos) cuando no se usa S3
+      - core_staging_media:/app/media
+      # Plugins instalados desde el panel o el Marketplace (enabled/, disabled/, pending/)
+      - core_staging_plugins:/app/plugins
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+      redis-staging:
+        condition: service_healthy
+    ports:
+      # Solo local, como en production: el proxy corre en este servidor
+      - "${BLOCKTICS_BIND_ADDRESS:-127.0.0.1}:8081:8081"
+    networks:
+      - blocktics-staging-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  postgres_staging_data:
+    driver: local
+  redis_staging_data:
+    driver: local
+  core_staging_media:
+    driver: local
+  core_staging_plugins:
+    driver: local
+
+networks:
+  blocktics-staging-net:
+    driver: bridge

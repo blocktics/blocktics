@@ -1,0 +1,7 @@
+# Excepciones del análisis de dependencias del CI. Cada una lleva motivo y fecha de revisión:
+# al vencer, el aviso vuelve a hacer fallar el pipeline.
+
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867" # CVE-2026-142242, JJWT <= 0.13.0
+effectiveUntil = 2027-03-31
+reason = "Sin versión corregida. Solo afecta al descifrar JWE y JwtService solo verifica RS256 (JwtServiceTest.shouldRejectEncryptedTokens)."

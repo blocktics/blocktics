@@ -1,0 +1,37 @@
+# GitHub solo lee este archivo desde la rama por defecto del repositorio
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gradle-minor:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: [ "*" ]
+
+  - package-ecosystem: docker
+    directories:
+      - /infrastructure/docker/core
+      - /platform/blocktics-core
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /infrastructure/docker/compose
+    schedule:
+      interval: weekly
+    groups:
+      compose-minor:
+        update-types: [ minor, patch ]

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Fragment: Step Form Content -->
+<div th:fragment="stepContent" class="bt-workflow-step-shell">
+
+    <!-- Progress & Step Indicator -->
+    <div class="mb-6" th:if="${totalSteps > 1}">
+        <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+            <span th:text="'Paso ' + ${currentStepIndex} + ' de ' + ${totalSteps}">Paso 1 de 2</span>
+            <span class="font-medium text-indigo-600" th:text="${currentStep.title}">Título del paso</span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300"
+                 th:style="'width: ' + (${currentStepIndex} * 100 / ${totalSteps}) + '%'"></div>
+        </div>
+    </div>
+
+    <!-- Step Heading -->
+    <div class="mb-6">
+        <h2 class="text-xl font-bold text-gray-900" th:text="${currentStep.title}">Título del paso</h2>
+        <p th:if="${stepSubtitle != null and !#strings.isEmpty(stepSubtitle)}"
+           class="text-sm text-gray-500 mt-1" th:text="${stepSubtitle}"></p>
+    </div>
+
+    <!-- Informational Message (SCREEN_MESSAGE) -->
+    <div th:if="${stepMessage != null and !#strings.isEmpty(stepMessage)}"
+         class="mb-5 p-4 rounded-lg bg-sky-50 border border-sky-200 text-sm text-sky-900 whitespace-pre-line"
+         th:text="${stepMessage}"></div>
+
+    <!-- Error Summary if any -->
+    <div th:if="${errors != null and !errors.isEmpty()}" class="mb-5 p-4 rounded-lg bg-red-50 border border-red-200">
+        <div class="flex items-center gap-2 text-sm font-semibold text-red-800 mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Por favor corrige los siguientes errores:
+        </div>
+        <ul class="list-disc list-inside text-xs text-red-700 space-y-0.5">
+            <li th:each="err : ${errors.values()}" th:text="${err}">Error</li>
+        </ul>
+    </div>
+
+    <!-- Dynamic Form -->
+    <form th:action="@{'/w/' + ${instance.id} + '/step'}"
+          th:hx-post="@{'/w/' + ${instance.id} + '/step'}"
+          hx-target="closest .bt-workflow-step-shell"
+          hx-swap="outerHTML"
+          hx-indicator="find .bt-wf-spinner"
+          method="post"
+          class="space-y-4">
+
+        <input type="hidden" name="stepKey" th:value="${currentStep.stepKey}"/>
+
+        <!-- Hidden fields: sin etiqueta ni ayuda; valor del contexto o "value"/"defaultValue" del schema -->
+        <input th:each="field : ${fields}"
+               th:if="${field['type'] == 'hidden'}"
+               type="hidden"
+               th:name="${field['name']}"
+               th:value="${contextData != null and contextData[field['name']] != null ? contextData[field['name']] : (field['value'] != null ? field['value'] : field['defaultValue'])}"/>
+
+        <!-- Dynamic Fields Renderer (supports all 12 Object/Workflow field types + show mode) -->
+        <div th:each="field : ${fields}" th:unless="${field['type'] == 'hidden'}" class="space-y-1">
+            <label class="block text-sm font-medium text-gray-700">
+                <span th:text="${field['label'] != null ? field['label'] : field['name']}">Campo</span>
+                <span th:if="${field['required'] == true and field['mode'] != 'show'}" class="text-red-500">*</span>
+            </label>
+
+            <!-- Read-only mode (show) -->
+            <div th:if="${field['mode'] == 'show'}"
+                 class="w-full px-3.5 py-2.5 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-800"
+                 th:text="${contextData != null and contextData[field['name']] != null ? contextData[field['name']] : '—'}"></div>
+
+            <th:block th:if="${field['mode'] != 'show'}">
+                <!-- Text / Email / Phone / Number / Date / Image / File -->
+                <input th:if="${field['type'] == null or field['type'] == 'text' or field['type'] == 'email' or field['type'] == 'phone' or field['type'] == 'number' or field['type'] == 'date' or field['type'] == 'image' or field['type'] == 'file'}"
+                       th:type="${field['type'] == 'phone' ? 'tel' : (field['type'] == 'image' or field['type'] == 'file' ? 'url' : (field['type'] != null ? field['type'] : 'text'))}"
+                       th:attr="step=${field['type'] == 'number' ? 'any' : null},min=${field['type'] == 'date' ? field['minResolved'] : (field['type'] == 'number' ? field['min'] : null)},max=${field['type'] == 'date' ? field['maxResolved'] : (field['type'] == 'number' ? field['max'] : null)}"
+                       th:name="${field['name']}"
+                       th:value="${contextData != null ? contextData[field['name']] : ''}"
+                       th:placeholder="${field['placeholder'] != null ? field['placeholder'] : ''}"
+                       th:required="${field['required'] == true}"
+                       class="w-full px-3.5 py-2.5 border rounded-lg shadow-sm text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                       th:classappend="${errors != null and errors.containsKey(field['name'])} ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white'"/>
+
+                <!-- Textarea / Richtext / Repeatable -->
+                <textarea th:if="${field['type'] == 'textarea' or field['type'] == 'richtext' or field['type'] == 'repeatable'}"
+                          th:name="${field['name']}"
+                          rows="3"
+                          th:text="${contextData != null ? contextData[field['name']] : ''}"
+                          th:placeholder="${field['placeholder'] != null ? field['placeholder'] : (field['type'] == 'repeatable' ? 'JSON de elementos [...]' : '')}"
+                          th:required="${field['required'] == true}"
+                          class="w-full px-3.5 py-2.5 border rounded-lg shadow-sm text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                          th:classappend="${(errors != null and errors.containsKey(field['name']) ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white') + (field['type'] == 'repeatable' ? ' font-mono text-xs' : '')}"></textarea>
+
+                <!-- Select / Object-Ref -->
+                <select th:if="${field['type'] == 'select' or field['type'] == 'object-ref'}"
+                        th:name="${field['name']}"
+                        th:required="${field['required'] == true}"
+                        class="w-full px-3.5 py-2.5 border rounded-lg shadow-sm text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                        th:classappend="${errors != null and errors.containsKey(field['name'])} ? 'border-red-400 bg-red-50' : 'border-gray-300'">
+                    <option value="" th:text="${field['placeholder'] != null and !#strings.isEmpty(field['placeholder']) ? field['placeholder'] : 'Seleccione una opción'}">Seleccione...</option>
+                    <option th:each="opt : ${field['options']}"
+                            th:value="${opt['value']}"
+                            th:text="${opt['label']}"
+                            th:selected="${contextData != null and contextData[field['name']] != null and contextData[field['name']].toString() == opt['value']}"></option>
+                </select>
+
+                <!-- Boolean -->
+                <div th:if="${field['type'] == 'boolean'}" class="pt-1">
+                    <label class="inline-flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
+                        <input type="checkbox"
+                               th:name="${field['name']}"
+                               value="true"
+                               th:checked="${contextData != null and (contextData[field['name']] == true or contextData[field['name']] == 'true')}"
+                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"/>
+                        <span th:text="${field['placeholder'] != null and !#strings.isEmpty(field['placeholder']) ? field['placeholder'] : 'Sí'}">Sí</span>
+                    </label>
+                </div>
+            </th:block>
+
+            <!-- Help text -->
+            <p th:if="${field['helpText'] != null and !#strings.isEmpty(field['helpText'])}"
+               class="text-xs text-gray-500" th:text="${field['helpText']}"></p>
+
+            <!-- Field-level error message -->
+            <p th:if="${errors != null and errors.containsKey(field['name'])}"
+               class="text-xs text-red-600 mt-1" th:text="${errors[field['name']]}"></p>
+        </div>
+
+        <!-- Submit Controls -->
+        <div class="pt-4 flex items-center justify-between">
+            <div class="bt-wf-spinner htmx-indicator flex items-center gap-2 text-xs text-indigo-600">
+                <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <span>Procesando...</span>
+            </div>
+
+            <button type="submit"
+                    class="ml-auto inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                <span th:text="${stepButtonLabel != null and !#strings.isEmpty(stepButtonLabel)} ? ${stepButtonLabel} : (${currentStepIndex == totalSteps} ? 'Finalizar y Enviar' : 'Continuar')">Continuar</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Fragment: Terminal Completed Content -->
+<div th:fragment="completedContent" class="bt-workflow-step-shell text-center py-8">
+    <div class="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
+        <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+        </svg>
+    </div>
+    <h2 class="text-2xl font-bold text-gray-900 mb-2"
+        th:text="${completionTitle != null and !#strings.isEmpty(completionTitle)} ? ${completionTitle} : '¡Listo!'">¡Listo!</h2>
+    <p class="text-gray-600 text-sm max-w-md mx-auto mb-6" th:text="${message}">
+        Tus datos han sido registrados satisfactoriamente en el sistema.
+    </p>
+    <div th:if="${showFinalStatus == true}"
+         class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200 text-xs font-semibold text-green-800 mb-6">
+        <span>Estado final:</span>
+        <span th:text="${finalStatus}">COMPLETED</span>
+    </div>
+</div>
+
+<!-- Fragment: Pending Approval Gate Content -->
+<div th:fragment="pendingReviewContent" class="bt-workflow-step-shell text-center py-8">
+    <div class="mx-auto w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mb-4">
+        <svg class="w-8 h-8 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+    </div>
+    <h2 class="text-2xl font-bold text-gray-900 mb-2">Pendiente de aprobación</h2>
+    <p class="text-gray-600 text-sm max-w-md mx-auto mb-6" th:text="${message}">
+        Tu solicitud fue enviada y está pendiente de revisión por un aprobador.
+    </p>
+    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+        <span>Estado:</span>
+        <span>PENDING_REVIEW</span>
+    </div>
+</div>
+
+<!-- Fragment: Embed Error Content -->
+<div th:fragment="embedError" class="bt-workflow-step-shell p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800" role="alert">
+    <span th:text="${errorMessage}">No fue posible iniciar el flujo solicitado.</span>
+</div>
+
+</body>
+</html>

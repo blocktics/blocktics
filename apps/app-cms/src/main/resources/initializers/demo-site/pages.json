@@ -1,0 +1,292 @@
+[
+  {
+    "slug": "inicio",
+    "title": "Inicio",
+    "description": "Portada de ejemplo del Sitio Demo.",
+    "isPublic": true,
+    "orderIndex": 1,
+    "sections": [
+      {
+        "id": "sec-hero",
+        "name": "Hero Principal",
+        "width": "full",
+        "contentWidth": "full",
+        "columns": "100",
+        "paddingY": "none",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "deep",
+          "textTone": "light"
+        },
+        "slots": [
+          [
+            {
+              "type": "content",
+              "contentSlug": "hero-demo"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "sec-beneficios",
+        "name": "Propuesta de Valor",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "white",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "content",
+              "contentSlug": "beneficios-demo"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "sec-destacado",
+        "name": "Sección Destacada",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "gradient",
+          "gradientFrom": "surface",
+          "gradientVia": "white",
+          "gradientTo": "primary-soft",
+          "gradientDirection": "135deg",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "content",
+              "contentSlug": "destacado-demo"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "sec-servicios",
+        "name": "Servicios Destacados",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "white",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "widget",
+              "widgetCode": "content-list",
+              "title": "Servicios Destacados",
+              "category": "Contenido",
+              "config": {
+                "title": "Servicios de ejemplo",
+                "category": "servicios",
+                "limit": 6,
+                "showExcerpt": true
+              }
+            }
+          ]
+        ]
+      },
+      {
+        "id": "sec-faq",
+        "name": "Preguntas Frecuentes",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "surface",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "content",
+              "contentSlug": "faq-demo"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "sec-cta",
+        "name": "Llamado a la Acción",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "white",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "content",
+              "contentSlug": "cta-contacto-demo"
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "servicios",
+    "title": "Servicios",
+    "description": "Catálogo de servicios de ejemplo.",
+    "isPublic": true,
+    "orderIndex": 2,
+    "sections": [
+      {
+        "id": "sec-servicios-lista",
+        "name": "Listado de Servicios",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "white",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "widget",
+              "widgetCode": "breadcrumbs-header",
+              "title": "Breadcrumbs y Cabecera",
+              "category": "Navegación",
+              "config": {
+                "homeLabel": "Inicio",
+                "showBreadcrumbs": true,
+                "showDescription": true
+              }
+            },
+            {
+              "type": "widget",
+              "widgetCode": "content-list",
+              "title": "Servicios",
+              "category": "Contenido",
+              "config": {
+                "title": "Nuestros servicios",
+                "category": "servicios",
+                "limit": 12,
+                "showExcerpt": true
+              }
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "nosotros",
+    "title": "Nosotros",
+    "description": "Historia, propuesta de valor y preguntas frecuentes.",
+    "isPublic": true,
+    "orderIndex": 3,
+    "sections": [
+      {
+        "id": "sec-nosotros-main",
+        "name": "Acerca de",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "white",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "widget",
+              "widgetCode": "breadcrumbs-header",
+              "title": "Breadcrumbs y Cabecera",
+              "category": "Navegación",
+              "config": {
+                "homeLabel": "Inicio",
+                "showBreadcrumbs": true,
+                "showDescription": true
+              }
+            },
+            {
+              "type": "content",
+              "contentSlug": "destacado-demo"
+            },
+            {
+              "type": "content",
+              "contentSlug": "beneficios-demo"
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "contacto",
+    "title": "Contacto",
+    "description": "Canales de contacto y horarios de atención.",
+    "isPublic": true,
+    "orderIndex": 4,
+    "sections": [
+      {
+        "id": "sec-contacto-main",
+        "name": "Contacto",
+        "width": "full",
+        "contentWidth": "wide",
+        "columns": "100",
+        "paddingY": "lg",
+        "cardChrome": "transparent",
+        "background": {
+          "type": "solid",
+          "color": "surface",
+          "textTone": "dark"
+        },
+        "slots": [
+          [
+            {
+              "type": "widget",
+              "widgetCode": "breadcrumbs-header",
+              "title": "Breadcrumbs y Cabecera",
+              "category": "Navegación",
+              "config": {
+                "homeLabel": "Inicio",
+                "showBreadcrumbs": true,
+                "showDescription": true
+              }
+            },
+            {
+              "type": "content",
+              "contentSlug": "cta-contacto-demo"
+            }
+          ]
+        ]
+      }
+    ]
+  }
+]

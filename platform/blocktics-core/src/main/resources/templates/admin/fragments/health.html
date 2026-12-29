@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Fragmento HTMX: estado de los servicios (sin layout:decorate) -->
+<div class="bg-white rounded-xl border p-5" th:classappend="${healthy ? 'border-gray-200' : 'border-red-300'}">
+    <p class="text-sm font-medium text-gray-500 mb-2">Estado del sistema</p>
+    <th:block th:if="${healthy}">
+        <p class="text-lg font-bold text-green-700">✓ Todo funciona</p>
+        <p class="text-xs text-gray-500 mt-1">Servicios comprobados ahora</p>
+    </th:block>
+    <th:block th:unless="${healthy}">
+        <p class="text-lg font-bold text-red-700">⚠ Hay un problema</p>
+        <p class="text-xs text-gray-600 mt-1"
+           th:text="${failing.isEmpty() ? 'Un servicio no responde' : 'No responde: ' + #strings.listJoin(failing, ', ')}">No responde: Correo</p>
+    </th:block>
+</div>
+
+</body>
+</html>

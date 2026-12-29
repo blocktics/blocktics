@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title th:text="${dashboard.name} + ' — BlockTics'">Tablero</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <!-- Tablero (capa 3): bloques de cifras, gráficas y listas sobre objetos y flujos -->
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+            <a th:href="@{/admin/dashboards}" class="text-xs text-indigo-600 hover:underline">← Tableros</a>
+            <h1 class="text-2xl font-bold text-gray-900 mt-1" th:text="${dashboard.name}">Tablero</h1>
+            <p class="text-xs text-gray-500 mt-1">
+                <span th:if="${dashboard.description != null}" th:text="${dashboard.description} + ' · '"></span>
+                <span th:if="${dashboard.global}">Todos los sitios</span>
+                <span th:if="${!dashboard.global and siteName != null}" th:text="'Sitio ' + ${siteName}">Sitio</span>
+                <span th:if="${!dashboard.global and siteName == null}">Todos los sitios (ámbito global)</span>
+                <span th:if="${!dashboard.global}" class="text-gray-400">(cámbialo en el selector de sitio)</span>
+            </p>
+        </div>
+        <div th:if="${canManage}" class="flex items-center gap-2">
+            <a th:href="@{/admin/dashboards/{id}/edit(id=${dashboard.id})}"
+               class="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Editar tablero</a>
+            <a th:href="@{/admin/dashboards/{id}/blocks/new(id=${dashboard.id})}"
+               class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">+ Agregar bloque</a>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${errorMessage}"></div>
+
+    <div th:if="${#lists.isEmpty(blocks)}" class="bg-white border border-dashed border-gray-300 rounded-xl p-12 text-center">
+        <p class="text-sm font-semibold text-gray-800">Este tablero aún no tiene bloques.</p>
+        <a th:if="${canManage}" th:href="@{/admin/dashboards/{id}/blocks/new(id=${dashboard.id})}"
+           class="inline-flex mt-4 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">+ Agregar bloque</a>
+    </div>
+
+    <div th:replace="~{dashboards/fragments/grid :: grid(${blocks}, ${canManage}, ${dashboard.id}, true)}"></div>
+
+</th:block>
+</body>
+</html>

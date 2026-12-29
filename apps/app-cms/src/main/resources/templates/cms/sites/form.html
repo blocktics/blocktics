@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Sitio — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="flex items-center gap-3 mb-6">
+        <a th:href="@{/admin/cms/sites}" class="text-gray-400 hover:text-gray-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+        </a>
+        <h1 class="text-2xl font-bold text-gray-900"
+            th:text="${site.id != null ? 'Editar sitio' : 'Nuevo sitio'}">Sitio</h1>
+    </div>
+
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+         th:text="${errorMessage}"></div>
+
+    <!-- Contexto de instancia — visible solo al crear -->
+    <div th:if="${activeInstance != null and site.id == null}"
+         class="mb-4 flex items-center gap-2 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span>Este sitio se creará en la instancia activa:
+            <strong th:text="${activeInstance.name + ' (' + activeInstance.domain + ')'}">instancia</strong>.
+        </span>
+    </div>
+
+    <div class="bg-white rounded-xl border border-gray-200 p-6 max-w-2xl">
+        <form th:action="${formAction}" method="post" class="space-y-5">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
+                    <input type="text" name="name" required th:value="${site.name}"
+                           class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                           placeholder="Mi sitio">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Código <span class="text-red-500">*</span></label>
+                    <input type="text" name="code" required th:value="${site.code}"
+                           class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                           placeholder="mi-sitio">
+                    <p class="text-xs text-gray-400 mt-1">Identificador único, solo letras, números y guiones</p>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Dominio</label>
+                <input type="text" name="domain" th:value="${site.domain}"
+                       class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                       placeholder="ejemplo.com">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                <textarea name="description" rows="3" th:text="${site.description}"
+                          class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                          placeholder="Descripción del sitio"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Idioma</label>
+                    <select name="locale"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="es" th:selected="${site.locale == 'es' or site.locale == null}">Español</option>
+                        <option value="en" th:selected="${site.locale == 'en'}">English</option>
+                        <option value="pt" th:selected="${site.locale == 'pt'}">Português</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                    <select name="status"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"
+                                th:selected="${site.status == s}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Apariencia: al crear solo se elige el punto de partida; el resto se edita en Apariencia -->
+            <div th:if="${site.id == null}" class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800">Estilo inicial</h3>
+                    <p class="text-xs text-slate-500">Elige un punto de partida. Colores, tipografía, logo y encabezado se ajustan después en <strong>Apariencia</strong>.</p>
+                </div>
+                <input type="hidden" id="site-theme-preset" name="themePreset" th:value="${siteTheme != null ? siteTheme.preset : 'modern-indigo'}"/>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" th:if="${themePresets != null}">
+                    <button th:each="tp : ${themePresets}" type="button"
+                            class="site-palette-chip flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-left transition-all"
+                            th:classappend="${siteTheme != null and siteTheme.preset == tp.preset ? 'ring-2 ring-indigo-500' : ''}"
+                            th:attr="data-preset=${tp.preset}">
+                        <span class="w-4 h-4 rounded-full shrink-0 border border-black/10" th:style="'background:' + ${tp.primaryColor}"></span>
+                        <span class="text-[11px] font-semibold text-slate-700 truncate" th:text="${tp.label}">Preset</span>
+                    </button>
+                </div>
+                <script>
+                    document.querySelectorAll('.site-palette-chip').forEach(chip => {
+                        chip.addEventListener('click', () => {
+                            document.querySelectorAll('.site-palette-chip').forEach(c => c.classList.remove('ring-2', 'ring-indigo-500'));
+                            chip.classList.add('ring-2', 'ring-indigo-500');
+                            document.getElementById('site-theme-preset').value = chip.dataset.preset;
+                        });
+                    });
+                </script>
+            </div>
+            <div th:if="${site.id != null}" class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800">Apariencia</h3>
+                    <p class="text-xs text-slate-500">Colores, tipografía, logo, encabezado y pie se editan en un solo lugar, con vista previa.</p>
+                </div>
+                <a th:href="@{/admin/cms/sites/{id}/customizer(id=${site.id})}"
+                   class="shrink-0 px-3 py-2 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700">Editar apariencia →</a>
+            </div>
+
+            <!-- Plantilla de sitio JSON (solo al crear) -->
+            <div th:if="${site.id == null and siteTemplates != null and !siteTemplates.isEmpty()}"
+                 class="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label for="siteTemplateId" class="block text-sm font-medium text-gray-800">
+                        🏗️ Plantilla de sitio (opcional)
+                    </label>
+                    <a th:href="@{/admin/cms/sites(tab='templates')}"
+                       class="text-xs text-brand-600 hover:underline">Gestionar plantillas →</a>
+                </div>
+                <select id="siteTemplateId" name="siteTemplateId"
+                        class="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— Sitio en blanco (sin páginas iniciales) —</option>
+                    <option th:each="tpl : ${siteTemplates}"
+                            th:value="${tpl.id}"
+                            th:text="${tpl.name + (tpl.description != null ? ' — ' + tpl.description : '')}"></option>
+                </select>
+                <p class="text-xs text-gray-500">
+                    Si eliges una plantilla, se crearán automáticamente sus páginas públicas y privadas con su jerarquía y layout.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+                <a th:href="@{/admin/cms/sites}"
+                   class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Cancelar
+                </a>
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors">
+                    Guardar sitio
+                </button>
+            </div>
+        </form>
+    </div>
+
+</th:block>
+</body>
+</html>

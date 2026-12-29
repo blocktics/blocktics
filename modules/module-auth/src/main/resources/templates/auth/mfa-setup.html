@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>MFA — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Autenticación de dos factores (MFA)</h1>
+        <p class="text-sm text-gray-500 mt-1">Protege tu cuenta con un código TOTP adicional</p>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"
+         th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+         th:text="${errorMessage}"></div>
+
+    <!-- MFA habilitado -->
+    <div th:if="${mfaEnabled}" class="bg-white rounded-xl border border-gray-200 p-6 max-w-lg">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm font-semibold text-gray-900">MFA habilitado</p>
+                <p class="text-xs text-gray-500"
+                   th:if="${mfaInfo != null}"
+                   th:text="${'Activado: ' + (mfaInfo.enrolledAt() != null ? #temporals.format(mfaInfo.enrolledAt(), 'dd/MM/yyyy') : 'N/A')}"></p>
+            </div>
+        </div>
+
+        <div th:if="${backupCodes != null}" class="mb-5 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <p class="text-sm font-semibold text-yellow-800 mb-2">Códigos de respaldo regenerados</p>
+            <p class="text-xs text-yellow-700 mb-3">Guárdalos en un lugar seguro. Cada uno solo sirve una vez.</p>
+            <div class="grid grid-cols-2 gap-1">
+                <code th:each="c : ${backupCodes}" class="text-xs bg-white border border-yellow-300 px-2 py-1 rounded font-mono" th:text="${c}"></code>
+            </div>
+        </div>
+
+        <div class="space-y-3">
+            <div th:if="${mfaInfo != null}" class="text-sm text-gray-600">
+                <p>Códigos de respaldo restantes:
+                    <span class="font-semibold" th:classappend="${mfaInfo.remainingBackupCodes() <= 2 ? 'text-red-600' : 'text-gray-900'}"
+                          th:text="${mfaInfo.remainingBackupCodes()}"></span>
+                </p>
+            </div>
+
+            <p class="text-xs text-gray-500">Para regenerar códigos o desactivar MFA, confirma con un código de tu app de autenticación.</p>
+
+            <form th:action="@{/admin/mfa/regenerate-codes}" method="post" class="flex items-center">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="16"
+                       placeholder="Código actual"
+                       class="w-36 px-3 py-2 border border-gray-300 rounded-lg text-sm mr-2">
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Regenerar códigos de respaldo
+                </button>
+            </form>
+
+            <form th:action="@{/admin/mfa/disable}" method="post"
+                  class="flex items-center"
+                  onsubmit="return confirm('¿Deshabilitar MFA? Tu cuenta quedará menos protegida.')">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="16"
+                       placeholder="Código actual"
+                       class="w-36 px-3 py-2 border border-gray-300 rounded-lg text-sm mr-2">
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-red-600 bg-white border border-red-300 rounded-lg hover:bg-red-50">
+                    Deshabilitar MFA
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MFA no habilitado -->
+    <div th:unless="${mfaEnabled}" class="bg-white rounded-xl border border-gray-200 p-6 max-w-lg">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                <svg class="w-5 h-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm font-semibold text-gray-900">MFA no configurado</p>
+                <p class="text-xs text-gray-500">Requerido para roles ADMIN y SUPER_ADMIN</p>
+            </div>
+        </div>
+
+        <p class="text-sm text-gray-600 mb-5">
+            Necesitas una app de autenticación como <strong>Google Authenticator</strong>, <strong>Authy</strong> o <strong>Microsoft Authenticator</strong>.
+        </p>
+
+        <form th:action="@{/admin/mfa/setup}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button type="submit"
+                    class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors">
+                Configurar MFA ahora
+            </button>
+        </form>
+    </div>
+
+</th:block>
+</body>
+</html>

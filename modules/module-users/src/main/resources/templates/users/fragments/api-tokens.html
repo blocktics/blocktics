@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Tokens de API (RULE-AUTH-010). Sin alcances declarados ni tokens vigentes, la sección queda vacía. -->
+<div th:fragment="section" id="api-tokens">
+    <div th:if="${!#lists.isEmpty(scopes) or !#lists.isEmpty(tokens)}" class="bg-white rounded-xl border border-gray-200 p-6">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wider">Tokens de API</h2>
+        <p class="text-sm text-gray-500 mt-2 mb-4">Dan acceso a otra aplicación en tu nombre, solo a lo que elijas y hasta la fecha que elijas.</p>
+
+        <div th:if="${created != null}" role="status"
+             class="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700">
+            <label for="newApiToken" class="block text-sm font-medium mb-1">Cópialo ahora: no se vuelve a mostrar.</label>
+            <input type="text" id="newApiToken" readonly th:value="${created.plainTextToken}" onfocus="this.select()"
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono bg-white text-gray-900">
+        </div>
+        <p th:if="${tokenError}" th:text="${tokenError}" role="alert"
+           class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></p>
+
+        <p th:if="${#lists.isEmpty(tokens)}" class="text-sm text-gray-500 mb-4">Todavía no tienes ninguno.</p>
+        <ul th:unless="${#lists.isEmpty(tokens)}" class="divide-y divide-gray-100 mb-4">
+            <li th:each="token : ${tokens}" class="py-3 flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-900 truncate" th:text="${token.name}">Mi aplicación</p>
+                    <p class="text-xs text-gray-500">
+                        <span class="font-mono" th:text="${token.tokenPrefix + '…'}">btk_abcd…</span> ·
+                        <span th:text="${token.scopes}">pedidos:exportar</span> ·
+                        <span th:text="${(token.expiresAt.isAfter(now) ? 'vence el ' : 'venció el ') + #temporals.format(token.expiresAt, 'dd/MM/yyyy')}">vence el 01/01/2027</span> ·
+                        <span th:text="${token.lastUsedAt != null ? 'usado el ' + #temporals.format(token.lastUsedAt, 'dd/MM/yyyy HH:mm') : 'sin usar'}">sin usar</span>
+                    </p>
+                </div>
+                <form th:attr="hx-post=@{/admin/profile/tokens/{id}/revoke(id=${token.id})}" hx-target="#api-tokens" hx-swap="outerHTML"
+                      hx-confirm="¿Revocar este token? La aplicación que lo usa perderá el acceso.">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit" th:aria-label="${'Revocar ' + token.name}"
+                            class="text-sm font-medium text-red-600 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 rounded">Revocar</button>
+                </form>
+            </li>
+        </ul>
+
+        <form th:unless="${#lists.isEmpty(scopes)}" th:attr="hx-post=@{/admin/profile/tokens}" hx-target="#api-tokens" hx-swap="outerHTML" class="space-y-4">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="tokenName" class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                    <input type="text" id="tokenName" name="name" required maxlength="120" placeholder="Aplicación que lo usará"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label for="tokenDays" class="block text-sm font-medium text-gray-700 mb-1">Duración</label>
+                    <select id="tokenDays" name="days"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent">
+                        <option value="30">30 días</option>
+                        <option value="90" selected>90 días</option>
+                        <option value="365">1 año</option>
+                    </select>
+                </div>
+            </div>
+            <fieldset>
+                <legend class="block text-sm font-medium text-gray-700 mb-1">Qué podrá hacer</legend>
+                <label th:each="scope : ${scopes}" class="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" name="scopes" th:value="${scope.name}" th:checked="${#lists.size(scopes) == 1}">
+                    <span th:text="${scope.label}">Exportar pedidos</span>
+                </label>
+            </fieldset>
+            <div th:unless="${passkeyRecentlyUsed}">
+                <label for="tokenPassword" class="block text-sm font-medium text-gray-700 mb-1">Confirma tu contraseña</label>
+                <input type="password" id="tokenPassword" name="password" required autocomplete="current-password"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent">
+            </div>
+            <div class="flex justify-end">
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+                    Crear token
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

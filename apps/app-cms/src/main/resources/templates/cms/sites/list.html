@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Sitios — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Sitios</h1>
+            <p class="text-sm text-gray-500 mt-1">
+                <span th:text="${sites.size()} + ' sitios'">0 sitios</span>
+                <span th:if="${activeInstance != null}" class="text-gray-400"> · Instancia: <strong class="text-gray-700" th:text="${activeInstance.name}"></strong></span>
+            </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <form th:if="${activeTab != 'templates'}" th:each="workspaceInitializer : ${workspaceInitializers}"
+                  th:action="@{/admin/cms/sites/apply-initializer}" method="post" class="inline">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="source" value="workspace">
+                <input type="hidden" name="blueprintId" th:value="${workspaceInitializer.code}">
+                <input th:if="${workspaceInitializer.key != null}" type="hidden" name="siteKey" th:value="${workspaceInitializer.key}">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-sm font-semibold rounded-lg transition-colors">
+                    <span>⚡</span>
+                    <span th:text="'Aplicar Initializer ' + ${workspaceInitializer.name}">Aplicar Initializer</span>
+                </button>
+            </form>
+            <form th:if="${activeTab != 'templates'}" th:action="@{/admin/cms/sites/apply-initializer}" method="post" class="inline">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="source" value="builtin">
+                <input type="hidden" name="blueprintId" value="demo-site">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-lg transition-colors">
+                    <span>🧩</span>
+                    <span>Aplicar Initializer Demo</span>
+                </button>
+            </form>
+            <a th:if="${activeTab != 'templates'}" th:href="@{/admin/cms/sites/new}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                Nuevo sitio
+            </a>
+            <th:block th:if="${activeTab == 'templates'}">
+                <form th:action="@{/admin/cms/templates/seed(tab='site')}" method="post" class="inline">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit"
+                            class="px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                        Cargar presets base
+                    </button>
+                </form>
+                <a th:href="@{/admin/cms/templates/new(type='SITE')}"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Nueva plantilla de sitio
+                </a>
+            </th:block>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"
+         th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+         th:text="${errorMessage}"></div>
+
+    <!-- Pestañas: Sitios | Blueprints (12) | Plantillas de Sitio -->
+    <div class="flex items-center gap-1 border-b border-gray-200 mb-5">
+        <a th:href="@{/admin/cms/sites(tab='sites')}"
+           th:classappend="${activeTab == 'sites' ? 'border-brand-600 text-brand-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800'}"
+           class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px rounded-t-lg transition-colors">
+            <span>🌐</span>
+            <span>Sitios</span>
+            <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-600" th:text="${sites.size()}">0</span>
+        </a>
+        <a th:href="@{/admin/cms/sites(tab='blueprints')}"
+           th:classappend="${activeTab == 'blueprints' ? 'border-brand-600 text-brand-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800'}"
+           class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px rounded-t-lg transition-colors">
+            <span>⚡</span>
+            <span>Blueprints Modernos</span>
+            <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700" th:text="${blueprintsCount}">12</span>
+        </a>
+        <a th:href="@{/admin/cms/sites(tab='templates')}"
+           th:classappend="${activeTab == 'templates' ? 'border-brand-600 text-brand-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800'}"
+           class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px rounded-t-lg transition-colors">
+            <span>🏗️</span>
+            <span>Plantillas de Sitio</span>
+            <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-600" th:text="${siteTemplatesCount}">0</span>
+        </a>
+    </div>
+
+    <!-- ═══ PESTAÑA 1: SITIOS ═══ -->
+    <div th:if="${activeTab == 'sites'}" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200" th:if="${!sites.isEmpty()}">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sitio</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rutas</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dominio</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                <tr th:each="site : ${sites}"
+                    th:classappend="${shellActiveSite != null and shellActiveSite.id() == site.id ? 'bg-brand-50/40' : 'hover:bg-gray-50'}">
+                    <td class="px-4 py-3.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="text-sm font-semibold text-gray-900" th:text="${site.name}"></p>
+                            <span th:if="${site.config != null and (site.config['isDefault'] == true or site.config['isDefault'] == 'true')}"
+                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200"
+                                  title="Este sitio se muestra al abrir la raíz '/' del servidor">
+                                ⭐ Principal (/)
+                            </span>
+                            <span th:if="${shellActiveSite != null and shellActiveSite.id() == site.id}"
+                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-100 text-brand-700 border border-brand-200">
+                                Activo
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-0.5" th:text="${site.description}" th:if="${site.description != null}"></p>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex flex-col gap-1 text-xs font-mono">
+                            <a th:href="@{/public/{code}(code=${site.code})}" target="_blank"
+                               class="text-sky-700 hover:underline">🌐 /public/<span th:text="${site.code}"></span></a>
+                            <a th:href="@{/private/{code}(code=${site.code})}" target="_blank"
+                               class="text-purple-700 hover:underline">🔒 /private/<span th:text="${site.code}"></span></a>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-sm text-gray-500 font-mono" th:text="${site.domain ?: '—'}"></td>
+                    <td class="px-4 py-3.5">
+                        <span th:text="${site.status}"
+                              th:classappend="${site.status?.name() == 'ACTIVE' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}"
+                              class="text-xs font-medium px-2 py-0.5 rounded-full"></span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right">
+                        <div class="flex items-center justify-end gap-2.5">
+                            <form th:if="${site.config == null or (site.config['isDefault'] != true and site.config['isDefault'] != 'true')}"
+                                  th:action="@{/admin/cms/sites/{id}/set-default(id=${site.id})}" method="post" class="inline">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit"
+                                        title="Mostrar este sitio como página principal al entrar a '/'"
+                                        class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                                    ⭐ Hacer principal
+                                </button>
+                            </form>
+                            <form th:action="@{/admin/context/site}" method="post" class="inline">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input type="hidden" name="siteId" th:value="${site.id}">
+                                <input type="hidden" name="returnUrl" value="/admin/cms/pages">
+                                <button type="submit"
+                                        class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 hover:bg-brand-700 text-white transition-colors">
+                                    Entrar al sitio
+                                </button>
+                            </form>
+                            <a th:href="@{/admin/cms/appearance(siteId=${site.id})}"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors">
+                                Apariencia
+                            </a>
+                            <a th:href="@{/admin/cms/sites/{id}/edit(id=${site.id})}"
+                               class="text-xs text-brand-600 hover:text-brand-700 font-medium">Configurar</a>
+                            <form th:action="@{/admin/cms/sites/{id}/delete(id=${site.id})}" method="post"
+                                  onsubmit="return confirm('¿Eliminar este sitio?')">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="text-xs text-red-600 hover:text-red-700 font-medium">Eliminar</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div th:if="${sites.isEmpty()}" class="py-16 text-center">
+            <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+            </svg>
+            <p class="text-sm text-gray-500 mb-4">No hay sitios todavía en esta instancia</p>
+            <a th:href="@{/admin/cms/sites/new}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                Crear primer sitio
+            </a>
+        </div>
+    </div>
+
+    <!-- ═══ PESTAÑA 2: PLANTILLAS DE SITIO (Vista previa visual) ═══ -->
+    <div th:if="${activeTab == 'templates'}">
+        <div th:if="${siteTemplateCards != null and !siteTemplateCards.isEmpty()}"
+             class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div th:each="card : ${siteTemplateCards}"
+                 th:with="tpl=${card.template()}, spec=${card.spec()}"
+                 x-data="{ showJson: false }"
+                 class="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between hover:border-brand-300 transition-colors">
+                <div>
+                    <div class="flex items-start justify-between gap-3 mb-2">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-900" th:text="${tpl.name}">Plantilla</h3>
+                            <p class="text-xs text-gray-500 mt-0.5" th:if="${tpl.description != null}" th:text="${tpl.description}"></p>
+                        </div>
+                        <span th:if="${tpl.isActive}" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 flex-shrink-0">Activa</span>
+                        <span th:unless="${tpl.isActive}" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 flex-shrink-0">Inactiva</span>
+                    </div>
+
+                    <!-- Vista previa visual de la estructura de páginas del sitio -->
+                    <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 rounded-lg border border-gray-200/80 p-3.5">
+                        <!-- Públicas -->
+                        <div>
+                            <p class="text-[11px] font-semibold text-sky-700 uppercase tracking-wider mb-2">
+                                🌐 Públicas (<span th:text="${spec.publicPages.size()}">0</span>)
+                            </p>
+                            <ul class="space-y-1.5 text-xs" th:if="${!spec.publicPages.isEmpty()}">
+                                <li th:each="p : ${spec.publicPages}">
+                                    <div class="flex items-center justify-between gap-1.5 bg-white rounded px-2 py-1 border border-gray-200/70">
+                                        <span class="font-medium text-gray-800 truncate" th:text="${p.title}">Inicio</span>
+                                        <span th:if="${p.pageTemplate != null}"
+                                              class="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-mono flex-shrink-0"
+                                              th:text="${p.pageTemplate}">landing</span>
+                                    </div>
+                                    <ul th:if="${p.children != null and !p.children.isEmpty()}" class="mt-1 ml-3 space-y-1 border-l border-gray-200 pl-2">
+                                        <li th:each="ch : ${p.children}" class="flex items-center justify-between gap-1 text-[11px] text-gray-600">
+                                            <span th:text="'└ ' + ${ch.title}">Subpágina</span>
+                                            <span th:if="${ch.pageTemplate != null}" class="text-[10px] text-gray-400 font-mono" th:text="${ch.pageTemplate}"></span>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                            <p th:if="${spec.publicPages.isEmpty()}" class="text-xs text-gray-400 italic">Sin páginas públicas</p>
+                        </div>
+
+                        <!-- Privadas -->
+                        <div>
+                            <p class="text-[11px] font-semibold text-purple-700 uppercase tracking-wider mb-2">
+                                🔒 Privadas (<span th:text="${spec.privatePages.size()}">0</span>)
+                            </p>
+                            <ul class="space-y-1.5 text-xs" th:if="${!spec.privatePages.isEmpty()}">
+                                <li th:each="p : ${spec.privatePages}">
+                                    <div class="flex items-center justify-between gap-1.5 bg-white rounded px-2 py-1 border border-gray-200/70">
+                                        <span class="font-medium text-gray-800 truncate" th:text="${p.title}">Intranet</span>
+                                        <span th:if="${p.pageTemplate != null}"
+                                              class="text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-mono flex-shrink-0"
+                                              th:text="${p.pageTemplate}">portal</span>
+                                    </div>
+                                    <ul th:if="${p.children != null and !p.children.isEmpty()}" class="mt-1 ml-3 space-y-1 border-l border-gray-200 pl-2">
+                                        <li th:each="ch : ${p.children}" class="flex items-center justify-between gap-1 text-[11px] text-gray-600">
+                                            <span th:text="'└ ' + ${ch.title}">Subpágina</span>
+                                            <span th:if="${ch.pageTemplate != null}" class="text-[10px] text-gray-400 font-mono" th:text="${ch.pageTemplate}"></span>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                            <p th:if="${spec.privatePages.isEmpty()}" class="text-xs text-gray-400 italic">Sin páginas privadas</p>
+                        </div>
+                    </div>
+
+                    <!-- JSON oculto por defecto (solo si el usuario abre modo avanzado) -->
+                    <pre x-show="showJson" x-transition
+                         class="mt-3 text-[11px] font-mono bg-gray-900 text-gray-100 rounded-lg p-3 overflow-x-auto max-h-44 leading-relaxed"
+                         th:text="${tpl.content}"></pre>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+                    <button type="button" @click="showJson = !showJson"
+                            class="text-xs text-gray-400 hover:text-gray-700 font-mono"
+                            x-text="showJson ? 'Ocultar JSON' : '{ } Ver JSON'"></button>
+                    <div class="flex items-center gap-3">
+                        <a th:href="@{/admin/cms/templates/{id}/edit(id=${tpl.id})}"
+                           class="text-xs font-semibold text-brand-600 hover:text-brand-700">Editar plantilla</a>
+                        <form th:action="@{/admin/cms/templates/{id}/delete(id=${tpl.id}, tab='site')}" method="post"
+                              onsubmit="return confirm('¿Eliminar esta plantilla de sitio?')" class="inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-700">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${siteTemplateCards == null or siteTemplateCards.isEmpty()}" class="bg-white rounded-xl border border-gray-200 py-14 text-center">
+            <p class="text-sm text-gray-500 mb-4">No hay plantillas de sitio configuradas.</p>
+            <a th:href="@{/admin/cms/templates/new(type='SITE')}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg">
+                + Crear plantilla de sitio
+            </a>
+        </div>
+    </div>
+
+    <!-- ═══ PESTAÑA 3: GALERÍA DE 12 BLUEPRINTS (Top 3 × 4 Verticales) + PALETA PERSONALIZABLE ═══ -->
+    <div th:if="${activeTab == 'blueprints'}" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
+            <div>
+                <h2 class="text-sm font-bold text-gray-900">Catálogo de 12 Estructuras Modernas (Top 3 por Vertical)</h2>
+                <p class="text-xs text-gray-500">Elige una estructura y personaliza la paleta de colores antes de crear el sitio.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                <a th:href="@{/admin/cms/sites(tab='blueprints', vertical='ALL')}"
+                   th:classappend="${selectedVertical == 'ALL' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                   class="px-3 py-1.5 rounded-lg transition-colors">Todos (12)</a>
+                <a th:href="@{/admin/cms/sites(tab='blueprints', vertical='CLINICA')}"
+                   th:classappend="${selectedVertical == 'CLINICA' ? 'bg-teal-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                   class="px-3 py-1.5 rounded-lg transition-colors">Clínicas (3)</a>
+                <a th:href="@{/admin/cms/sites(tab='blueprints', vertical='MARKETPLACE')}"
+                   th:classappend="${selectedVertical == 'MARKETPLACE' ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                   class="px-3 py-1.5 rounded-lg transition-colors">Marketplaces (3)</a>
+                <a th:href="@{/admin/cms/sites(tab='blueprints', vertical='ACADEMICO')}"
+                   th:classappend="${selectedVertical == 'ACADEMICO' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                   class="px-3 py-1.5 rounded-lg transition-colors">Académicos (3)</a>
+                <a th:href="@{/admin/cms/sites(tab='blueprints', vertical='EMPRESARIAL')}"
+                   th:classappend="${selectedVertical == 'EMPRESARIAL' ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+                   class="px-3 py-1.5 rounded-lg transition-colors">Empresariales (3)</a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div th:each="bp : ${blueprints}"
+                 class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+                <div>
+                    <div class="h-32 relative overflow-hidden bg-slate-900">
+                        <img th:src="${bp.heroImageUrl}" alt="" class="w-full h-full object-cover opacity-55"/>
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent"></div>
+                        <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-white/20 text-white backdrop-blur-xs"
+                                  th:text="'Top #' + ${bp.rank}">Top #1</span>
+                            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-indigo-500/80 text-white"
+                                  th:text="${bp.verticalLabel}">Vertical</span>
+                        </div>
+                        <div class="absolute bottom-3 left-3 right-3">
+                            <h3 class="text-sm font-bold text-white leading-tight" th:text="${bp.name}">Blueprint</h3>
+                        </div>
+                    </div>
+                    <div class="p-4 space-y-3">
+                        <p class="text-xs text-gray-600 leading-relaxed" th:text="${bp.tagline}">Descripción</p>
+                        <div class="flex flex-wrap gap-1">
+                            <span th:each="pt : ${bp.pageTitles}"
+                                  class="px-2 py-0.5 text-[10px] font-medium rounded bg-slate-100 text-slate-600"
+                                  th:text="${pt}">Página</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                    <span class="text-[11px] font-mono text-gray-400" th:text="${bp.defaultThemePreset}">preset</span>
+                    <button type="button"
+                            class="btn-open-blueprint-modal px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                            th:attr="data-bp-id=${bp.id}, data-bp-name=${bp.name}, data-bp-code=${bp.defaultSiteCode}, data-bp-preset=${bp.defaultThemePreset}">
+                        Personalizar y Crear →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Personalización de Paleta y Creación desde Blueprint -->
+        <div id="blueprint-provision-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <div>
+                        <h3 id="bpm-title" class="text-base font-bold text-gray-900">Crear sitio desde Blueprint</h3>
+                        <p id="bpm-subtitle" class="text-xs text-gray-500">Define el nombre y personaliza la paleta de colores</p>
+                    </div>
+                    <button type="button" id="bpm-close" class="text-gray-400 hover:text-gray-700 p-1">✕</button>
+                </div>
+                <form th:action="@{/admin/cms/sites/provision-blueprint}" method="post" class="p-6 space-y-4">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" id="bpm-blueprint-id" name="blueprintId"/>
+                    <input type="hidden" id="bpm-theme-preset" name="themePreset" value="modern-indigo"/>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre del sitio</label>
+                            <input type="text" id="bpm-site-name" name="siteName" required
+                                   class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">Código URL (/public/codigo)</label>
+                            <input type="text" id="bpm-site-code" name="siteCode" required
+                                   class="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded-lg"/>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-2">1. Elige una paleta base (8 presets)</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button th:each="tp : ${themePresets}" type="button"
+                                    class="btn-palette-chip flex items-center gap-2 p-2 rounded-xl border border-gray-200 hover:border-indigo-400 text-left transition-all"
+                                    th:attr="data-preset=${tp.preset}, data-primary=${tp.primaryColor}, data-accent=${tp.accentColor}, data-surface=${tp.surfaceColor}, data-header=${tp.headerStyle}">
+                                <span class="w-5 h-5 rounded-full shrink-0 border border-black/10" th:style="'background:' + ${tp.primaryColor}"></span>
+                                <span class="text-[11px] font-semibold text-gray-700 truncate" th:text="${tp.label}">Preset</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 mb-1">Color Primario</label>
+                            <input type="color" id="bpm-primary" name="primaryColor" value="#4f46e5" class="w-full h-9 rounded cursor-pointer border border-gray-300"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 mb-1">Color Acento</label>
+                            <input type="color" id="bpm-accent" name="accentColor" value="#06b6d4" class="w-full h-9 rounded cursor-pointer border border-gray-300"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 mb-1">Fondo / Superficie</label>
+                            <input type="color" id="bpm-surface" name="surfaceColor" value="#f8fafc" class="w-full h-9 rounded cursor-pointer border border-gray-300"/>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                        <button type="button" id="bpm-cancel" class="px-4 py-2 text-xs font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</button>
+                        <button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                            ⚡ Crear Sitio con esta Paleta
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const modal = document.getElementById('blueprint-provision-modal');
+                if (!modal) return;
+                const bpId = document.getElementById('bpm-blueprint-id');
+                const bpTitle = document.getElementById('bpm-title');
+                const siteName = document.getElementById('bpm-site-name');
+                const siteCode = document.getElementById('bpm-site-code');
+                const presetInput = document.getElementById('bpm-theme-preset');
+                const primaryInput = document.getElementById('bpm-primary');
+                const accentInput = document.getElementById('bpm-accent');
+                const surfaceInput = document.getElementById('bpm-surface');
+
+                function selectPreset(presetName) {
+                    const chip = document.querySelector(`.btn-palette-chip[data-preset="${presetName}"]`);
+                    document.querySelectorAll('.btn-palette-chip').forEach(c => c.classList.remove('ring-2', 'ring-indigo-500', 'bg-indigo-50/40'));
+                    if (chip) {
+                        chip.classList.add('ring-2', 'ring-indigo-500', 'bg-indigo-50/40');
+                        presetInput.value = chip.dataset.preset;
+                        primaryInput.value = chip.dataset.primary;
+                        accentInput.value = chip.dataset.accent;
+                        surfaceInput.value = chip.dataset.surface;
+                    }
+                }
+
+                document.querySelectorAll('.btn-palette-chip').forEach(chip => {
+                    chip.addEventListener('click', () => selectPreset(chip.dataset.preset));
+                });
+
+                document.querySelectorAll('.btn-open-blueprint-modal').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        bpId.value = btn.dataset.bpId;
+                        bpTitle.textContent = 'Crear sitio: ' + btn.dataset.bpName;
+                        siteName.value = btn.dataset.bpName;
+                        siteCode.value = btn.dataset.bpCode;
+                        selectPreset(btn.dataset.bpPreset || 'modern-indigo');
+                        modal.classList.remove('hidden');
+                    });
+                });
+
+                ['bpm-close', 'bpm-cancel'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.addEventListener('click', () => modal.classList.add('hidden'));
+                });
+            });
+        </script>
+    </div>
+
+</th:block>
+</body>
+</html>

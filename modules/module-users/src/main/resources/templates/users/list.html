@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Usuarios — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Usuarios</h1>
+            <p class="text-sm text-gray-500 mt-1" th:text="${users.size()} + ' usuarios'">0 usuarios</p>
+        </div>
+        <a th:href="@{/admin/users/new}"
+           class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            Nuevo usuario
+        </a>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"
+         th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+         th:text="${errorMessage}"></div>
+
+    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200" th:if="${!users.isEmpty()}">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usuario</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Roles</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Último acceso</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                <tr th:each="user : ${users}" class="hover:bg-gray-50">
+                    <td class="px-4 py-3">
+                        <p class="text-sm font-medium text-gray-900" th:text="${user.fullName}"></p>
+                        <p class="text-xs text-gray-400 font-mono" th:text="'@' + ${user.username}"></p>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500" th:text="${user.email}"></td>
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap gap-1">
+                            <span th:each="role : ${user.roleNames}"
+                                  th:text="${role}"
+                                  class="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium"></span>
+                            <span th:if="${user.roleNames.isEmpty()}" class="text-xs text-gray-400">Sin rol</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span th:text="${user.status}"
+                              th:classappend="${user.status == 'ACTIVE' ? 'bg-green-50 text-green-700' :
+                                               user.status == 'INACTIVE' ? 'bg-gray-100 text-gray-500' :
+                                               user.status == 'LOCKED' ? 'bg-red-50 text-red-700' :
+                                               'bg-yellow-50 text-yellow-700'}"
+                              class="text-xs font-medium px-2 py-0.5 rounded-full"></span>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500"
+                        th:text="${user.lastLoginAt != null ? #temporals.format(user.lastLoginAt, 'dd/MM/yyyy HH:mm') : '—'}"></td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <a th:href="@{/admin/users/{id}/edit(id=${user.id})}"
+                               class="text-xs text-brand-600 hover:text-brand-700 font-medium">Editar</a>
+
+                            <form th:action="@{/admin/users/{id}/activate(id=${user.id})}" method="post"
+                                  th:if="${user.status != 'ACTIVE'}">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="text-xs text-green-600 hover:text-green-700 font-medium">Activar</button>
+                            </form>
+
+                            <form th:action="@{/admin/users/{id}/deactivate(id=${user.id})}" method="post"
+                                  th:if="${user.status == 'ACTIVE'}">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="text-xs text-yellow-600 hover:text-yellow-700 font-medium">Desactivar</button>
+                            </form>
+
+                            <form th:action="@{/admin/users/{id}/delete(id=${user.id})}" method="post"
+                                  onsubmit="return confirm('¿Eliminar este usuario?')">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="text-xs text-red-600 hover:text-red-700 font-medium">Eliminar</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div th:if="${users.isEmpty()}" class="py-16 text-center">
+            <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <p class="text-sm text-gray-500 mb-4">No hay usuarios todavía</p>
+            <a th:href="@{/admin/users/new}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                Crear primer usuario
+            </a>
+        </div>
+    </div>
+
+</th:block>
+</body>
+</html>

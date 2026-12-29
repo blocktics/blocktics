@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title th:text="${objectDef.pluralName} + ' — BlockTics'">Registros</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <!-- Lista de registros con la vista de gestión del objeto (capa 2): tarjetas, tablero o tabla -->
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+            <a th:href="@{/admin/objects}" class="text-xs text-indigo-600 hover:underline">← Objetos Dinámicos</a>
+            <h1 class="text-2xl font-bold text-gray-900 mt-1" th:text="${objectDef.pluralName}">Registros</h1>
+            <p class="text-xs text-gray-500 mt-1">
+                <span th:text="${entryPage.total} + (${entryPage.total == 1} ? ' registro' : ' registros')">0 registros</span>
+                <span th:if="${siteScoped}">
+                    ·
+                    <span th:if="${entrySiteName != null}" th:text="'sitio ' + ${entrySiteName}">sitio</span>
+                    <span th:if="${entrySiteName == null}">todos los sitios</span>
+                    <span class="text-gray-400">(cámbialo en el selector de sitio)</span>
+                </span>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a th:if="${hasCustomView and viewMode != 'table'}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, vista='tabla')}"
+               class="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Ver tabla completa</a>
+            <a th:if="${hasCustomView and viewMode == 'table'}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code})}"
+               class="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+               th:text="${view.isBoard()} ? 'Ver tablero' : 'Ver tarjetas'">Ver tarjetas</a>
+            <a th:if="${canManage}" th:href="@{/admin/objects/{id}/view(id=${objectDef.id})}"
+               class="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+               title="Elegir cómo se ven y se editan estos registros">Configurar vista</a>
+            <a th:if="${canCreate}" th:href="@{/admin/objects/{code}/entries/new(code=${objectDef.code})}"
+               class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                + Nuevo <span th:text="${#strings.toLowerCase(objectDef.name)}"></span>
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${errorMessage}"></div>
+
+    <!-- Buscador y filtros rápidos -->
+    <div class="mb-4 space-y-2.5">
+        <form th:action="@{/admin/objects/{code}/entries(code=${objectDef.code})}" method="get" class="flex items-center gap-2 max-w-md">
+            <input type="hidden" name="filtro" th:if="${filterValue != null}" th:value="${filterValue}"/>
+            <input type="hidden" name="fecha" th:if="${datePreset != null}" th:value="${datePreset}"/>
+            <input type="hidden" name="vista" th:if="${hasCustomView and viewMode == 'table'}" value="tabla"/>
+            <input type="search" name="q" th:value="${searchQuery}" placeholder="Buscar…"
+                   class="flex-1 px-3.5 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500"/>
+            <button type="submit" class="px-3.5 py-2 text-sm font-medium text-white bg-slate-800 hover:bg-slate-900 rounded-lg">Buscar</button>
+            <a th:if="${!#strings.isEmpty(searchQuery) or filterValue != null or datePreset != null}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, vista=${hasCustomView and viewMode == 'table' ? 'tabla' : null})}"
+               class="px-3 py-2 text-xs font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap">Quitar filtros</a>
+        </form>
+
+        <div th:if="${!#lists.isEmpty(datePresets)}" class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-gray-500 mr-1" th:text="${view.fieldLabel(view.dateField())} + ':'">Fecha:</span>
+            <a th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, filtro=${filterValue}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null})}"
+               th:classappend="${datePreset == null} ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+               class="px-3 py-1 text-xs font-medium border rounded-full">Todas</a>
+            <a th:each="p : ${datePresets}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, filtro=${filterValue}, fecha=${p.code()}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null})}"
+               th:classappend="${datePreset == p.code()} ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+               class="px-3 py-1 text-xs font-medium border rounded-full" th:text="${p.label()}">Hoy</a>
+        </div>
+
+        <div th:if="${viewMode != 'board' and !#lists.isEmpty(groupOptions)}" class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-gray-500 mr-1" th:text="${view.fieldLabel(view.groupBy())} + ':'">Estado:</span>
+            <a th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, fecha=${datePreset}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null})}"
+               th:classappend="${filterValue == null} ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+               class="px-3 py-1 text-xs font-medium border rounded-full">Todos</a>
+            <a th:each="o : ${groupOptions}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, filtro=${o}, fecha=${datePreset}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null})}"
+               th:classappend="${filterValue == o} ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+               class="px-3 py-1 text-xs font-medium border rounded-full" th:text="${view.label(o)}">Opción</a>
+        </div>
+    </div>
+
+    <!-- ═══ TABLERO ═══ -->
+    <div th:if="${viewMode == 'board'}" id="bt-board" class="flex gap-3 overflow-x-auto pb-4 items-start"
+         th:attr="data-quick-base=@{/admin/objects/{code}/entries(code=${objectDef.code})},data-field=${view.groupBy()}">
+        <input type="hidden" id="bt-board-csrf" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:attr="data-header=${_csrf.headerName}"/>
+        <section th:each="col : ${board}" class="bt-board-col flex-shrink-0 w-72 bg-gray-100/80 rounded-xl p-2.5"
+                 th:attr="data-value=${col.value()}">
+            <header class="flex items-center justify-between px-1 mb-2">
+                <h2 class="text-sm font-semibold text-gray-800" th:text="${col.label()}">Columna</h2>
+                <span class="text-xs font-medium text-gray-500 bg-white rounded-full px-2 py-0.5" th:text="${col.total()}">0</span>
+            </header>
+            <div class="bt-board-drop space-y-2 min-h-[3rem]">
+                <article th:each="row : ${col.items()}" draggable="true"
+                         class="bt-board-card bg-white rounded-lg border border-gray-200 shadow-xs p-3 cursor-grab active:cursor-grabbing"
+                         th:attr="data-entry-id=${row['id']}">
+                    <a th:href="@{/admin/objects/{code}/entries/{id}/edit(code=${objectDef.code}, id=${row['id']})}"
+                       class="block text-sm font-semibold text-gray-900 hover:text-indigo-700"
+                       th:text="${!#strings.isEmpty(view.titleField()) and !#strings.isEmpty(view.text(row, view.titleField()))} ? ${view.text(row, view.titleField())} : 'Sin título'">Título</a>
+                    <p th:if="${!#strings.isEmpty(view.subtitleField()) and !#strings.isEmpty(view.text(row, view.subtitleField()))}"
+                       class="text-xs text-gray-600 mt-0.5" th:text="${view.text(row, view.subtitleField())}">Subtítulo</p>
+                    <p th:if="${!#strings.isEmpty(view.dateField()) and !#strings.isEmpty(view.text(row, view.dateField()))}"
+                       class="text-xs font-medium text-indigo-700 mt-1.5" th:text="${view.text(row, view.dateField())}">Fecha</p>
+                    <dl th:if="${!#lists.isEmpty(view.details())}" class="mt-1.5 space-y-0.5">
+                        <div th:each="d : ${view.details()}" th:if="${!#strings.isEmpty(view.text(row, d))}" class="text-xs text-gray-600">
+                            <dt class="inline text-gray-400" th:text="${view.fieldLabel(d)} + ':'">Campo:</dt>
+                            <dd class="inline" th:text="${view.text(row, d)}">valor</dd>
+                        </div>
+                    </dl>
+                    <div th:if="${!#lists.isEmpty(view.badges()) or (siteScoped and entrySiteName == null)}" class="mt-2 flex flex-wrap gap-1">
+                        <span th:each="b : ${view.badges()}" th:if="${!#strings.isEmpty(view.text(row, b))}"
+                              class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-700" th:text="${view.text(row, b)}">etiqueta</span>
+                        <span th:if="${siteScoped and entrySiteName == null and row['site_id'] != null}"
+                              class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700"
+                              th:text="${siteNames[row['site_id'].toString()]}">sitio</span>
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <form th:if="${canUpdate}" th:action="@{/admin/objects/{code}/entries/{id}/quick(code=${objectDef.code}, id=${row['id']})}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="field" th:value="${view.groupBy()}"/>
+                            <input type="hidden" name="back" th:value="${currentUrl}"/>
+                            <select name="value" onchange="this.form.submit()" aria-label="Mover a"
+                                    class="text-xs border border-gray-200 rounded-md py-1 pl-2 pr-6 bg-gray-50 text-gray-700">
+                                <option th:each="o : ${groupOptions}" th:value="${o}" th:text="${view.label(o)}"
+                                        th:selected="${row[view.groupBy()] != null and row[view.groupBy()].toString() == o}"></option>
+                            </select>
+                        </form>
+                        <a th:if="${!#strings.isEmpty(view.whatsappUrl(row))}" th:href="${view.whatsappUrl(row)}" target="_blank" rel="noopener"
+                           class="text-xs font-medium text-emerald-700 hover:text-emerald-900">WhatsApp</a>
+                    </div>
+                </article>
+                <p th:if="${col.total() > #lists.size(col.items())}" class="text-[11px] text-gray-500 px-1"
+                   th:text="'Se muestran ' + ${#lists.size(col.items())} + ' de ' + ${col.total()} + '. Usa los filtros para ver el resto.'"></p>
+            </div>
+        </section>
+    </div>
+
+    <!-- ═══ TARJETAS ═══ -->
+    <div th:if="${viewMode == 'cards' and !#lists.isEmpty(entries)}" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <article th:each="row : ${entries}" class="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+            <a th:if="${!#strings.isEmpty(view.imageField())}"
+               th:href="@{/admin/objects/{code}/entries/{id}/edit(code=${objectDef.code}, id=${row['id']})}"
+               class="block aspect-[4/3] bg-gray-100">
+                <img th:if="${row[view.imageField()] != null and !#strings.isEmpty(row[view.imageField()].toString())}"
+                     th:src="${row[view.imageField()]}" th:alt="${view.text(row, view.titleField())}"
+                     loading="lazy" class="w-full h-full object-cover"/>
+                <span th:if="${row[view.imageField()] == null or #strings.isEmpty(row[view.imageField()].toString())}"
+                      class="w-full h-full flex items-center justify-center text-xs text-gray-400">Sin foto</span>
+            </a>
+            <div class="p-3.5 flex-1 flex flex-col">
+                <a th:href="@{/admin/objects/{code}/entries/{id}/edit(code=${objectDef.code}, id=${row['id']})}"
+                   class="text-sm font-semibold text-gray-900 hover:text-indigo-700 leading-snug"
+                   th:text="${!#strings.isEmpty(view.titleField()) and !#strings.isEmpty(view.text(row, view.titleField()))} ? ${view.text(row, view.titleField())} : 'Sin título'">Título</a>
+                <p th:if="${!#strings.isEmpty(view.subtitleField()) and !#strings.isEmpty(view.text(row, view.subtitleField()))}"
+                   class="text-xs text-gray-600 mt-0.5" th:text="${view.text(row, view.subtitleField())}">Subtítulo</p>
+                <p th:if="${!#strings.isEmpty(view.dateField()) and !#strings.isEmpty(view.text(row, view.dateField()))}"
+                   class="text-xs font-medium text-indigo-700 mt-1" th:text="${view.text(row, view.dateField())}">Fecha</p>
+                <dl th:if="${!#lists.isEmpty(view.details())}" class="mt-1.5 space-y-0.5">
+                    <div th:each="d : ${view.details()}" th:if="${!#strings.isEmpty(view.text(row, d))}" class="text-xs text-gray-600">
+                        <dt class="inline text-gray-400" th:text="${view.fieldLabel(d)} + ':'">Campo:</dt>
+                        <dd class="inline" th:text="${view.text(row, d)}">valor</dd>
+                    </div>
+                </dl>
+                <div class="mt-2 flex flex-wrap gap-1">
+                    <span th:if="${!#strings.isEmpty(view.groupBy()) and !#strings.isEmpty(view.text(row, view.groupBy()))}"
+                          class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700" th:text="${view.text(row, view.groupBy())}">estado</span>
+                    <span th:each="b : ${view.badges()}" th:if="${!#strings.isEmpty(view.text(row, b))}"
+                          class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-700" th:text="${view.text(row, b)}">etiqueta</span>
+                    <span th:if="${siteScoped and entrySiteName == null and row['site_id'] != null}"
+                          class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700"
+                          th:text="${siteNames[row['site_id'].toString()]}">sitio</span>
+                </div>
+                <div class="mt-auto pt-3">
+                    <div th:if="${!#lists.isEmpty(view.toggles())}" class="flex flex-wrap gap-x-4 gap-y-1.5 mb-2.5">
+                        <th:block th:each="t : ${view.toggles()}">
+                        <form method="post" th:if="${canUpdate}" th:with="on=${view.isOn(row, t)}"
+                              th:action="@{/admin/objects/{code}/entries/{id}/quick(code=${objectDef.code}, id=${row['id']})}">
+                            <input type="hidden" name="field" th:value="${t}"/>
+                            <input type="hidden" name="value" th:value="${!on}"/>
+                            <input type="hidden" name="back" th:value="${currentUrl}"/>
+                            <button type="submit" class="inline-flex items-center gap-1.5 text-xs text-gray-700"
+                                    th:attr="aria-pressed=${on}" th:title="${on} ? 'Clic para desactivar' : 'Clic para activar'">
+                                <span class="relative inline-block w-8 h-[18px] rounded-full transition-colors"
+                                      th:classappend="${on} ? 'bg-emerald-500' : 'bg-gray-300'">
+                                    <span class="absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all"
+                                          th:classappend="${on} ? 'left-[16px]' : 'left-[2px]'"></span>
+                                </span>
+                                <span th:text="${view.fieldLabel(t)}">Activo</span>
+                            </button>
+                        </form>
+                        </th:block>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                        <a th:href="@{/admin/objects/{code}/entries/{id}/edit(code=${objectDef.code}, id=${row['id']})}"
+                           class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Editar</a>
+                        <a th:if="${!#strings.isEmpty(view.whatsappUrl(row))}" th:href="${view.whatsappUrl(row)}" target="_blank" rel="noopener"
+                           class="text-xs font-medium text-emerald-700 hover:text-emerald-900">WhatsApp</a>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <!-- Sin registros (tarjetas y tabla) -->
+    <div th:if="${viewMode != 'board' and #lists.isEmpty(entries)}" class="bg-white border border-gray-200 rounded-xl p-12 text-center">
+        <p class="text-sm font-semibold text-gray-800"
+           th:text="${!#strings.isEmpty(searchQuery) or filterValue != null or datePreset != null} ? 'Ningún registro coincide con los filtros.' : 'Todavía no hay registros.'">Sin registros</p>
+        <a th:if="${canCreate}" th:href="@{/admin/objects/{code}/entries/new(code=${objectDef.code})}"
+           class="inline-flex items-center gap-2 mt-4 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">
+            + Crear <span th:text="${#strings.toLowerCase(objectDef.name)}"></span>
+        </a>
+    </div>
+
+    <!-- ═══ TABLA ═══ -->
+    <div th:if="${viewMode == 'table' and !#lists.isEmpty(entries)}" class="bg-white border border-gray-200 rounded-xl shadow-xs overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+            <tr>
+                <th th:each="f : ${objectDef.fields}" class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                    th:text="${f['label']}">Campo</th>
+                <th th:if="${siteScoped and entrySiteName == null}" class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Sitio</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Acciones</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+            <tr th:each="row : ${entries}" class="hover:bg-gray-50/70">
+                <td th:each="f : ${objectDef.fields}" class="px-4 py-3 text-sm text-gray-800 max-w-xs truncate"
+                    th:text="${!#strings.isEmpty(view.text(row, f['name']))} ? ${view.text(row, f['name'])} : '—'"></td>
+                <td th:if="${siteScoped and entrySiteName == null}" class="px-4 py-3 text-sm text-gray-800 whitespace-nowrap"
+                    th:text="${row['site_id'] != null and siteNames[row['site_id'].toString()] != null ? siteNames[row['site_id'].toString()] : '—'}"></td>
+                <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                    <a th:href="@{/admin/objects/{code}/entries/{id}/edit(code=${objectDef.code}, id=${row['id']})}"
+                       class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Editar</a>
+                    <form th:if="${canDelete}" th:action="@{/admin/objects/{code}/entries/{id}/delete(code=${objectDef.code}, id=${row['id']})}" method="post" class="inline"
+                          onsubmit="return confirm('¿Eliminar este registro?');">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-800">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Paginación (tarjetas y tabla) -->
+    <div th:if="${viewMode != 'board' and entryPage.totalPages > 1}" class="mt-4 flex items-center justify-between text-xs text-gray-600">
+        <span>Página <strong th:text="${entryPage.page + 1}">1</strong> de <strong th:text="${entryPage.totalPages}">1</strong></span>
+        <div class="flex items-center gap-2">
+            <a th:if="${entryPage.page > 0}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, filtro=${filterValue}, fecha=${datePreset}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null}, page=${entryPage.page - 1}, size=${entryPage.size})}"
+               class="px-3 py-1.5 font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50">← Anterior</a>
+            <a th:if="${entryPage.page + 1 < entryPage.totalPages}"
+               th:href="@{/admin/objects/{code}/entries(code=${objectDef.code}, q=${searchQuery}, filtro=${filterValue}, fecha=${datePreset}, vista=${viewMode == 'table' and hasCustomView ? 'tabla' : null}, page=${entryPage.page + 1}, size=${entryPage.size})}"
+               class="px-3 py-1.5 font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Siguiente →</a>
+        </div>
+    </div>
+
+    <!-- Arrastrar tarjetas entre columnas del tablero -->
+    <script th:if="${viewMode == 'board'}">
+        (function () {
+            var board = document.getElementById('bt-board');
+            if (!board) return;
+            var csrf = document.getElementById('bt-board-csrf');
+            var dragged = null;
+            board.addEventListener('dragstart', function (e) {
+                var card = e.target.closest('.bt-board-card');
+                if (!card) return;
+                dragged = card;
+                card.classList.add('opacity-50');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+            board.addEventListener('dragend', function () {
+                if (dragged) dragged.classList.remove('opacity-50');
+                board.querySelectorAll('.bt-board-col').forEach(function (c) { c.classList.remove('ring-2', 'ring-indigo-300'); });
+            });
+            board.addEventListener('dragover', function (e) {
+                var col = e.target.closest('.bt-board-col');
+                if (!col || !dragged) return;
+                e.preventDefault();
+                board.querySelectorAll('.bt-board-col').forEach(function (c) { c.classList.toggle('ring-2', c === col); c.classList.toggle('ring-indigo-300', c === col); });
+            });
+            board.addEventListener('drop', function (e) {
+                var col = e.target.closest('.bt-board-col');
+                if (!col || !dragged) return;
+                e.preventDefault();
+                var card = dragged;
+                if (card.closest('.bt-board-col') === col) return;
+                var body = new URLSearchParams();
+                body.append(csrf.name, csrf.value);
+                body.append('field', board.dataset.field);
+                body.append('value', col.dataset.value);
+                fetch(board.dataset.quickBase + '/' + card.dataset.entryId + '/quick', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body,
+                    credentials: 'same-origin'
+                }).then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    window.location.reload();
+                }).catch(function () {
+                    alert('No se pudo mover el registro. Intenta de nuevo.');
+                });
+            });
+        })();
+    </script>
+
+</th:block>
+</body>
+</html>

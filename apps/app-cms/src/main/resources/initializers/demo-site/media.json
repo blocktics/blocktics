@@ -1,0 +1,22 @@
+[
+  {
+    "code": "hero-demo",
+    "file": "media/hero-demo.png",
+    "altText": "Bloques azules iluminados sobre un campo de bloques oscuros"
+  },
+  {
+    "code": "feature-architecture",
+    "file": "media/feature-architecture.png",
+    "altText": "Módulos de colores que encajan sobre una misma plataforma"
+  },
+  {
+    "code": "feature-design",
+    "file": "media/feature-design.png",
+    "altText": "Página web en edición con paleta de colores y ajustes de diseño"
+  },
+  {
+    "code": "feature-solutions",
+    "file": "media/feature-solutions.png",
+    "altText": "Un sitio web, una agenda y un catálogo en tres ventanas"
+  }
+]

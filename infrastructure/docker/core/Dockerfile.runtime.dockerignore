@@ -1,0 +1,8 @@
+# Contexto mínimo para Dockerfile.runtime: el bootJar compilado y las licencias
+*
+!platform/blocktics-core/build/libs/blocktics-core.jar
+!platform/blocktics-core/build/licenses/THIRD-PARTY.txt
+!LICENSE
+!COPYING
+!NOTICE
+

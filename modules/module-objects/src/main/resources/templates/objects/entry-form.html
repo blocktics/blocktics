@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title th:text="${pageTitle} + ' — BlockTics'">Registro</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6">
+        <a th:href="@{/admin/objects/{code}/entries(code=${objectDef.code})}" class="text-xs text-indigo-600 hover:underline">
+            ← Volver a <span th:text="${objectDef.pluralName}"></span>
+        </a>
+        <div class="flex flex-wrap items-center gap-3 mt-1">
+            <h1 class="text-2xl font-bold text-gray-900" th:text="${isEdit and !#strings.isEmpty(view.titleField()) and !#strings.isEmpty(view.text(entry, view.titleField()))} ? ${view.text(entry, view.titleField())} : ${pageTitle}">Nuevo Registro</h1>
+            <a th:if="${isEdit and !#strings.isEmpty(view.whatsappUrl(entry))}" th:href="${view.whatsappUrl(entry)}" target="_blank" rel="noopener"
+               class="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100">Escribir por WhatsApp</a>
+        </div>
+    </div>
+
+    <div th:if="${errorMessage}" class="mb-4 max-w-3xl p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" th:text="${errorMessage}"></div>
+
+    <form th:action="${isEdit} ? @{/admin/objects/{code}/entries/{id}(code=${objectDef.code}, id=${entryId})} : @{/admin/objects/{code}/entries(code=${objectDef.code})}"
+          method="post"
+          class="max-w-3xl bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-5">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+        <!-- Sitio del registro (objetos por sitio) -->
+        <div th:if="${siteScoped}" class="space-y-1">
+            <label for="_site_id" class="block text-sm font-medium text-gray-700">Sitio</label>
+            <select id="_site_id" name="_site_id"
+                    class="w-full px-3.5 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500">
+                <option th:each="site : ${siteOptions}" th:value="${site.id}" th:text="${site.name}"
+                        th:selected="${selectedSiteId != null and selectedSiteId == site.id.toString()}"></option>
+            </select>
+            <p class="text-xs text-gray-500">El registro solo se ve en este sitio.</p>
+        </div>
+
+        <!-- Campos propios del objeto, por secciones (vista de gestión); sin secciones, una sola lista -->
+        <fieldset th:each="sec : ${formSections}" class="space-y-4"
+                  th:classappend="${!#strings.isEmpty(sec.title())} ? 'pt-4 border-t border-gray-100 first:pt-0 first:border-t-0' : ''">
+            <legend th:if="${!#strings.isEmpty(sec.title())}" class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3"
+                    th:text="${sec.title()}">Sección</legend>
+            <div th:each="f : ${sec.fields()}" class="space-y-1">
+                <label th:for="${f['name']}" class="block text-sm font-medium text-gray-700"
+                       th:unless="${f['type'] == 'boolean'}">
+                    <span th:text="${f['label']}">Campo</span>
+                    <span th:if="${f['required'] == true}" class="text-red-500">*</span>
+                </label>
+
+                <textarea th:if="${f['type'] == 'textarea' or f['type'] == 'richtext' or f['type'] == 'repeatable'}"
+                          th:id="${f['name']}" th:name="${f['name']}"
+                          th:required="${f['required'] == true}"
+                          th:rows="${f['type'] == 'repeatable'} ? 6 : 4"
+                          th:text="${entry[f['name']]}"
+                          th:classappend="${f['type'] == 'repeatable'} ? 'font-mono text-xs' : 'text-sm'"
+                          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"></textarea>
+                <p th:if="${f['type'] == 'repeatable'}" class="text-xs text-gray-500">Lista en formato JSON.</p>
+
+                <select th:if="${f['type'] == 'select'}"
+                        th:id="${f['name']}" th:name="${f['name']}"
+                        th:required="${f['required'] == true}"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500">
+                    <option value="">— Seleccionar —</option>
+                    <option th:each="opt : ${f['options']}" th:value="${opt}" th:text="${view.label(opt)}"
+                            th:selected="${entry[f['name']] != null and entry[f['name']].toString() == opt}"></option>
+                </select>
+
+                <label th:if="${f['type'] == 'boolean'}" class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 pt-1">
+                    <input type="checkbox" th:id="${f['name']}" th:name="${f['name']}" value="true"
+                           th:checked="${entry[f['name']] == true or (entry[f['name']] != null and entry[f['name']].toString() == 'true')}"
+                           class="rounded border-gray-300 text-indigo-600"/>
+                    <span th:text="${f['label']}">Activo</span>
+                </label>
+
+                <div th:if="${f['type'] == 'image'}" class="flex items-start gap-3">
+                    <img th:if="${entry[f['name']] != null and !#strings.isEmpty(entry[f['name']].toString())}"
+                         th:src="${entry[f['name']]}" alt="" class="w-20 h-20 rounded-lg object-cover border border-gray-200 flex-shrink-0"/>
+                    <input type="text" th:id="${f['name']}" th:name="${f['name']}" data-bt-media
+                           th:required="${f['required'] == true}" th:value="${entry[f['name']]}"
+                           placeholder="Elige o sube una imagen"
+                           class="flex-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
+                </div>
+
+                <div th:if="${f['type'] == 'number' and #lists.contains(view.money(), f['name'])}" class="relative">
+                    <span class="absolute inset-y-0 left-3 flex items-center text-sm text-gray-500">$</span>
+                    <input type="number" step="any" min="0" th:id="${f['name']}" th:name="${f['name']}"
+                           th:required="${f['required'] == true}" th:value="${view.plainNumber(entry[f['name']])}"
+                           class="w-full pl-7 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
+                </div>
+
+                <input th:if="${f['type'] != 'textarea' and f['type'] != 'richtext' and f['type'] != 'repeatable' and f['type'] != 'select' and f['type'] != 'boolean' and f['type'] != 'image' and !(f['type'] == 'number' and #lists.contains(view.money(), f['name']))}"
+                       th:id="${f['name']}" th:name="${f['name']}"
+                       th:type="${f['type'] == 'number' ? 'number' : (f['type'] == 'date' ? 'date' : (f['type'] == 'email' ? 'email' : (f['type'] == 'phone' ? 'tel' : (f['type'] == 'file' ? 'url' : 'text'))))}"
+                       step="any"
+                       th:required="${f['required'] == true}"
+                       th:value="${f['type'] == 'number'} ? ${view.plainNumber(entry[f['name']])} : ${entry[f['name']]}"
+                       th:placeholder="${f['placeholder']}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
+                <p th:if="${f['help'] != null}" class="text-xs text-gray-500" th:text="${f['help']}"></p>
+            </div>
+        </fieldset>
+
+        <!-- Relaciones 1:N entrantes (FK hacia objetos padre) -->
+        <div th:if="${!#lists.isEmpty(incomingFks)}" class="pt-4 border-t border-gray-100 space-y-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">Relaciones</h2>
+            <div th:each="rel : ${incomingFks}">
+                <label th:for="${rel.fkColumnName}" class="block text-sm font-medium text-gray-700 mb-1" th:text="${rel.label}">Relación</label>
+                <select th:id="${rel.fkColumnName}" th:name="${rel.fkColumnName}"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                    <option value="">— Ninguno —</option>
+                    <option th:each="p : ${parentOptions[rel.id]}"
+                            th:value="${p['id']}"
+                            th:text="${p[parentDisplayField[rel.id]] != null ? p[parentDisplayField[rel.id]] : p['id']}"
+                            th:selected="${entry[rel.fkColumnName] != null and entry[rel.fkColumnName].toString() == p['id'].toString()}"></option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Relaciones N:M salientes (tabla puente obj_rel_*) -->
+        <div th:if="${outgoingM2m != null and !#lists.isEmpty(outgoingM2m)}" class="pt-4 border-t border-gray-100 space-y-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">Relaciones Muchos a Muchos (N:M)</h2>
+            <div th:each="rel : ${outgoingM2m}" class="space-y-1.5">
+                <label class="block text-sm font-medium text-gray-700" th:text="${rel.label}">Relación N:M</label>
+                <div th:if="${m2mOptions[rel.id] == null or #lists.isEmpty(m2mOptions[rel.id])}"
+                     class="text-xs text-gray-400 italic">No hay registros publicados en el objeto destino todavía.</div>
+                <div th:if="${m2mOptions[rel.id] != null and !#lists.isEmpty(m2mOptions[rel.id])}"
+                     class="max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-2.5 space-y-1.5 bg-gray-50/50">
+                    <label th:each="t : ${m2mOptions[rel.id]}" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:text-indigo-700">
+                        <input type="checkbox"
+                               th:name="'m2m_' + ${rel.id}"
+                               th:value="${t['id']}"
+                               th:checked="${m2mSelected[rel.id] != null and m2mSelected[rel.id].contains(t['id'])}"
+                               class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"/>
+                        <span th:text="${t[m2mDisplayField[rel.id]] != null ? t[m2mDisplayField[rel.id]] : t['id']}">Registro</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
+            <a th:href="@{/admin/objects/{code}/entries(code=${objectDef.code})}"
+               class="px-4 py-2 text-sm font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</a>
+            <button type="submit"
+                    class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs">
+                Guardar
+            </button>
+        </div>
+    </form>
+
+    <!-- Selector de imágenes de la biblioteca de medios (si el CMS está instalado) -->
+    <script th:src="@{/cms/bt-media-picker.js}" defer></script>
+
+</th:block>
+</body>
+</html>

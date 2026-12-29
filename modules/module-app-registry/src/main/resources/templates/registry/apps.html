@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Apps instaladas — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Apps instaladas</h1>
+        <p class="text-sm text-gray-500 mt-1" th:text="${apps.size()} + ' apps activas'">0 apps</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div th:each="app : ${apps}"
+             class="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+            <div class="flex items-start justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900" th:text="${app.descriptor().displayName()}"></h2>
+                    <p class="text-xs text-gray-400 font-mono mt-0.5" th:text="${app.descriptor().name()} + ' v' + ${app.descriptor().version()}"></p>
+                </div>
+                <span th:if="${app.descriptor().bundled()}"
+                      class="text-xs bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full font-medium">Bundled</span>
+            </div>
+
+            <p class="text-xs text-gray-500" th:text="${app.descriptor().description()}"></p>
+
+            <div class="flex items-center gap-4 pt-1 border-t border-gray-100">
+                <span class="text-xs text-gray-400">
+                    <span class="font-medium text-gray-700" th:text="${app.routeCount()}"></span> rutas
+                </span>
+                <span class="text-xs text-gray-400">
+                    <span class="font-medium text-gray-700" th:text="${app.permissionCount()}"></span> permisos
+                </span>
+                <span class="text-xs text-gray-400">
+                    <span class="font-medium text-gray-700" th:text="${app.navCount()}"></span> nav
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${apps.isEmpty()}" class="py-16 text-center">
+        <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+        </svg>
+        <p class="text-sm text-gray-500">No hay apps instaladas</p>
+    </div>
+
+</th:block>
+</body>
+</html>

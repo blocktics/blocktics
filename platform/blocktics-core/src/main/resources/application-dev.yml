@@ -1,0 +1,59 @@
+spring:
+  threads:
+    virtual:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  thymeleaf:
+    cache: false
+
+  flyway:
+    baseline-on-migrate: true
+
+logging:
+  level:
+    io.blocktics: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG
+    org.flywaydb: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+
+server:
+  error:
+    include-stacktrace: always
+    include-message: always
+
+jwt:
+  issuer: blocktics-dev
+  audience: blocktics-external
+  active-kid: dev-key-01
+  # Sin clave versionada: usa JWT_PRIVATE_KEY_BASE64 / JWT_PRIVATE_KEY_PATH si existen;
+  # si no, genera una clave efímera en memoria (solo dev, tokens se invalidan al reiniciar).
+  private-key-base64: ${JWT_PRIVATE_KEY_BASE64:}
+  private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+  allow-ephemeral-key: true
+  introspection:
+    # Introspección deshabilitada salvo que se definan las variables de entorno
+    client-id: ${JWT_INTROSPECTION_CLIENT_ID:}
+    client-secret: ${JWT_INTROSPECTION_CLIENT_SECRET:}
+
+blocktics:
+  security:
+    cors:
+      # Solo desarrollo: frontends locales en cualquier puerto
+      allowed-origins: http://localhost:*,http://127.0.0.1:*,https://*.blocktics.io,https://*.blocktics.local
+    default-accounts:
+      # Solo desarrollo: conservar admin/editor/viewer con su contraseña inicial (RULE-USER-004)
+      deactivate: false
+    mfa:
+      # Solo desarrollo: no forzar MFA para no bloquear el primer login local
+      enabled: false
+      force-admin-mfa: false

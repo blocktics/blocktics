@@ -1,0 +1,147 @@
+[
+  {
+    "slug": "servicio-estrategia",
+    "title": "Consultoría y Estrategia Digital",
+    "category": "servicios",
+    "excerpt": "Acompañamiento inicial para definir arquitectura de información, contenidos clave y objetivos medibles de tu proyecto.",
+    "featuredImageUrl": "media:feature-solutions.png",
+    "body": "<p>Este es un contenido de ejemplo de la categoría <strong>servicios</strong>. Puedes editarlo, reemplazar las imágenes o duplicar su estructura desde el panel administrativo.</p><ul><li>Definición de mapa de sitio y navegación jerárquica.</li><li>Diseño de contenidos estructurados reutilizables.</li><li>Personalización de marca, colores y tipografía sin tocar código.</li></ul>",
+    "orderIndex": 1
+  },
+  {
+    "slug": "servicio-diseno-experiencia",
+    "title": "Diseño Visual y Experiencia de Usuario",
+    "category": "servicios",
+    "excerpt": "Personaliza cabeceras, tipografías, tarjetas, degradados y plantillas de visualización directamente desde el navegador.",
+    "featuredImageUrl": "media:feature-design.png",
+    "body": "<p>Utiliza el <strong>Personalizador Visual</strong> para probar diferentes combinaciones de colores, estilos de cabecera y layouts responsivos en tiempo real.</p>",
+    "orderIndex": 2
+  },
+  {
+    "slug": "servicio-implementacion",
+    "title": "Implementación Modular y Escalamiento",
+    "category": "servicios",
+    "excerpt": "Combina páginas editoriales con widgets dinámicos y componentes interactivos adaptados a las necesidades de tu negocio.",
+    "featuredImageUrl": "media:feature-architecture.png",
+    "body": "<p>Cada sitio puede crecer de forma incremental agregando nuevas páginas, estructuras de contenido y módulos propios sin afectar la estabilidad del portal.</p>",
+    "orderIndex": 3
+  },
+  {
+    "slug": "hero-demo",
+    "title": "Hero Principal — Sitio Demo",
+    "category": "bloques",
+    "excerpt": "Plantilla base de apoyo para arrancar nuevos proyectos con buenas prácticas visuales.",
+    "structureCode": "hero-banner",
+    "templateCode": "hero-banner-default",
+    "orderIndex": 101,
+    "data": {
+      "etiqueta": "Sitio Demo · Plantilla de Apoyo",
+      "titulo": "Punto de partida moderno para tu próximo portal web",
+      "subtitulo": "Explora una estructura lista con hero de pantalla completa, grilla de propuesta de valor, secciones destacadas, preguntas frecuentes y contacto. Reemplaza textos e imágenes y adapta la marca en minutos.",
+      "imagen_fondo": "media:hero-demo.png",
+      "cta_principal_texto": "Ver Servicios",
+      "cta_principal_url": "/public/demo/servicios",
+      "cta_secundario_texto": "Contáctanos",
+      "cta_secundario_url": "/public/demo/contacto"
+    }
+  },
+  {
+    "slug": "beneficios-demo",
+    "title": "Propuesta de Valor — Sitio Demo",
+    "category": "bloques",
+    "excerpt": "Tres indicadores clave de ejemplo en formato Bento.",
+    "structureCode": "bento-beneficios",
+    "templateCode": "bento-beneficios-default",
+    "orderIndex": 102,
+    "data": {
+      "etiqueta": "Propuesta de valor",
+      "titulo": "Una base clara y editable para presentar tu organización",
+      "subtitulo": "Sustituye estas métricas y descripciones por los diferenciadores reales de tu proyecto.",
+      "beneficios": [
+        {
+          "metrica": "100%",
+          "titulo": "Personalizable",
+          "descripcion": "Ajusta colores, tipografías, cabecera, pie de página y bloques desde el panel administrativo."
+        },
+        {
+          "metrica": "4+",
+          "titulo": "Páginas listas",
+          "descripcion": "Estructura inicial con Inicio, Servicios, Nosotros y Contacto lista para adaptar."
+        },
+        {
+          "metrica": "24/7",
+          "titulo": "Gestión autónoma",
+          "descripcion": "Publica novedades, actualiza contenidos y organiza secciones sin depender de despliegues."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "destacado-demo",
+    "title": "Sección Destacada — Sitio Demo",
+    "category": "bloques",
+    "excerpt": "Bloque editorial con imagen lateral y lista de puntos clave.",
+    "structureCode": "seccion-destacada",
+    "templateCode": "seccion-destacada-default",
+    "orderIndex": 103,
+    "data": {
+      "etiqueta": "Cómo usar este demo",
+      "titulo": "Adapta este sitio de referencia a la identidad de tu negocio",
+      "descripcion": "Este inicializador demo demuestra cómo combinar secciones full-width, contenidos estructurados y listados dinámicos para construir un portal profesional rápidamente.",
+      "imagen_url": "media:feature-design.png",
+      "imagen_alt": "Vista de ejemplo de diseño modular",
+      "imagen_a_la_derecha": true,
+      "puntos": [
+        { "texto": "Personaliza paleta de colores, fuentes y logo en Sitios → Diseño" },
+        { "texto": "Edita los contenidos estructurados desde Contenidos Web" },
+        { "texto": "Reorganiza secciones y columnas con el constructor de páginas" }
+      ],
+      "cta_texto": "Conocer más sobre nosotros",
+      "cta_url": "/public/demo/nosotros"
+    }
+  },
+  {
+    "slug": "faq-demo",
+    "title": "Preguntas Frecuentes — Sitio Demo",
+    "category": "bloques",
+    "excerpt": "Acordeón de preguntas frecuentes de ejemplo.",
+    "structureCode": "preguntas-frecuentes",
+    "templateCode": "preguntas-frecuentes-default",
+    "orderIndex": 104,
+    "data": {
+      "etiqueta": "Preguntas frecuentes",
+      "titulo": "Dudas comunes al iniciar un nuevo sitio",
+      "subtitulo": "Puedes modificar o agregar preguntas directamente desde el editor de contenidos.",
+      "preguntas": [
+        {
+          "pregunta": "¿Puedo cambiar los colores y el logotipo de este sitio demo?",
+          "respuesta": "Sí. Ingresa a Sitios → Diseño para elegir un preset de colores, subir tu logotipo, ajustar el encabezado y previsualizar los cambios en vivo."
+        },
+        {
+          "pregunta": "¿Cómo reemplazo las páginas y textos de ejemplo?",
+          "respuesta": "Desde el menú de Contenidos y Páginas puedes editar cada bloque estructurado, agregar nuevas secciones o eliminar las que no necesites."
+        },
+        {
+          "pregunta": "¿Este sitio demo reemplaza mi sitio principal?",
+          "respuesta": "No. Si ya cuentas con un sitio principal configurado en tu instancia, el sitio demo se crea bajo /public/demo sin modificar tu portada principal."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "cta-contacto-demo",
+    "title": "Contacto — Sitio Demo",
+    "category": "bloques",
+    "excerpt": "Bloque de llamado a la acción y horario de atención.",
+    "structureCode": "tarjeta-contacto",
+    "templateCode": "tarjeta-contacto-default",
+    "orderIndex": 105,
+    "data": {
+      "titulo": "¿Listo para comenzar?",
+      "subtitulo": "Personaliza este bloque con tus canales de atención, teléfono, correo o enlace de agendamiento.",
+      "horario": "Lun – Vie: 8:00 a.m. – 6:00 p.m.",
+      "cta_texto": "Ir al Panel Administrativo",
+      "cta_url": "/admin/cms/sites"
+    }
+  }
+]

@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+FROM eclipse-temurin:25.0.5.1_2-jre
+
+WORKDIR /app
+
+# Instalar curl para healthchecks si no está presente
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+# Estructura de carpetas para el Core y los Plugins
+RUN mkdir -p /app/deploy \
+             /app/plugins/enabled \
+             /app/plugins/disabled \
+             /app/plugins/pending \
+             /app/build-libs \
+             /app/media
+
+# Script de arranque
+COPY infrastructure/docker/core/entrypoint-dev.sh /app/entrypoint-dev.sh
+RUN tr -d '\r' < /app/entrypoint-dev.sh > /app/entrypoint-dev.sh.tmp && \
+    mv /app/entrypoint-dev.sh.tmp /app/entrypoint-dev.sh && \
+    chmod +x /app/entrypoint-dev.sh
+
+EXPOSE 8081
+
+ENV SPRING_PROFILES_ACTIVE=dev
+ENV PLUGINS_DIR=/app/plugins
+ENV BLOCKTICS_MEDIA_DIR=/app/media
+
+ENTRYPOINT ["/app/entrypoint-dev.sh"]

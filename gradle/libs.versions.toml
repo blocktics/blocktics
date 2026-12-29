@@ -1,0 +1,73 @@
+[versions]
+java = "25"
+springBoot = "4.2.1"
+blockticsSdk = "2.0.0"
+springDependencyManagement = "1.1.7"
+jjwt = "0.12.6"
+logstashLogback = "8.1"
+mapstruct = "1.6.2"
+pf4j = "3.14.1"
+jsoup = "1.23.2"
+
+[libraries]
+# Contratos de plataforma: https://github.com/blocktics/blocktics-sdk
+blocktics-sdk = { module = "io.blocktics:blocktics-sdk", version.ref = "blockticsSdk" }
+
+# Spring Boot starters
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-thymeleaf = { module = "org.springframework.boot:spring-boot-starter-thymeleaf" }
+spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-context = { module = "org.springframework:spring-context" }
+spring-security-webauthn = { module = "org.springframework.security:spring-security-webauthn" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
+
+# JPA / Validation APIs
+jakarta-persistence-api = { module = "jakarta.persistence:jakarta.persistence-api" }
+jakarta-validation-api = { module = "jakarta.validation:jakarta.validation-api" }
+
+# Database
+postgresql = { module = "org.postgresql:postgresql" }
+flyway-core = { module = "org.flywaydb:flyway-core" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+
+# JWT
+jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
+jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
+jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+
+# Thymeleaf extras
+# Versión gestionada por el BOM de Spring Boot (4.0.1 en Boot 4.2.1)
+thymeleaf-layout-dialect = { module = "nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect" }
+thymeleaf-extras-springsecurity6 = { module = "org.thymeleaf.extras:thymeleaf-extras-springsecurity6" }
+
+# Observability
+logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstashLogback" }
+
+# Mapping
+mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
+
+# Plugin framework
+pf4j = { module = "org.pf4j:pf4j", version.ref = "pf4j" }
+
+# Saneamiento de HTML
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+
+# Jackson 3 (tools.jackson), el de Spring Boot 4. Las anotaciones siguen en com.fasterxml.jackson.annotation.
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+
+# Testcontainers
+# Testcontainers 2.x: versión gestionada por el BOM de Spring Boot 4; artefactos con prefijo testcontainers-.
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-core = { module = "org.testcontainers:testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "springDependencyManagement" }

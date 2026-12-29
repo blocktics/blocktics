@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="'Instancias de: ' + ${workflow.name} + ' — BlockTics'">Instancias del Flujo — BlockTics</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-sm text-gray-500 mb-1">
+                <a th:href="@{/admin/workflows}" class="hover:text-indigo-600">Flujos de Trabajo</a>
+                <span>/</span>
+                <span th:text="${workflow.name}">Flujo</span>
+                <span>/</span>
+                <span>Instancias</span>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900" th:text="'Instancias de: ' + ${workflow.name}">Instancias</h1>
+            <p class="text-sm text-gray-500 mt-1">
+                <span th:text="${instances.size()} + ' ejecuciones registradas'">0 ejecuciones</span>
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <a th:href="@{'/admin/workflows/' + ${workflow.id} + '/edit'}"
+               class="px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                Configurar Flujo
+            </a>
+            <a th:href="@{'/w/' + ${workflow.slug}}" target="_blank"
+               class="px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 flex items-center gap-1.5">
+                <span>Abrir Flujo Público</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- Table of Instances -->
+    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+        <table class="min-w-full divide-y divide-gray-200" th:if="${!instances.isEmpty()}">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">ID Instancia</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Paso Actual</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">IP Origen</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Fecha Creación</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Acción</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-100">
+                <tr th:each="inst : ${instances}" class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 py-3 text-sm font-mono text-gray-600">
+                        <span th:text="${#strings.substring(inst.id.toString(), 0, 8)} + '...'">id</span>
+                    </td>
+                    <td class="px-4 py-3 text-sm font-medium text-gray-900" th:text="${inst.currentStepKey}">paso_1</td>
+                    <td class="px-4 py-3 text-sm">
+                        <span th:if="${inst.status.name() == 'COMPLETED'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">COMPLETADO</span>
+                        <span th:if="${inst.status.name() == 'APPROVED'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">APROBADO</span>
+                        <span th:if="${inst.status.name() == 'REJECTED'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">RECHAZADO</span>
+                        <span th:if="${inst.status.name() == 'IN_PROGRESS'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">EN PROGRESO</span>
+                        <span th:if="${inst.status.name() == 'PENDING_REVIEW'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">REVISIÓN PENDIENTE</span>
+                        <span th:if="${inst.status.name() == 'AMENDMENT'}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">EN SUBSANACIÓN</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-mono text-gray-500" th:text="${inst.submitterIp != null ? inst.submitterIp : '-'}">-</td>
+                    <td class="px-4 py-3 text-xs text-gray-500" th:text="${#temporals.format(inst.createdAt, 'dd/MM/yyyy HH:mm')}">Fecha</td>
+                    <td class="px-4 py-3 text-right text-sm">
+                        <a th:href="@{'/admin/workflows/instances/' + ${inst.id}}"
+                           class="inline-flex items-center px-3 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 rounded hover:bg-indigo-100">
+                            Ver Detalle
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Empty state -->
+        <div th:if="${instances.isEmpty()}" class="p-12 text-center">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <h3 class="mt-2 text-sm font-semibold text-gray-900">Aún no hay ejecuciones</h3>
+            <p class="mt-1 text-sm text-gray-500">Las respuestas de usuarios y ejecuciones de este flujo aparecerán aquí.</p>
+        </div>
+    </div>
+
+</th:block>
+</body>
+</html>

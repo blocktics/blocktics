@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "blocktics-dev",
+      "credentials": [
+        {
+          "accessKey": "blocktics-dev",
+          "secretKey": "blocktics-dev-secret-change-in-prod"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Write", "Tagging"]
+    }
+  ]
+}

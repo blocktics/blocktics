@@ -1,0 +1,71 @@
+# Perfil de producción. Hereda application.yml y endurece lo que allí tiene valores por defecto
+# pensados para desarrollo local. Todas las credenciales llegan por variables de entorno
+# o secret mounts: si falta alguna, el arranque falla en lugar de usar un valor inseguro.
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      # Con hilos virtuales, el pool es el límite real de concurrencia contra PostgreSQL
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  thymeleaf:
+    cache: true
+
+server:
+  # Detrás de un proxy: esquema, host e IP salen de X-Forwarded-* (cookies Secure, redirects https, límites por IP).
+  # Tomcat solo los acepta de proxies en redes privadas y toma la última IP que no sea de un proxy conocido: la que
+  # envíe el propio cliente en X-Forwarded-For no cuenta.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Proxies con IP pública delante del tuyo, como una CDN: rangos CIDR separados por comas
+      trusted-proxies: ${BLOCKTICS_TRUSTED_PROXIES:}
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+jwt:
+  # Nunca generar claves efímeras en producción: exige JWT_PRIVATE_KEY_PATH o JWT_PRIVATE_KEY_BASE64
+  allow-ephemeral-key: false
+
+blocktics:
+  security:
+    mfa:
+      enabled: true
+      force-admin-mfa: true
+
+logging:
+  level:
+    io.blocktics: INFO
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+    org.flywaydb: INFO
+    org.hibernate.SQL: WARN
+    nz.net.ultraq.thymeleaf: WARN
+    org.thymeleaf: WARN

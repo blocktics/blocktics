@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Páginas — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <!-- Encabezado Site Builder -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-2xl font-bold text-gray-900">Páginas</h1>
+                <span th:if="${activeSite != null}"
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200"
+                      th:text="${activeSite.name}">Sitio</span>
+            </div>
+            <p class="text-sm text-gray-500 mt-1">
+                Organiza las páginas públicas (<code class="text-xs font-mono text-sky-700">/public/…</code>), privadas (<code class="text-xs font-mono text-purple-700">/private/…</code>) y las plantillas de página.
+            </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <a th:if="${activeTab != 'templates' and activeSite != null}"
+               th:href="${activeTab == 'private'} ? @{/admin/cms/pages/new(siteId=${activeSite.id}, public=false)} : @{/admin/cms/pages/new(siteId=${activeSite.id}, public=true)}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors shadow-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span th:text="${activeTab == 'private' ? 'Nueva página privada' : 'Nueva página pública'}">Nueva página</span>
+            </a>
+            <th:block th:if="${activeTab == 'templates'}">
+                <form th:action="@{/admin/cms/templates/seed(tab='page')}" method="post" class="inline">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit"
+                            class="px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                        Cargar presets base
+                    </button>
+                </form>
+                <a th:href="@{/admin/cms/templates/new(type='PAGE')}"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Nueva plantilla de página
+                </a>
+            </th:block>
+        </div>
+    </div>
+
+    <!-- Mensajes flash -->
+    <div th:if="${successMessage}" class="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"
+         th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+         th:text="${errorMessage}"></div>
+
+    <!-- Pestañas estilo Liferay: Públicas | Privadas | Plantillas de Página -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 mb-5 gap-3">
+        <div class="flex items-center gap-1 -mb-px flex-wrap">
+            <a th:if="${!isGlobalScope}"
+               th:href="${activeSite != null} ? @{/admin/cms/pages(siteId=${activeSite.id}, tab='public')} : @{/admin/cms/pages(tab='public')}"
+               th:classappend="${activeTab == 'public' ? 'border-brand-600 text-brand-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300'}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 rounded-t-lg transition-colors">
+                <span>🌐</span>
+                <span>Páginas Públicas</span>
+                <span class="px-2 py-0.5 text-xs rounded-full"
+                      th:classappend="${activeTab == 'public' ? 'bg-sky-100 text-sky-700' : 'bg-gray-100 text-gray-600'}"
+                      th:text="${publicCount}">0</span>
+            </a>
+            <a th:if="${!isGlobalScope}"
+               th:href="${activeSite != null} ? @{/admin/cms/pages(siteId=${activeSite.id}, tab='private')} : @{/admin/cms/pages(tab='private')}"
+               th:classappend="${activeTab == 'private' ? 'border-purple-600 text-purple-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300'}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 rounded-t-lg transition-colors">
+                <span>🔒</span>
+                <span>Páginas Privadas</span>
+                <span class="px-2 py-0.5 text-xs rounded-full"
+                      th:classappend="${activeTab == 'private' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-600'}"
+                      th:text="${privateCount}">0</span>
+            </a>
+            <a th:href="${activeSite != null} ? @{/admin/cms/pages(siteId=${activeSite.id}, tab='templates')} : @{/admin/cms/pages(tab='templates')}"
+               th:classappend="${activeTab == 'templates' ? 'border-brand-600 text-brand-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-800 hover:border-gray-300'}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 rounded-t-lg transition-colors">
+                <span>📄</span>
+                <span th:text="${isGlobalScope ? 'Plantillas de Página Globales' : 'Plantillas de Página'}">Plantillas de Página</span>
+                <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-600"
+                      th:text="${pageTemplatesCount}">0</span>
+            </a>
+        </div>
+
+        <!-- URL base del conjunto activo -->
+        <div class="pb-2 sm:pb-0 flex items-center gap-2 text-xs text-gray-500"
+             th:if="${activeSite != null and activeTab != 'templates'}">
+            <span>Ruta base:</span>
+            <a th:if="${activeTab == 'public'}"
+               th:href="@{/public/{code}(code=${activeSite.code})}" target="_blank"
+               class="font-mono px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100">
+                /public/<span th:text="${activeSite.code}"></span> ↗
+            </a>
+            <a th:if="${activeTab == 'private'}"
+               th:href="@{/private/{code}(code=${activeSite.code})}" target="_blank"
+               class="font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100">
+                /private/<span th:text="${activeSite.code}"></span> ↗
+            </a>
+        </div>
+    </div>
+
+    <!-- ═══ PESTAÑA 3: PLANTILLAS DE PÁGINA (Vista previa visual wireframe) ═══ -->
+    <div th:if="${activeTab == 'templates'}">
+        <div th:if="${pageTemplateCards != null and !pageTemplateCards.isEmpty()}"
+             class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div th:each="card : ${pageTemplateCards}"
+                 th:with="tpl=${card.template()}, layout=${card.layout()}"
+                 x-data="{ showJson: false }"
+                 class="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between hover:border-brand-300 transition-colors">
+                <div>
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <h3 class="text-sm font-semibold text-gray-900" th:text="${tpl.name}">Plantilla</h3>
+                                <span th:if="${tpl.siteId == null}"
+                                      class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">✨ Global</span>
+                            </div>
+                            <p class="text-[11px] font-mono text-gray-400" th:text="${tpl.code}">code</p>
+                        </div>
+                        <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-600"
+                              th:text="${layout.containerWidth}">boxed</span>
+                    </div>
+                    <p th:if="${tpl.description != null}" class="text-xs text-gray-500 mb-3" th:text="${tpl.description}"></p>
+
+                    <!-- Mini Wireframe visual de cómo se verá la página -->
+                    <div class="rounded-lg border border-gray-200 bg-slate-50 p-3">
+                        <div th:classappend="${layout.containerWidth == 'boxed' ? 'max-w-[82%] mx-auto' : (layout.containerWidth == 'wide' ? 'max-w-[92%] mx-auto' : 'w-full')}"
+                             class="space-y-1.5">
+                            <!-- Hero -->
+                            <div class="h-5 rounded bg-brand-100 border border-brand-200/80 flex items-center justify-center text-[9px] font-semibold text-brand-700">
+                                Hero
+                            </div>
+                            <!-- Main + Sidebar proporcional -->
+                            <div class="flex gap-1.5 h-16">
+                                <div th:style="'width:' + ${layout.mainRatio} + '%'"
+                                     class="rounded bg-white border border-gray-300 flex flex-col items-center justify-center text-[10px] font-semibold text-gray-700">
+                                    <span>Principal</span>
+                                    <span class="text-[9px] font-mono text-gray-400" th:text="${layout.mainRatio + '%'}">67%</span>
+                                </div>
+                                <div th:if="${layout.sidebarRatio > 0}"
+                                     th:style="'width:' + ${layout.sidebarRatio} + '%'"
+                                     class="rounded bg-indigo-50 border border-indigo-200 flex flex-col items-center justify-center text-[10px] font-semibold text-indigo-700">
+                                    <span>Lateral</span>
+                                    <span class="text-[9px] font-mono text-indigo-400" th:text="${layout.sidebarRatio + '%'}">33%</span>
+                                </div>
+                            </div>
+                            <!-- Footer -->
+                            <div class="h-4 rounded bg-gray-200/80 flex items-center justify-center text-[9px] font-medium text-gray-500">
+                                Footer
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- JSON oculto por defecto -->
+                    <pre x-show="showJson" x-transition
+                         class="mt-3 text-[11px] font-mono bg-gray-900 text-gray-100 rounded-lg p-3 overflow-x-auto max-h-40 leading-relaxed"
+                         th:text="${tpl.content}"></pre>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+                    <button type="button" @click="showJson = !showJson"
+                            class="text-xs text-gray-400 hover:text-gray-700 font-mono"
+                            x-text="showJson ? 'Ocultar JSON' : '{ } Ver JSON'"></button>
+                    <div class="flex items-center gap-3">
+                        <a th:href="@{/admin/cms/templates/{id}/edit(id=${tpl.id})}"
+                           class="text-xs font-semibold text-brand-600 hover:text-brand-700">Editar</a>
+                        <form th:action="@{/admin/cms/templates/{id}/delete(id=${tpl.id}, tab='page')}" method="post"
+                              onsubmit="return confirm('¿Eliminar esta plantilla de página?')" class="inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-700">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ PESTAÑAS 1 y 2: PÁGINAS PÚBLICAS / PRIVADAS ═══ -->
+    <th:block th:if="${activeTab != 'templates'}">
+        <!-- Estado sin sitio -->
+        <div th:if="${activeSite == null}" class="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <p class="text-sm text-gray-600 mb-4">Primero crea o selecciona un sitio para gestionar sus páginas.</p>
+            <a th:href="@{/admin/cms/sites/new}"
+               class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg">
+                + Crear primer sitio
+            </a>
+        </div>
+
+        <!-- Árbol jerárquico de páginas -->
+        <div th:if="${activeSite != null}" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div th:if="${pageTree != null and !pageTree.isEmpty()}">
+                <div class="flex items-center justify-between gap-3 px-4 py-2 bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
+                    <span>Arrastra <span class="font-mono">⠿</span> para cambiar el orden. Suelta una página dentro de otra para que sea su subpágina.</span>
+                    <span id="page-tree-status" class="font-medium" aria-live="polite"></span>
+                </div>
+                <ul class="bt-page-children divide-y divide-gray-100" th:attr="data-site-id=${activeSite.id}">
+                    <th:block th:each="b : ${pageForest}">
+                        <li th:replace="~{::pageBranch(${b})}"></li>
+                    </th:block>
+                </ul>
+            </div>
+
+            <!-- Rama recursiva del árbol de páginas (ADR-0056, fase 3) -->
+            <th:block th:if="${false}">
+            <li th:fragment="pageBranch(b)" class="bt-page-node" th:attr="data-page-id=${b.page().id}">
+                <div th:with="page=${b.page()},
+                              siteCode=${siteCodeMap[page.siteId]},
+                              pageUrl=${(page.isPublic ? '/public/' : '/private/') + siteCode + '/' + page.slug}"
+                     class="bt-page-row flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50/80 transition-colors">
+
+                    <!-- Nodo con indentación jerárquica -->
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="bt-drag cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 select-none mt-1.5 px-0.5" title="Arrastra para mover o anidar" aria-label="Mover página">⠿</span>
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
+                             th:classappend="${page.isPublic ? 'bg-sky-50 text-sky-600' : 'bg-purple-50 text-purple-600'}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-semibold text-gray-900" th:text="${page.title}">Título</span>
+                                <span th:text="${page.status}"
+                                      th:classappend="${page.status?.name() == 'PUBLISHED' ? 'bg-green-50 text-green-700 border-green-200' :
+                                                       page.status?.name() == 'DRAFT' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                                                       'bg-gray-100 text-gray-500 border-gray-200'}"
+                                      class="text-[11px] font-medium px-2 py-0.5 rounded-full border"></span>
+                                <span th:if="${b.children().size() > 0}"
+                                      class="text-[11px] text-gray-400"
+                                      th:text="${b.children().size()} + ' subpág.'"></span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
+                                <span th:if="${page.slug != null and !#strings.isEmpty(page.slug) and siteCode != null}"
+                                      class="font-mono text-gray-500"
+                                      th:text="${pageUrl}">/public/site/slug</span>
+                                <span th:if="${page.description != null and !#strings.isEmpty(page.description)}"
+                                      class="text-gray-400 truncate max-w-md"
+                                      th:text="'· ' + ${page.description}"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Acciones rápidas estilo Liferay -->
+                    <div class="flex items-center justify-end gap-2 flex-shrink-0 pl-10 sm:pl-0">
+                        <a th:href="@{/admin/cms/pages/new(siteId=${page.siteId}, parentId=${page.id}, public=${page.isPublic})}"
+                           title="Agregar página hija"
+                           class="px-2 py-1 text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200/70 rounded-md transition-colors">
+                            + Subpágina
+                        </a>
+
+                        <a th:if="${page.slug != null and !#strings.isEmpty(page.slug) and siteCode != null}"
+                           th:href="${pageUrl + '?edit=true'}"
+                           target="_blank"
+                           class="px-2 py-1 text-xs font-medium text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 rounded-md transition-colors">
+                            Diseñar
+                        </a>
+
+                        <a th:if="${page.slug != null and !#strings.isEmpty(page.slug) and siteCode != null}"
+                           th:href="${pageUrl}"
+                           target="_blank"
+                           class="px-2 py-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                            Visualizar ↗
+                        </a>
+
+                        <a th:href="@{/admin/cms/pages/{id}/edit(id=${page.id})}"
+                           class="px-2 py-1 text-xs font-medium text-gray-600 hover:text-gray-900">
+                            Configurar
+                        </a>
+
+                        <form th:action="@{/admin/cms/pages/{id}/publish(id=${page.id}, tab=${activeTab})}" method="post"
+                              th:if="${page.status?.name() == 'DRAFT'}" class="inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="px-2 py-1 text-xs font-medium text-green-600 hover:text-green-700">
+                                Publicar
+                            </button>
+                        </form>
+
+                        <form th:action="@{/admin/cms/pages/{id}/delete(id=${page.id}, tab=${activeTab})}" method="post"
+                              onsubmit="return confirm('¿Eliminar esta página?')" class="inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="px-2 py-1 text-xs font-medium text-red-600 hover:text-red-700">
+                                Eliminar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <ul class="bt-page-children ml-8 border-l border-dashed border-gray-200 min-h-[6px]">
+                    <th:block th:each="c : ${b.children()}">
+                        <li th:replace="~{::pageBranch(${c})}"></li>
+                    </th:block>
+                </ul>
+            </li>
+            </th:block>
+
+            <!-- Estado vacío por pestaña -->
+            <div th:if="${pageTree == null or pageTree.isEmpty()}" class="py-16 text-center px-6">
+                <div class="w-12 h-12 mx-auto mb-3 rounded-xl flex items-center justify-center text-2xl"
+                     th:classappend="${activeTab == 'private' ? 'bg-purple-50' : 'bg-sky-50'}">
+                    <span th:text="${activeTab == 'private' ? '🔒' : '🌐'}">🌐</span>
+                </div>
+                <p class="text-sm font-medium text-gray-700 mb-1"
+                   th:text="${activeTab == 'private' ? 'No hay páginas privadas en este sitio' : 'No hay páginas públicas en este sitio'}"></p>
+                <p class="text-xs text-gray-400 mb-5"
+                   th:text="${activeTab == 'private' ? 'Las páginas privadas solo son accesibles para usuarios autenticados bajo /private/' + activeSite.code : 'Las páginas públicas son visibles para cualquier visitante bajo /public/' + activeSite.code}"></p>
+                <a th:href="${activeTab == 'private'} ? @{/admin/cms/pages/new(siteId=${activeSite.id}, public=false)} : @{/admin/cms/pages/new(siteId=${activeSite.id}, public=true)}"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                    <span th:text="${activeTab == 'private' ? '+ Crear primera página privada' : '+ Crear primera página pública'}">Crear página</span>
+                </a>
+            </div>
+        </div>
+    </th:block>
+
+    <script th:if="${activeTab != 'templates' and pageTree != null and !pageTree.isEmpty()}" src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script th:if="${activeTab != 'templates' and pageTree != null and !pageTree.isEmpty()}" th:inline="javascript">
+        (function () {
+            const st = document.createElement('style');
+            st.textContent = '.bt-drop-hint{min-height:2rem;margin:.25rem 0 .5rem;background:repeating-linear-gradient(45deg,#f8fafc,#f8fafc 6px,#eef2ff 6px,#eef2ff 12px);border-radius:.5rem}';
+            document.head.appendChild(st);
+            const csrfToken = /*[[${_csrf.token}]]*/ '';
+            const csrfHeader = /*[[${_csrf.headerName}]]*/ 'X-CSRF-TOKEN';
+            const root = document.querySelector('ul.bt-page-children[data-site-id]');
+            const status = document.getElementById('page-tree-status');
+            if (!root || !window.Sortable) return;
+            const show = (msg, ok) => { status.textContent = msg; status.className = 'font-medium ' + (ok ? 'text-green-600' : 'text-red-600'); };
+
+            function collect() {
+                const items = [];
+                root.querySelectorAll('li.bt-page-node').forEach(li => {
+                    const parentLi = li.parentElement.closest('li.bt-page-node');
+                    const siblings = [...li.parentElement.children].filter(x => x.matches('li.bt-page-node'));
+                    items.push({ id: li.dataset.pageId, parentId: parentLi ? parentLi.dataset.pageId : null, orderIndex: siblings.indexOf(li) + 1 });
+                });
+                return items;
+            }
+
+            async function save() {
+                show('Guardando…', true);
+                try {
+                    const res = await fetch('/admin/cms/pages/reorder', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', [csrfHeader]: csrfToken },
+                        body: JSON.stringify({ siteId: root.dataset.siteId, items: collect() })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) throw new Error(data.error || ('HTTP ' + res.status));
+                    show('Orden guardado ✓', true);
+                } catch (e) {
+                    show('No se pudo guardar: ' + e.message + '. Recarga la página.', false);
+                }
+            }
+
+            document.querySelectorAll('ul.bt-page-children').forEach(ul => {
+                new Sortable(ul, {
+                    group: 'bt-pages', handle: '.bt-drag', animation: 150,
+                    fallbackOnBody: true, swapThreshold: 0.65, invertSwap: true,
+                    ghostClass: 'bg-brand-50',
+                    onStart: () => document.querySelectorAll('ul.bt-page-children').forEach(u => {
+                        if (!u.querySelector(':scope > li')) u.classList.add('bt-drop-hint');
+                    }),
+                    onEnd: () => {
+                        document.querySelectorAll('.bt-drop-hint').forEach(u => u.classList.remove('bt-drop-hint'));
+                        save();
+                    }
+                });
+            });
+        })();
+    </script>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Respaldos</title>
+</head>
+<body>
+<div layout:fragment="content" class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Encabezado -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Respaldos de Configuración y Módulos</h1>
+            <p class="text-sm text-gray-500 mt-0.5">
+                Paquetes cifrados AES-256-GCM (<code class="font-mono text-xs">.btbak.enc</code>) con verificación SHA-256 y exclusión automática de secretos (ADR-0060).
+            </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+            <span th:if="${instanceKeyConfigured}"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Llave de instancia configurada
+            </span>
+            <span th:unless="${instanceKeyConfigured}"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                Solo cifrado por passphrase manual
+            </span>
+        </div>
+    </div>
+
+    <!-- Alertas flash -->
+    <div th:if="${success != null}" class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm" th:text="${success}"></div>
+    <div th:if="${error != null}" class="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm" th:text="${error}"></div>
+
+    <!-- Crear respaldo bajo demanda -->
+    <section th:if="${@access.can('backup:snapshots:create')}"
+             x-data="{ scope: 'INSTANCE', keyMode: 'PASSPHRASE' }"
+             class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-semibold text-gray-900 mb-4">Generar nuevo respaldo cifrado</h2>
+
+        <form th:action="@{/admin/backups/create}" method="post" class="space-y-5">
+            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Alcance -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">Alcance</label>
+                    <select name="scope" x-model="scope"
+                            class="w-full rounded-lg border-gray-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+                        <option value="INSTANCE">Instancia completa (todos los sitios y configuración global)</option>
+                        <option value="SITE" th:if="${sites != null and !sites.isEmpty()}">Sitio específico</option>
+                    </select>
+                </div>
+
+                <!-- Selector de sitio -->
+                <div x-show="scope === 'SITE'" x-cloak>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">Sitio</label>
+                    <select name="siteId"
+                            class="w-full rounded-lg border-gray-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+                        <option value="">— Seleccionar sitio —</option>
+                        <option th:each="s : ${sites}" th:value="${s.id()}" th:text="${s.name()}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Qué incluir -->
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Contenido a respaldar</label>
+                <div class="flex flex-wrap gap-5 text-sm text-gray-700">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="includeConfig" value="true" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                        <span><strong>Configuraciones del panel</strong> (ajustes, temas, menús, permisos, definiciones)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="includeData" value="true" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                        <span><strong>Registros de módulos</strong> (páginas, contenidos, objetos, flujos)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="includeMedia" value="true" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                        <span><strong>Incluir archivos multimedia</strong> (máx. <span th:text="${maxMediaMb}">250</span> MB)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Selección de módulos contribuidores -->
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Módulos incluidos</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <label th:each="c : ${contributors}"
+                           class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer text-xs">
+                        <input type="checkbox" name="moduleIds" th:value="${c.moduleId()}" checked
+                               class="mt-0.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                        <span class="min-w-0">
+                            <span class="block font-semibold text-gray-800" th:text="${c.label()}">Módulo</span>
+                            <span class="block text-gray-400 font-mono" th:text="${c.moduleId() + ' · v' + c.schemaVersion()}"></span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Cifrado -->
+            <div class="border-t border-gray-100 pt-4 space-y-3">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500">Protección criptográfica (AES-256-GCM)</label>
+                <div class="flex flex-wrap gap-4 text-sm">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="keyMode" value="PASSPHRASE" x-model="keyMode" class="text-brand-600 focus:ring-brand-500">
+                        <span>Passphrase manual (recomendado para descarga portable)</span>
+                    </label>
+                    <label th:if="${instanceKeyConfigured}" class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="keyMode" value="INSTANCE_KEY" x-model="keyMode" class="text-brand-600 focus:ring-brand-500">
+                        <span>Llave maestra de instancia</span>
+                    </label>
+                </div>
+
+                <div x-show="keyMode === 'PASSPHRASE'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">
+                            Passphrase de cifrado (mín. <span th:text="${minPassphraseLength}">12</span> caracteres)
+                        </label>
+                        <input type="password" name="passphrase" autocomplete="new-password"
+                               th:attr="minlength=${minPassphraseLength}"
+                               placeholder="Frase secreta robusta — nunca se guarda en el servidor"
+                               class="w-full rounded-lg border-gray-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Confirmar passphrase</label>
+                        <input type="password" name="passphraseConfirm" autocomplete="new-password"
+                               th:attr="minlength=${minPassphraseLength}"
+                               placeholder="Repetir passphrase"
+                               class="w-full rounded-lg border-gray-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2">
+                <p class="text-xs text-gray-500">
+                    Contraseñas de usuarios, secretos MFA, sesiones y tokens API se excluyen automáticamente.
+                </p>
+                <button type="submit"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                    Generar respaldo cifrado
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Historial de respaldos (actualización en vivo con HTMX) -->
+    <section class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-gray-900">Respaldos disponibles</h2>
+            <button type="button"
+                    hx-get="/admin/backups/fragments/snapshots"
+                    hx-target="#snapshots-container"
+                    hx-swap="outerHTML"
+                    class="text-xs font-medium text-gray-600 hover:text-gray-900 px-2.5 py-1 rounded-md border border-gray-200 hover:bg-gray-50">
+                Actualizar
+            </button>
+        </div>
+
+        <div th:replace="~{backup/fragments/snapshots-table :: snapshotsTable}"></div>
+    </section>
+
+    <!-- Simulación (Dry-Run) y Restauración guiada (Fase 2 ADR-0060) -->
+    <section th:if="${@access.can('backup:snapshots:restore')}"
+             class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-5">
+        <div>
+            <h2 class="text-base font-semibold text-gray-900">Restaurar desde respaldo cifrado (Dry-Run obligatorio)</h2>
+            <p class="text-xs text-gray-500 mt-0.5">
+                Valida firma AES-256-GCM, protección Zip Slip/Zip Bomb e integridad SHA-256 antes de mostrar qué cambios se aplicarían. Los secretos redactados (<code class="font-mono">__REDACTED__</code>) nunca sobrescriben credenciales existentes. Restaurar crea lo que falta y devuelve lo existente a como estaba en el respaldo; no borra nada. Los usuarios recuperados necesitan una contraseña nueva.
+            </p>
+        </div>
+
+        <form th:action="@{/admin/backups/restore/dry-run}" method="post" enctype="multipart/form-data" class="space-y-4">
+            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">Archivo de respaldo (.btbak.enc)</label>
+                    <input type="file" name="file" accept=".enc,.btbak.enc" required
+                           class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">Passphrase de descifrado</label>
+                    <input type="password" name="passphrase" autocomplete="off"
+                           placeholder="Obligatoria si el archivo se cifró con passphrase (opcional si usa llave de instancia)"
+                           class="w-full rounded-lg border-gray-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" name="includeData" value="true" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                    <span>Incluir páginas, contenidos, archivos, registros de objetos, usuarios y ejecuciones de flujos</span>
+                </label>
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                    Simular restauración (Dry-Run)
+                </button>
+            </div>
+        </form>
+
+        <!-- Resultado de simulación o restauración -->
+        <div th:if="${restoreSummary != null}" class="rounded-lg border border-indigo-200 bg-indigo-50/40 p-4 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-900"
+                        th:text="${restoreSummary.dryRun ? 'Reporte de simulación (Dry-Run) — sin cambios aplicados' : 'Resultado de restauración aplicada'}"></h3>
+                    <p class="text-xs text-gray-500 font-mono"
+                       th:text="${'Origen: ' + restoreSummary.sourceScope + ' · Fecha: ' + restoreSummary.createdAt + ' · SHA-256: ' + #strings.abbreviate(restoreSummary.archiveSha256, 20)}"></p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold" th:text="${restoreSummary.totalCreated() + ' a crear'}"></span>
+                    <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold" th:text="${restoreSummary.totalUpdated() + ' a actualizar'}"></span>
+                    <span class="px-2 py-0.5 rounded bg-gray-200 text-gray-700 font-semibold" th:text="${restoreSummary.totalSkipped() + ' omitidos'}"></span>
+                </div>
+            </div>
+
+            <!-- Advertencias del manifiesto -->
+            <div th:if="${restoreSummary.manifestWarnings != null and !restoreSummary.manifestWarnings.isEmpty()}"
+                 class="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                <p class="font-semibold">Advertencias del paquete:</p>
+                <ul class="list-disc pl-4 space-y-0.5">
+                    <li th:each="w : ${restoreSummary.manifestWarnings}" th:text="${w}"></li>
+                </ul>
+            </div>
+
+            <!-- Tabla por módulo -->
+            <div class="overflow-x-auto bg-white rounded-lg border border-gray-200">
+                <table class="min-w-full divide-y divide-gray-100 text-xs">
+                    <thead class="bg-gray-50 text-gray-500 uppercase">
+                    <tr>
+                        <th class="px-3 py-2 text-left font-semibold">Módulo</th>
+                        <th class="px-3 py-2 text-left font-semibold">Soporte</th>
+                        <th class="px-3 py-2 text-right font-semibold">Creados</th>
+                        <th class="px-3 py-2 text-right font-semibold">Actualizados</th>
+                        <th class="px-3 py-2 text-right font-semibold">Omitidos</th>
+                        <th class="px-3 py-2 text-left font-semibold">Avisos / Errores</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                    <tr th:each="rep : ${restoreSummary.moduleReports}">
+                        <td class="px-3 py-2 font-mono font-semibold text-gray-800" th:text="${rep.moduleId}"></td>
+                        <td class="px-3 py-2">
+                            <span th:if="${rep.supported}" class="text-emerald-700 font-medium">Soportado</span>
+                            <span th:unless="${rep.supported}" class="text-gray-400">Solo exportación</span>
+                        </td>
+                        <td class="px-3 py-2 text-right" th:text="${rep.created}">0</td>
+                        <td class="px-3 py-2 text-right" th:text="${rep.updated}">0</td>
+                        <td class="px-3 py-2 text-right" th:text="${rep.skipped}">0</td>
+                        <td class="px-3 py-2 text-gray-600">
+                            <span th:if="${!rep.errors.isEmpty()}" class="text-red-700 font-semibold" th:text="${#strings.listJoin(rep.errors, '; ')}"></span>
+                            <span th:if="${rep.errors.isEmpty() and !rep.warnings.isEmpty()}" class="text-amber-800">
+                                <span class="block" th:each="w : ${rep.warnings}" th:text="${w}"></span>
+                            </span>
+                            <span th:if="${rep.errors.isEmpty() and rep.warnings.isEmpty()}" class="text-gray-400">—</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Botón de confirmación (solo tras dry-run limpio con token válido) -->
+            <form th:if="${restoreSummary.dryRun and restoreSummary.stagingToken != null and !restoreSummary.hasErrors()}"
+                  th:action="@{/admin/backups/restore/apply}" method="post"
+                  onsubmit="return confirm('¿Confirmar la restauración sobre la instancia actual?');"
+                  class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-2 border-t border-indigo-200/70">
+                <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="stagingToken" th:value="${restoreSummary.stagingToken}">
+
+                <div class="space-y-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-800 cursor-pointer">
+                        <input type="checkbox" name="createSafetySnapshot" value="true" checked
+                               class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                        <span>Crear snapshot automático de seguridad antes de aplicar cambios (recomendado)</span>
+                    </label>
+                    <div th:if="${!instanceKeyConfigured}" class="max-w-md">
+                        <input type="password" name="safetyPassphrase" autocomplete="new-password"
+                               th:attr="minlength=${minPassphraseLength}"
+                               placeholder="Passphrase para el snapshot de seguridad previo (mín. 12 caracteres)"
+                               class="w-full rounded-lg border-gray-300 text-xs">
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                    Confirmar y aplicar restauración
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Política de respaldos programados -->
+    <section th:if="${@access.can('backup:config:manage')}"
+             class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-semibold text-gray-900 mb-1">Respaldos programados y retención</h2>
+        <p class="text-xs text-gray-500 mb-4">
+            Se ejecutan automáticamente a las 03:00 UTC cifrados con <code class="font-mono">BLOCKTICS_BACKUP_KEY_FILE</code> y se almacenan en S3 privado.
+        </p>
+
+        <form th:action="@{/admin/backups/policy}" method="post" class="space-y-4">
+            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+            <div class="flex flex-wrap gap-6 text-sm text-gray-700">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="enabled" value="true" th:checked="${policy.enabled}"
+                           th:disabled="${!instanceKeyConfigured}"
+                           class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                    <span class="font-medium">Habilitar respaldos automáticos diarios</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="includeData" value="true" th:checked="${policy.includeData}"
+                           class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                    <span>Incluir registros de módulos</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="includeMedia" value="true" th:checked="${policy.includeMedia}"
+                           class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                    <span>Incluir archivos multimedia</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-xl">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Retener diarios</label>
+                    <input type="number" name="retainDaily" min="1" max="90" th:value="${policy.retainDaily}"
+                           class="w-full rounded-lg border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Retener semanales</label>
+                    <input type="number" name="retainWeekly" min="0" max="52" th:value="${policy.retainWeekly}"
+                           class="w-full rounded-lg border-gray-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Retener mensuales</label>
+                    <input type="number" name="retainMonthly" min="0" max="36" th:value="${policy.retainMonthly}"
+                           class="w-full rounded-lg border-gray-300 text-sm">
+                </div>
+            </div>
+
+            <div class="pt-1">
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium transition-colors">
+                    Guardar política
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Auditoría reciente -->
+    <section th:if="${auditEvents != null and !auditEvents.isEmpty()}"
+             class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-3.5 border-b border-gray-100">
+            <h2 class="text-sm font-semibold text-gray-900">Auditoría reciente</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-100 text-xs">
+                <thead class="bg-gray-50 text-gray-500 uppercase">
+                <tr>
+                    <th class="px-4 py-2.5 text-left font-semibold">Fecha (UTC)</th>
+                    <th class="px-4 py-2.5 text-left font-semibold">Acción</th>
+                    <th class="px-4 py-2.5 text-left font-semibold">Estado</th>
+                    <th class="px-4 py-2.5 text-left font-semibold">Snapshot</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-gray-700">
+                <tr th:each="ev : ${auditEvents}">
+                    <td class="px-4 py-2 font-mono text-gray-500" th:text="${ev.createdAt}"></td>
+                    <td class="px-4 py-2 font-semibold" th:text="${ev.action}"></td>
+                    <td class="px-4 py-2" th:text="${ev.status}"></td>
+                    <td class="px-4 py-2 font-mono text-gray-400" th:text="${ev.snapshotId != null ? ev.snapshotId : '—'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+</body>
+</html>

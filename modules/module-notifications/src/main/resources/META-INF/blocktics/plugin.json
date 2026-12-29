@@ -1,0 +1,17 @@
+{
+  "id": "notifications",
+  "name": "Notificaciones BlockTics",
+  "version": "1.0.0",
+  "coreVersionRange": ">=1.0.0 <2.0.0",
+  "category": "platform-extension",
+  "vendor": "BlockTics",
+  "description": "Sistema de notificaciones in-app en tiempo real (SSE/HTMX) y correo electrónico reutilizable por todas las apps del ecosistema.",
+  "tablePrefix": "bt_notif_",
+  "requires": [],
+  "permissions": [
+    "notifications:read",
+    "notifications:send",
+    "notifications:manage"
+  ],
+  "infraRequirements": []
+}

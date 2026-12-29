@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="tabs(activeTab)" class="mb-6 border-b border-gray-200">
+    <nav class="-mb-px flex items-center gap-6" aria-label="Secciones de Contenido">
+        <a th:href="@{/admin/cms/content}"
+           th:classappend="${activeTab == 'content'} ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+           class="whitespace-nowrap py-3 px-1 border-b-2 text-sm font-semibold transition-colors inline-flex items-center gap-2">
+            <span>Contenidos</span>
+        </a>
+        <a th:href="@{/admin/cms/structures}"
+           th:classappend="${activeTab == 'structures'} ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+           class="whitespace-nowrap py-3 px-1 border-b-2 text-sm font-semibold transition-colors inline-flex items-center gap-2">
+            <span>Estructuras</span>
+        </a>
+        <a th:href="@{/admin/cms/content-templates}"
+           th:classappend="${activeTab == 'templates'} ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+           class="whitespace-nowrap py-3 px-1 border-b-2 text-sm font-semibold transition-colors inline-flex items-center gap-2">
+            <span>Plantillas</span>
+        </a>
+    </nav>
+</div>
+</body>
+</html>

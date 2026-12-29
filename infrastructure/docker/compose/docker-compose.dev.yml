@@ -1,0 +1,148 @@
+# Docker Compose para desarrollo local
+# Arquitectura: Modular Monolith (ADR-0049) + Thymeleaf/HTMX/Alpine.js (ADR-0051)
+#
+# Un solo proceso Spring Boot (platform/blocktics-core) + infraestructura.
+# El frontend es server-side (Thymeleaf) — NO hay frontend separado.
+#
+#   docker compose -f docker-compose.dev.yml up
+#   Admin panel: http://localhost:8081/admin
+#   Arranque manual de la app: mvn spring-boot:run -pl platform/blocktics-core
+
+services:
+
+  # ── Infraestructura ─────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: blocktics-postgres-dev
+    environment:
+      POSTGRES_DB: blocktics_dev
+      POSTGRES_USER: blocktics
+      POSTGRES_PASSWORD: blocktics
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+      - ../../config/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blocktics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    container_name: blocktics-redis-dev
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_dev_data:/data
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    container_name: blocktics-opensearch-dev
+    environment:
+      - discovery.type=single-node
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      - DISABLE_SECURITY_PLUGIN=true
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - opensearch_dev_data:/usr/share/opensearch/data
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    container_name: blocktics-seaweedfs-dev
+    command: server -dir=/data -ip=seaweedfs -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -s3 -s3.config=/etc/seaweedfs/s3.json
+    restart: unless-stopped
+    volumes:
+      - seaweedfs_dev_data:/data
+      - ../../config/seaweedfs/s3-dev.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - persistence-network
+
+  # ── Aplicación — Modular Monolith (único Spring Boot) ───────────────────────
+
+  blocktics-core:
+    build:
+      context: ../../..
+      dockerfile: platform/blocktics-core/Dockerfile
+    container_name: blocktics-core-dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/blocktics_dev
+      SPRING_DATASOURCE_USERNAME: blocktics
+      SPRING_DATASOURCE_PASSWORD: blocktics
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      BLOCKTICS_MEDIA_STORAGE: ${BLOCKTICS_MEDIA_STORAGE:-s3}
+      BLOCKTICS_MEDIA_S3_ENDPOINT: ${BLOCKTICS_MEDIA_S3_ENDPOINT:-http://seaweedfs:8333}
+      BLOCKTICS_MEDIA_S3_BUCKET: ${BLOCKTICS_MEDIA_S3_BUCKET:-blocktics-media}
+      BLOCKTICS_MEDIA_S3_ACCESS_KEY: ${BLOCKTICS_MEDIA_S3_ACCESS_KEY:-blocktics-dev}
+      BLOCKTICS_MEDIA_S3_SECRET_KEY: ${BLOCKTICS_MEDIA_S3_SECRET_KEY:-blocktics-dev-secret-change-in-prod}
+      # ── Identidad externa JWT (P0-06) ─────────────────────────────────
+      # Requeridas para arrancar (active-kid + claves) y para introspection.
+      # Generar par RSA 2048 (kid propio) y pasarlas en base64 PEM, ej:
+      #   $env:JWT_ACTIVE_KID='dev-01'
+      #   $env:JWT_PRIVATE_KEY_BASE64=(Get-Content priv.b64 -Raw).Trim()
+      #   $env:JWT_PUBLIC_KEY_BASE64=(Get-Content pub.b64 -Raw).Trim()
+      #   $env:JWT_INTROSPECTION_CLIENT_ID='mi-client'
+      #   $env:JWT_INTROSPECTION_CLIENT_SECRET='secret-fuerte'
+      JWT_ACTIVE_KID: ${JWT_ACTIVE_KID:-}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:-}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:-}
+      JWT_INTROSPECTION_CLIENT_ID: ${JWT_INTROSPECTION_CLIENT_ID:-}
+      JWT_INTROSPECTION_CLIENT_SECRET: ${JWT_INTROSPECTION_CLIENT_SECRET:-}
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+      # OpenSearch es opcional en dev: la app arranca sin él.
+      # NOTA: si el puerto 9200 ya está ocupado (ej. otro Elasticsearch),
+      # no levantes este servicio o quita el bloque dependencias de abajo.
+      # opensearch:
+      #   condition: service_healthy
+    networks:
+      - persistence-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  postgres_dev_data:
+  redis_dev_data:
+  opensearch_dev_data:
+  seaweedfs_dev_data:
+
+networks:
+  persistence-network:
+    driver: bridge
+  app-network:
+    driver: bridge

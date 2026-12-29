@@ -1,0 +1,202 @@
+spring:
+  jackson:
+    deserialization:
+      # Jackson 3 rechaza null en campos primitivos (Jackson 2 lo aceptaba como 0/false); se mantiene
+      # el comportamiento anterior para no devolver 400 a clientes que ya enviaban null.
+      fail-on-null-for-primitives: false
+  servlet:
+    multipart:
+      # Biblioteca de Documentos y Multimedia (ADR-0059): imágenes (10 MB), documentos (25 MB), videos (100 MB)
+      max-file-size: 100MB
+      max-request-size: 150MB
+  application:
+    name: blocktics-core
+
+  # Virtual threads — habilita Project Loom para mayor throughput con I/O
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/blocktics_dev}
+    username: ${SPRING_DATASOURCE_USERNAME:blocktics}
+    password: ${SPRING_DATASOURCE_PASSWORD:blocktics}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+        default_schema: public
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    table: blocktics_schema_history
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      password: ${SPRING_REDIS_PASSWORD:}
+      timeout: 2000ms
+      database: 0
+
+  thymeleaf:
+    cache: true
+    encoding: UTF-8
+    mode: HTML
+    prefix: classpath:/templates/
+    suffix: .html
+
+server:
+  port: ${SERVER_PORT:8081}
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,application/javascript,application/json
+  servlet:
+    session:
+      timeout: 60m
+      cookie:
+        # Nombre único por portal (ej. BT_SID_CORE, BT_SID_CLINICA) para evitar colisiones
+        # de sesión y CSRF cuando varios portales corren bajo el mismo host (localhost:<puerto>).
+        name: ${SESSION_COOKIE_NAME:JSESSIONID}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,startup
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+jwt:
+  issuer: ${JWT_ISSUER:blocktics-core}
+  audience: ${JWT_AUDIENCE:blocktics-external}
+  active-kid: ${JWT_ACTIVE_KID:}
+  private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+  public-key-path: ${JWT_PUBLIC_KEY_PATH:}
+  private-key-base64: ${JWT_PRIVATE_KEY_BASE64:}
+  public-key-base64: ${JWT_PUBLIC_KEY_BASE64:}
+  previous-public-keys: {}
+  access-ttl: ${JWT_ACCESS_TTL:15m}
+  refresh-ttl: ${JWT_REFRESH_TTL:7d}
+  deployment-window: ${JWT_DEPLOYMENT_WINDOW:1h}
+  clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
+  introspection:
+    client-id: ${JWT_INTROSPECTION_CLIENT_ID:}
+    client-secret: ${JWT_INTROSPECTION_CLIENT_SECRET:}
+
+blocktics:
+  boot:
+    # Ejecuta tareas post-arranque (escaneo de plugins, auto-instalación) en Virtual Thread
+    # para que el servidor responda HTTP lo antes posible
+    async-post-boot: ${BLOCKTICS_BOOT_ASYNC_POST_BOOT:true}
+
+  features:
+    # Capacidades activables por proyecto (Micro-Kernel on-demand)
+    cms:
+      enabled: ${BLOCKTICS_FEATURE_CMS_ENABLED:true}
+    workflows:
+      enabled: ${BLOCKTICS_FEATURE_WORKFLOWS_ENABLED:true}
+    site-initializer:
+      enabled: ${BLOCKTICS_FEATURE_SITE_INITIALIZER_ENABLED:true}
+
+  marketplace:
+    enabled: ${BLOCKTICS_MARKETPLACE_ENABLED:true}
+    core-version: ${BLOCKTICS_CORE_VERSION:2.0.0}
+    catalog-url: ${BLOCKTICS_MARKETPLACE_CATALOG_URL:classpath:marketplace/default-catalog.json}
+    # Allowlist estricta de hosts permitidos para descarga remota de JARs (anti-SSRF)
+    allowed-download-hosts: ${BLOCKTICS_MARKETPLACE_ALLOWED_HOSTS:marketplace.blocktics.io,github.com,objects.githubusercontent.com}
+    max-jar-size-bytes: ${BLOCKTICS_MARKETPLACE_MAX_JAR_BYTES:104857600}
+
+  media:
+    # Almacenamiento unificado de documentos, imágenes y videos (ADR-0059):
+    #   s3   = SeaweedFS (preferido en Docker/prod) o cualquier servicio compatible con S3
+    #   disk = carpeta local (respaldo)
+    #   auto = usa s3 si BLOCKTICS_MEDIA_S3_ENDPOINT está definido; si no, disk
+    storage: ${BLOCKTICS_MEDIA_STORAGE:auto}
+    dir: ${BLOCKTICS_MEDIA_DIR:./media}
+    s3:
+      endpoint: ${BLOCKTICS_MEDIA_S3_ENDPOINT:}
+      bucket: ${BLOCKTICS_MEDIA_S3_BUCKET:blocktics-media}
+      region: ${BLOCKTICS_MEDIA_S3_REGION:us-east-1}
+      access-key: ${BLOCKTICS_MEDIA_S3_ACCESS_KEY:}
+      secret-key: ${BLOCKTICS_MEDIA_S3_SECRET_KEY:}
+      secret-key-file: ${BLOCKTICS_MEDIA_S3_SECRET_KEY_FILE:}
+
+  backup:
+    # Estándar de respaldos cifrados AES-256-GCM (ADR-0060)
+    storage-prefix: ${BLOCKTICS_BACKUP_STORAGE_PREFIX:backups}
+    max-media-bytes: ${BLOCKTICS_BACKUP_MAX_MEDIA_BYTES:262144000}
+    key-file: ${BLOCKTICS_BACKUP_KEY_FILE:}
+    key: ${BLOCKTICS_BACKUP_KEY:}
+    min-passphrase-length: ${BLOCKTICS_BACKUP_MIN_PASSPHRASE_LENGTH:12}
+    manual-retention-days: ${BLOCKTICS_BACKUP_MANUAL_RETENTION_DAYS:30}
+    schedule-cron: ${BLOCKTICS_BACKUP_SCHEDULE_CRON:0 0 3 * * *}
+
+  setup:
+    # RULE-SETUP-001: código para usar /setup en una instalación nueva (mínimo 16 caracteres). Vacío = asistente cerrado
+    token: ${BLOCKTICS_SETUP_TOKEN:}
+
+  plugins:
+    # Directorio raiz de plugins. Subdirectorios: enabled/, disabled/, pending/
+    dir: ${PLUGINS_DIR:./plugins}
+
+  security:
+    default-accounts:
+      # RULE-USER-004: desactiva al arrancar las cuentas base que conservan su contraseña inicial
+      deactivate: ${BLOCKTICS_DEACTIVATE_DEFAULT_ACCOUNTS:true}
+    mfa:
+      # RULE-AUTH-003: MFA obligatorio para ADMIN/SUPER_ADMIN (dev lo relaja en application-dev.yml)
+      enabled: true
+      force-admin-mfa: true
+      # true: la API pide MFA en los mismos casos que el panel. false: solo a los roles forzados que ya lo configuraron
+      enforce-api: ${BLOCKTICS_MFA_ENFORCE_API:true}
+      forced-roles:
+        - ADMIN
+        - SUPER_ADMIN
+      grace-period-days: 7
+      allow-grace-period-login: true
+    passkeys:
+      # RULE-AUTH-009: dominio del panel (sin https://). Vacío: apagado. Cambiarlo inutiliza las passkeys ya registradas
+      rp-id: ${BLOCKTICS_PASSKEYS_RP_ID:}
+      # Orígenes admitidos, separados por comas. Vacío: https://<rp-id>
+      allowed-origins: ${BLOCKTICS_PASSKEYS_ORIGINS:}
+    cors:
+      # Orígenes que pueden llamar a /api/** desde otro dominio, separados por comas; admiten comodines
+      allowed-origins: ${BLOCKTICS_CORS_ALLOWED_ORIGINS:https://*.blocktics.io,https://*.blocktics.local}
+    login:
+      max-attempts: 5
+      lockout-minutes: 15
+    session:
+      max-concurrent: 3
+      timeout-minutes: 60
+      inactivity-timeout-minutes: 30
+
+logging:
+  level:
+    io.blocktics: INFO
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+    org.flywaydb: INFO
+    nz.net.ultraq.thymeleaf: WARN
+    org.thymeleaf: INFO

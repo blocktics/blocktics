@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Fragmento HTMX del dashboard (sin layout:decorate). -->
+<section class="bg-white rounded-xl border border-gray-200 p-5" aria-label="Últimas ediciones"
+         th:with="editPages=${@access.can('cms:pages:write')}, editContent=${@access.can('cms:content:write')}">
+    <h2 class="text-sm font-semibold text-gray-700 mb-3">Continúa donde quedaste</h2>
+
+    <ul th:unless="${items.isEmpty()}" class="-mx-2">
+        <li th:each="i : ${items}">
+            <a th:href="${i.page()
+                    ? (editPages ? '/admin/cms/pages/' + i.id() + '/edit' : '/admin/cms/pages')
+                    : (editContent ? '/admin/cms/content/' + i.id() + '/edit' : '/admin/cms/content')}"
+               class="flex items-center justify-between gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <span class="min-w-0">
+                    <span class="block text-sm font-medium text-gray-800 truncate" th:text="${i.title()}">Inicio</span>
+                    <span class="block text-xs text-gray-500 truncate">
+                        <th:block th:text="${i.page() ? 'Página' : 'Contenido'}">Página</th:block>
+                        <th:block th:if="${showSite}" th:text="'· ' + ${i.siteName() ?: 'Global'}"></th:block>
+                        · <th:block th:text="${i.when()}">hace 5 min</th:block>
+                    </span>
+                </span>
+                <span class="flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full"
+                      th:classappend="${i.published() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}"
+                      th:text="${i.statusLabel()}">Publicada</span>
+            </a>
+        </li>
+    </ul>
+
+    <div th:if="${items.isEmpty()}" class="text-center py-8">
+        <th:block th:if="${hasSites}">
+            <p class="text-sm font-medium text-gray-700">Aún no hay nada por aquí</p>
+            <p class="text-xs text-gray-500 mt-1">Las páginas y contenidos que edites aparecerán en esta lista.</p>
+            <a th:if="${editPages}" th:href="@{/admin/cms/pages/new}" class="inline-block mt-3 text-sm font-medium text-brand-700 hover:underline">Crear una página</a>
+        </th:block>
+        <th:block th:unless="${hasSites}">
+            <p class="text-sm font-medium text-gray-700">Empieza por crear tu sitio</p>
+            <p class="text-xs text-gray-500 mt-1">Un sitio reúne tus páginas, menús y contenidos.</p>
+            <a th:if="${@access.can('cms:sites:manage')}" th:href="@{/admin/cms/sites/new}" class="inline-block mt-3 text-sm font-medium text-brand-700 hover:underline">Crear mi primer sitio</a>
+        </th:block>
+    </div>
+</section>
+
+</body>
+</html>

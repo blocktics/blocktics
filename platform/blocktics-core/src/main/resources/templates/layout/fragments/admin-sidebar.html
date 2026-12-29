@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+
+<!-- Fragmento reutilizable del Panel Lateral de BlockTics (Product Menu + Control Panel estilo Liferay) -->
+<div th:fragment="sidebarContent" class="flex flex-col w-[17rem] min-w-[17rem] bg-brand-900 h-full text-left">
+
+    <!-- Logo -->
+    <div class="flex items-center justify-between h-14 px-4 border-b border-white/10 flex-shrink-0">
+        <a th:href="@{/admin/dashboard}" class="flex items-center gap-2.5">
+            <img th:src="@{/images/brand/blocktics-logo-oscuro.svg}" alt="BlockTics" class="h-8 w-auto">
+        </a>
+        <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-gray-400">Admin</span>
+            <button type="button"
+                    @click="toggleSidebar()"
+                    title="Ocultar panel BlockTics (Ctrl+B)"
+                    aria-label="Ocultar panel BlockTics"
+                    class="p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ═══ SITE / GLOBAL SWITCHER (Contexto del Ámbito Activo) ═══ -->
+    <div class="px-3 pt-3 pb-2 border-b border-white/10 flex-shrink-0" x-data="{ siteMenuOpen: false }">
+        <p class="px-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5"
+           th:text="${isGlobalScope != null and isGlobalScope ? 'Ámbito activo' : 'Sitio activo'}">Sitio activo</p>
+
+        <div th:if="${shellActiveSite != null}" class="relative">
+            <button type="button" @click="siteMenuOpen = !siteMenuOpen"
+                    th:classappend="${isGlobalScope != null and isGlobalScope ? 'bg-indigo-950/80 hover:bg-indigo-900/70 border-indigo-500/50' : 'bg-white/10 hover:bg-white/10 border-white/20'}"
+                    class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition-colors">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div th:classappend="${isGlobalScope != null and isGlobalScope ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-300' : 'bg-brand-600/20 border-brand-500/40 text-brand-400'}"
+                         class="w-7 h-7 rounded-md border flex items-center justify-center flex-shrink-0">
+                        <span th:if="${isGlobalScope != null and isGlobalScope}" class="text-sm">✨</span>
+                        <svg th:unless="${isGlobalScope != null and isGlobalScope}" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-white truncate" th:text="${shellActiveSite.name()}">Sitio</p>
+                        <p th:if="${isGlobalScope != null and isGlobalScope}" class="text-[11px] text-indigo-300 truncate">Compartido en todos los sitios</p>
+                        <p th:unless="${isGlobalScope != null and isGlobalScope}" class="text-[11px] text-gray-400 font-mono truncate" th:text="'/' + ${shellActiveSite.code()}">/sitio</p>
+                    </div>
+                </div>
+                <svg class="w-4 h-4 text-gray-400 flex-shrink-0 transition-transform" :class="siteMenuOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </button>
+
+            <!-- Accesos directos al sitio (solo cuando es un sitio concreto, no Global) -->
+            <div th:if="${isGlobalScope == null or !isGlobalScope}" class="mt-2 grid grid-cols-2 gap-1.5">
+                <a th:href="${shellActiveSite.publicUrl()}" target="_blank"
+                   title="Abrir páginas públicas del sitio"
+                   class="flex items-center justify-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md bg-white/10 hover:bg-white/10 text-sky-300 border border-white/20 transition-colors">
+                    <span>🌐</span> Público
+                </a>
+                <a th:href="${shellActiveSite.privateUrl()}" target="_blank"
+                   title="Abrir páginas privadas del sitio"
+                   class="flex items-center justify-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md bg-white/10 hover:bg-white/10 text-purple-300 border border-white/20 transition-colors">
+                    <span>🔒</span> Privado
+                </a>
+            </div>
+
+            <!-- Dropdown selector: Global + Sitios de la instancia -->
+            <div x-show="siteMenuOpen" x-cloak @click.outside="siteMenuOpen = false" x-transition
+                 class="absolute left-0 right-0 mt-1.5 z-30 rounded-lg bg-brand-900 border border-white/20 shadow-xl py-1 max-h-64 overflow-y-auto">
+                <!-- Opción Global siempre arriba -->
+                <form th:action="@{/admin/context/site}" method="post">
+                    <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="siteId" th:value="${globalScopeId}">
+                    <input type="hidden" name="returnUrl" th:value="${currentUri}">
+                    <button type="submit"
+                            class="w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-indigo-900/50 transition-colors"
+                            th:classappend="${isGlobalScope != null and isGlobalScope ? 'text-indigo-200 bg-indigo-900/40 font-semibold' : 'text-indigo-300'}">
+                        <span class="flex items-center gap-1.5 truncate">
+                            <span>✨</span>
+                            <span>Global (Todos los sitios)</span>
+                        </span>
+                        <span th:if="${isGlobalScope != null and isGlobalScope}" class="text-indigo-300 text-[10px] ml-2">●</span>
+                    </button>
+                </form>
+
+                <div th:if="${availableSites != null and !availableSites.isEmpty()}" class="border-t border-white/20 my-1"></div>
+
+                <div th:each="s : ${availableSites}">
+                    <form th:action="@{/admin/context/site}" method="post">
+                        <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <input type="hidden" name="siteId" th:value="${s.id()}">
+                        <input type="hidden" name="returnUrl" th:value="${currentUri}">
+                        <button type="submit"
+                                class="w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-white/10 transition-colors"
+                                th:classappend="${(isGlobalScope == null or !isGlobalScope) and shellActiveSite.id() == s.id() ? 'text-white bg-white/10 font-semibold' : 'text-gray-300'}">
+                            <span class="truncate" th:text="${s.name()}">Sitio</span>
+                            <span th:if="${(isGlobalScope == null or !isGlobalScope) and shellActiveSite.id() == s.id()}" class="text-brand-400 text-[10px] ml-2">●</span>
+                        </button>
+                    </form>
+                </div>
+                <div class="border-t border-white/20 mt-1 pt-1 px-2" th:if="${@access.can('cms:sites:read')}">
+                    <a th:href="@{/admin/cms/sites}"
+                       class="block px-2 py-1.5 text-xs text-gray-400 hover:text-white rounded hover:bg-white/10">
+                        Administrar todos los sitios →
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ NAVEGACIÓN: Sitio actual + Panel de Control ═══ -->
+    <nav class="flex-1 px-3 py-3 space-y-5 overflow-y-auto">
+
+        <!-- 1. Herramientas del Sitio activo (ADR-0056): entradas principales + grupos plegables -->
+        <div th:if="${(siteNavItems != null and !siteNavItems.isEmpty()) or (objectNavItems != null and !objectNavItems.isEmpty())}">
+            <p class="px-2.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Gestión del Sitio</p>
+            <!-- Objetos con entrada propia en el menú (vista de gestión con «menu»: true), p. ej. Pedidos y Productos -->
+            <div th:if="${objectNavItems != null and !objectNavItems.isEmpty()}" class="space-y-0.5 mb-0.5">
+                <a th:each="nav : ${objectNavItems}"
+                   th:href="${nav.href()}"
+                   th:classappend="${nav.active() ? 'bg-brand-600/20 text-white border-l-2 border-brand-500' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                   class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          th:classappend="${nav.active() ? 'bg-brand-400' : 'bg-gray-600'}"></span>
+                    <span th:text="${nav.label()}">Registros</span>
+                </a>
+            </div>
+            <div class="space-y-0.5">
+                <a th:each="nav : ${siteNavItems}" th:if="${!nav.isGrouped()}"
+                   th:href="${nav.routePath()}"
+                   th:classappend="${nav.isActiveFor(currentUri) ? 'bg-brand-600/20 text-white border-l-2 border-brand-500' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                   class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          th:classappend="${nav.isActiveFor(currentUri) ? 'bg-brand-400' : 'bg-gray-600'}"></span>
+                    <span th:text="${nav.label()}">Sección</span>
+                </a>
+            </div>
+            <details th:each="grp : ${siteNavGroups}" class="mt-3 group"
+                     th:attr="open=${grp.anyActive(currentUri) ? 'open' : null}">
+                <summary class="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider cursor-pointer select-none hover:text-gray-300 list-none">
+                    <span th:text="${grp.name()}">Grupo</span>
+                    <span class="transition-transform group-open:rotate-90">›</span>
+                </summary>
+                <div class="space-y-0.5 mt-1">
+                    <a th:each="nav : ${grp.items()}"
+                       th:href="${nav.routePath()}"
+                       th:classappend="${nav.isActiveFor(currentUri) ? 'bg-brand-600/20 text-white border-l-2 border-brand-500' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors">
+                        <span class="w-1 h-1 rounded-full"
+                              th:classappend="${nav.isActiveFor(currentUri) ? 'bg-brand-400' : 'bg-gray-600'}"></span>
+                        <span th:text="${nav.label()}">Sección</span>
+                    </a>
+                </div>
+            </details>
+        </div>
+
+        <!-- 2. Panel de Control (Nivel Instancia / Plataforma) -->
+        <div>
+            <p class="px-2.5 text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Panel de Control</p>
+            <div class="space-y-0.5">
+                <a th:href="@{/admin/dashboard}"
+                   th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/dashboard') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                   class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    Inicio
+                </a>
+
+                <!-- Contribuciones de apps al Panel de Control (ej. Sitios) -->
+                <a th:each="nav : ${controlPanelNavItems}"
+                   th:href="${nav.routePath()}"
+                   th:classappend="${nav.isActiveFor(currentUri) ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                   class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+                    </svg>
+                    <span th:text="${nav.label()}">Sitios</span>
+                </a>
+
+                <th:block sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')">
+                    <a th:href="@{/admin/instances}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/instances') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/>
+                        </svg>
+                        Instancias
+                    </a>
+                </th:block>
+                <!-- ADR-0057 fase 4: usuarios por permiso; instancias y el gestor de roles siguen siendo de administración -->
+                <th:block th:if="${@access.can('user:read')}">
+                    <a th:href="@{/admin/users}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/users') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                        Usuarios
+                    </a>
+                </th:block>
+                <th:block sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')">
+                    <a th:href="@{/admin/permissions}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/permissions') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        </svg>
+                        Roles y Permisos
+                    </a>
+                </th:block>
+                <!-- ADR-0057: configurar objetos y tableros va por permiso, no por rol -->
+                <th:block th:if="${@access.can('objects:definitions:manage')}">
+                    <a th:href="@{/admin/objects}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/objects') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                        </svg>
+                        Objetos
+                    </a>
+                </th:block>
+                <th:block th:if="${@access.can('dashboards:boards:manage')}">
+                    <a th:href="@{/admin/dashboards}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/dashboards') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        </svg>
+                        Tableros
+                    </a>
+                </th:block>
+                <th:block th:if="${@access.can('backup:snapshots:read')}">
+                    <a th:href="@{/admin/backups}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/backups') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        Respaldos
+                    </a>
+                </th:block>
+                <th:block sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')">
+                    <a th:href="@{/admin/apps}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/apps') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                        </svg>
+                        Apps
+                    </a>
+                    <a th:href="@{/admin/lifecycle}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/lifecycle') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        Lifecycle
+                    </a>
+                </th:block>
+            </div>
+        </div>
+    </nav>
+
+    <!-- User info -->
+    <div class="flex-shrink-0 border-t border-white/10 p-3.5" x-data="{ open: false }">
+        <div class="flex items-center gap-3 cursor-pointer" @click="open = !open">
+            <div class="w-8 h-8 bg-brand-600 rounded-full flex items-center justify-center flex-shrink-0">
+                <span class="text-white text-sm font-medium" sec:authentication="name" th:text="${#strings.substring(#authentication.name, 0, 1).toUpperCase()}">U</span>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-white truncate" sec:authentication="name">Usuario</p>
+                <p class="text-xs text-gray-400 truncate">
+                    <span th:each="auth, i : ${#authentication.authorities}">
+                        <span th:if="${i.index == 0}" th:text="${#strings.replace(auth.authority, 'ROLE_', '')}"></span>
+                    </span>
+                </p>
+            </div>
+        </div>
+        <div x-show="open" x-cloak x-transition class="mt-2 pt-2 border-t border-white/20 space-y-1">
+            <a th:href="@{/admin/profile}"
+               class="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                Mi perfil
+            </a>
+            <a th:href="@{/admin/mfa}"
+               class="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                Seguridad (MFA)
+            </a>
+            <form th:action="@{/admin/logout}" method="post">
+                <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button type="submit"
+                        class="w-full text-left flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                    Cerrar sesión
+                </button>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

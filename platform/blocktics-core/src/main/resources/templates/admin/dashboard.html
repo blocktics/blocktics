@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Inicio — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Hola, <span th:text="${displayName}">Ana</span></h1>
+            <p class="text-sm text-gray-500 mt-1" th:unless="${limitedPanel}">Esto es lo que pasa en tu plataforma.</p>
+        </div>
+        <!-- Crear exige un sitio concreto: en Ámbito Global no se ofrecen páginas -->
+        <div class="flex flex-wrap gap-2" th:if="${!limitedPanel and cmsEnabled and shellActiveSite != null and !isGlobalScope}">
+            <a th:if="${@access.can('cms:content:write')}" th:href="@{/admin/cms/content/new}"
+               class="px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Nuevo contenido</a>
+            <a th:if="${@access.can('cms:pages:write')}" th:href="@{/admin/cms/pages/new}"
+               class="px-3.5 py-2 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors">Nueva página</a>
+        </div>
+    </div>
+
+    <!-- ADR-0057: inicio reducido para quien entra solo con permisos -->
+    <div th:if="${limitedPanel}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <a th:each="nav : ${objectNavItems}" th:href="${nav.href()}"
+           class="block bg-white border border-gray-200 rounded-xl p-5 shadow-xs hover:border-indigo-300 hover:shadow-sm transition">
+            <p class="text-base font-semibold text-gray-900" th:text="${nav.label()}">Pedidos</p>
+            <p class="text-xs text-gray-500 mt-1">Abrir</p>
+        </a>
+        <p th:if="${objectNavItems == null or objectNavItems.isEmpty()}" class="text-sm text-gray-500">
+            Todavía no tienes accesos en el panel. Pide a un administrador que te los asigne.
+        </p>
+    </div>
+
+    <th:block th:unless="${limitedPanel}">
+
+    <!-- Widgets de apps instaladas (fragmentos HTMX o Client Extensions). Cada fragmento decide cuántas columnas ocupa. -->
+    <div th:if="${slotMap != null and slotMap['dashboard.widgets'] != null}"
+         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 grid-flow-dense gap-4 mb-4">
+        <th:block th:each="widget : ${slotMap['dashboard.widgets']}">
+            <th:block th:if="${widget.isClientExtension()}">
+                <link th:each="css : ${widget.styleUrls()}" rel="stylesheet" th:href="@{${css}}">
+                <script th:each="js : ${widget.scriptUrls()}" type="module" th:src="@{${js}}"></script>
+                <div class="sm:col-span-2 lg:col-span-3">
+                    <th:block th:utext="'<' + ${widget.customElementTag()} + ' api-base-url=\'\' tenant-id=\'' + (${currentTenantId} ?: '') + '\'></' + ${widget.customElementTag()} + '>'"></th:block>
+                </div>
+            </th:block>
+            <div th:unless="${widget.isClientExtension()}"
+                 th:attr="hx-get=${widget.fragmentEndpoint()}"
+                 hx-trigger="load, retry" hx-swap="outerHTML" data-dashboard-card
+                 class="bg-white rounded-xl border border-gray-200 p-5 animate-pulse min-h-[100px]">
+                <div class="h-4 bg-gray-100 rounded w-1/2 mb-3"></div>
+                <div class="h-6 bg-gray-100 rounded w-1/4 mb-2"></div>
+                <div class="h-3 bg-gray-100 rounded w-3/4"></div>
+            </div>
+        </th:block>
+    </div>
+
+    <!-- Administración: usuarios, instancias (solo SUPER_ADMIN) y estado real -->
+    <div th:if="${showAdminStats}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+        <a th:if="${instanceUsers != null}" th:href="@{/admin/users}"
+           class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-gray-300 hover:shadow-sm transition">
+            <p class="text-sm font-medium text-gray-500 mb-2">Usuarios</p>
+            <p class="text-2xl font-bold text-gray-900" th:text="${instanceUsers}">0</p>
+            <p class="text-xs text-gray-500 mt-1">
+                en esta instancia<th:block th:if="${totalUsers != null}"> · <span th:text="${totalUsers}">0</span> en toda la plataforma</th:block>
+            </p>
+        </a>
+        <a th:if="${totalInstances != null}" th:href="@{/admin/instances}"
+           class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-gray-300 hover:shadow-sm transition">
+            <p class="text-sm font-medium text-gray-500 mb-2">Instancias</p>
+            <p class="text-2xl font-bold text-gray-900" th:text="${totalInstances}">0</p>
+            <p class="text-xs text-gray-500 mt-1"><span th:text="${activeInstances}">0</span> activas</p>
+        </a>
+        <div hx-get="/admin/dashboard/health" hx-trigger="load, retry" hx-swap="outerHTML" data-dashboard-card
+             class="bg-white rounded-xl border border-gray-200 p-5 animate-pulse">
+            <p class="text-sm font-medium text-gray-500 mb-2">Estado del sistema</p>
+            <p class="text-sm text-gray-500">Comprobando…</p>
+        </div>
+    </div>
+
+    <!-- Apps -->
+    <section th:if="${!apps.isEmpty()}" class="bg-white rounded-xl border border-gray-200 p-5" aria-label="Tus apps">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-gray-700">Tus apps
+                <span class="font-normal text-gray-500" th:text="'· ' + ${enabledApps} + (${enabledApps} == 1 ? ' activa' : ' activas')">· 2 activas</span>
+            </h2>
+            <a th:if="${showAdminStats}" th:href="@{/admin/lifecycle}" class="text-sm font-medium text-brand-700 hover:underline">Administrar apps</a>
+        </div>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <li th:each="app : ${apps}">
+                <a th:href="${app.href()}" th:remove="${app.href() == null ? 'tag' : 'none'}"
+                   class="block rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <span class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-gray-200">
+                        <span class="min-w-0">
+                            <span class="block text-sm font-medium text-gray-800 truncate" th:text="${app.name()}">CMS</span>
+                            <span class="block text-xs text-gray-500" th:text="'v' + ${app.version()}">v1.0.0</span>
+                        </span>
+                        <span class="flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full"
+                              th:classappend="${app.enabled() ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}"
+                              th:text="${app.enabled() ? 'Activa' : 'Desactivada'}">Activa</span>
+                    </span>
+                </a>
+            </li>
+        </ul>
+    </section>
+
+    </th:block>
+
+</th:block>
+
+<th:block layout:fragment="scripts">
+    <script th:src="@{/js/dashboard.js}"></script>
+</th:block>
+</body>
+</html>
