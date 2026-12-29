@@ -5,7 +5,7 @@
 # infrastructure/docker/core/Dockerfile.runtime
 
 # ── Stage 1: Build ─────────────────────────────────────────────────────────────
-FROM eclipse-temurin:25.0.5.1_2-jdk AS build
+FROM eclipse-temurin:27.0.1.1_4-jdk AS build
 WORKDIR /workspace
 
 # Wrapper y configuración raíz primero (cache de capas)
@@ -39,7 +39,7 @@ COPY platform platform
 RUN ./gradlew :platform:blocktics-core:bootJar --no-daemon -x test
 
 # ── Stage 2: Runtime ───────────────────────────────────────────────────────────
-FROM eclipse-temurin:25.0.5.1_2-jre
+FROM eclipse-temurin:27.0.1.1_4-jre
 WORKDIR /app
 
 # curl para el healthcheck: la imagen base no lo incluye
