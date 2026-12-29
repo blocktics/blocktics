@@ -3,11 +3,11 @@ java = "25"
 springBoot = "4.2.1"
 blockticsSdk = "2.0.0"
 springDependencyManagement = "1.1.7"
-jjwt = "0.12.6"
+jjwt = "0.13.0"
 logstashLogback = "8.1"
-mapstruct = "1.6.2"
-pf4j = "3.14.1"
-jsoup = "1.23.2"
+mapstruct = "1.7.0"
+pf4j = "3.16.1"
+jsoup = "1.24.1"
 
 [libraries]
 # Contratos de plataforma: https://github.com/blocktics/blocktics-sdk
