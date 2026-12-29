@@ -2,6 +2,7 @@ package io.blocktics.core.web;
 
 import io.blocktics.auth.repository.InstanceRepository;
 import io.blocktics.auth.repository.UserRepository;
+import io.blocktics.monitoring.service.ServiceHealthReader;
 import io.blocktics.platform.api.PlatformAPI;
 import io.blocktics.platform.api.TenantContext;
 import io.blocktics.registry.AppRegistry;
@@ -31,7 +32,8 @@ class AdminControllerTest {
     private final AppRegistry registry = mock(AppRegistry.class);
     private final PlatformAPI platform = mock(PlatformAPI.class);
     private final HealthEndpoint healthEndpoint = mock(HealthEndpoint.class);
-    private final AdminController controller = new AdminController(instances, users, registry, platform, healthEndpoint);
+    private final AdminController controller = new AdminController(instances, users, registry, platform,
+        new ServiceHealthReader(healthEndpoint));
     private final UUID instanceId = UUID.randomUUID();
 
     @BeforeEach
@@ -52,12 +54,14 @@ class AdminControllerTest {
     @Test
     void superAdminSeesPlatformTotals() {
         assertThat(dashboardAs("ROLE_SUPER_ADMIN"))
-            .containsEntry("totalInstances", 7L).containsEntry("totalUsers", 90L).containsEntry("instanceUsers", 4L);
+            .containsEntry("totalInstances", 7L).containsEntry("totalUsers", 90L).containsEntry("instanceUsers", 4L)
+            .containsEntry("showMonitoring", true);
     }
 
     @Test
     void adminOnlySeesTheirInstance() {
         assertThat(dashboardAs("ROLE_ADMIN")).containsEntry("instanceUsers", 4L)
+            .containsEntry("showMonitoring", false)
             .doesNotContainKeys("totalInstances", "totalUsers", "activeInstances");
         verify(users, never()).count();
     }

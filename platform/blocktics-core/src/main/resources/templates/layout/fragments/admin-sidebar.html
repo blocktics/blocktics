@@ -262,6 +262,16 @@
                         Lifecycle
                     </a>
                 </th:block>
+                <th:block sec:authorize="hasRole('SUPER_ADMIN')">
+                    <a th:href="@{/admin/monitoring}"
+                       th:classappend="${currentUri != null and #strings.startsWith(currentUri, '/admin/monitoring') ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/10 hover:text-white'}"
+                       class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h4l3-8 4 16 3-8h4"/>
+                        </svg>
+                        Monitoreo
+                    </a>
+                </th:block>
             </div>
         </div>
     </nav>

@@ -267,6 +267,21 @@ Reglas de contenido (RULE-CONTENT-*): ver [docs/apps/cms/RULES.md](../apps/cms/R
 
 ---
 
+## Monitoreo
+
+**RULE-MONITOR-001 — Monitoreo de la plataforma**
+- Source: `MonitoringController`, `MonitoringService`, `ActivityMonitor`
+- Rule: La tarjeta del inicio y `/admin/monitoring` son solo para SUPER_ADMIN: muestran datos de todas las instancias
+- Rule: De cada error se guarda el tipo, la app, la hora y la ruta declarada (`/admin/users/{id}`); nunca el mensaje ni
+  la dirección real, que pueden llevar datos personales
+- Rule: Los datos viven en memoria, con tamaño acotado, y empiezan de cero en cada arranque
+- Rule: Es «problema» un servicio que no responde o un interbloqueo de hilos. Pide «atención» un error en la última hora,
+  una petición de más de 10 segundos, esperas por conexiones a la base, o CPU, memoria o disco al 90 % o más
+- Rule: Las apps comparten proceso: se miden sus peticiones, tiempos y errores, no su memoria ni su CPU
+- Estado: activa
+
+---
+
 ## Auditoría de seguridad
 
 **RULE-AUDIT-001 — Eventos auditables**

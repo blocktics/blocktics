@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Contenido de la pantalla de monitoreo; HTMX lo pide para actualizarlo -->
+<div th:fragment="detail" class="space-y-4" th:with="res=${overview.resources()}, threads=${overview.threads()}">
+
+    <section class="bg-white rounded-xl border border-gray-200 p-5" aria-label="Estado general">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div th:replace="~{monitoring/fragments/status :: status}"></div>
+            <div>
+                <p class="text-xs text-gray-500">Encendido sin reiniciarse</p>
+                <p class="text-lg font-bold text-gray-900" th:text="${fmt.duration(res.uptime())}">3 días 4 h</p>
+            </div>
+        </div>
+        <ul class="flex flex-wrap gap-2 mt-4">
+            <li th:each="service : ${overview.services()}" class="text-xs font-medium px-2 py-1 rounded-full"
+                th:classappend="${service.up() ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}"
+                th:text="${service.name() + (service.up() ? ' · funciona' : ' · no responde')}">Base de datos · funciona</li>
+        </ul>
+    </section>
+
+    <section aria-label="Recursos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">CPU de BlockTics</h2>
+            <p class="text-2xl font-bold text-gray-900" th:text="${fmt.percent(res.appCpuPercent())}">4 %</p>
+            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.appCpuPercent()}" aria-label="CPU de BlockTics"></progress>
+            <p class="text-xs text-gray-500 mt-1">
+                <span th:text="${res.processors()} + (${res.processors()} == 1 ? ' procesador' : ' procesadores')">8 procesadores</span><th:block
+                    th:if="${res.serverCpuPercent() != null}"> · servidor en total: <span th:text="${res.serverCpuPercent()} + ' %'">20 %</span></th:block>
+            </p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">Memoria de BlockTics</h2>
+            <p class="text-2xl font-bold text-gray-900"
+               th:text="${fmt.bytes(res.processMemory() != null ? res.processMemory() : res.heap().used())}">620 MB</p>
+            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.heap().percent()}" aria-label="Memoria de datos de Java"></progress>
+            <p class="text-xs text-gray-500 mt-1"
+               th:text="'Datos de Java: ' + ${fmt.bytes(res.heap().used())} + ' de ' + ${fmt.bytes(res.heap().max())} + ' permitidos'">Datos de Java: 300 MB de 2 GB permitidos</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">Memoria del servidor</h2>
+            <p class="text-2xl font-bold text-gray-900" th:text="${res.serverMemory().percent()} + ' %'">40 %</p>
+            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.serverMemory().percent()}" aria-label="Memoria del servidor"></progress>
+            <p class="text-xs text-gray-500 mt-1"
+               th:text="${fmt.bytes(res.serverMemory().used())} + ' de ' + ${fmt.bytes(res.serverMemory().max())}">12 GB de 32 GB</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">Disco</h2>
+            <p class="text-2xl font-bold text-gray-900" th:text="${res.disk().percent()} + ' %'">40 %</p>
+            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" max="100" th:value="${res.disk().percent()}" aria-label="Disco"></progress>
+            <p class="text-xs text-gray-500 mt-1"
+               th:text="${fmt.bytes(res.disk().used())} + ' de ' + ${fmt.bytes(res.disk().max())}">50 GB de 200 GB</p>
+        </div>
+        <div th:if="${res.database() != null}" class="bg-white rounded-xl border border-gray-200 p-5" th:with="db=${res.database()}">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">Conexiones a la base de datos</h2>
+            <p class="text-2xl font-bold text-gray-900" th:text="${db.active()} + ' en uso'">1 en uso</p>
+            <progress class="appearance-none w-full h-2 rounded-full overflow-hidden bg-gray-200 [&::-webkit-progress-bar]:bg-gray-200 [&::-webkit-progress-value]:bg-brand-600 [&::-moz-progress-bar]:bg-brand-600" th:max="${db.max()}" th:value="${db.active()}" aria-label="Conexiones a la base de datos"></progress>
+            <p class="text-xs text-gray-500 mt-1"
+               th:text="'Máximo ' + ${db.max()} + ' · ' + ${db.idle()} + ' libres · ' + ${db.waiting()} + ' en espera'">Máximo 10 · 2 libres · 0 en espera</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="text-sm font-medium text-gray-500 mb-1">Hilos</h2>
+            <p class="text-2xl font-bold" th:classappend="${overview.blockedThreads() > 0 ? 'text-amber-700' : 'text-gray-900'}"
+               th:text="${overview.blockedThreads()} + (${overview.blockedThreads()} == 1 ? ' bloqueado' : ' bloqueados')">0 bloqueados</p>
+            <p class="text-xs text-gray-500 mt-1"
+               th:text="${threads.live()} + ' de plataforma: ' + ${threads.runnable()} + ' activos y ' + ${threads.waiting()} + ' en espera'">40 de plataforma: 10 activos y 30 en espera</p>
+            <p class="text-xs text-gray-500"
+               th:text="'Virtuales: ' + ${threads.virtualRunning()} + ' trabajando y ' + ${threads.virtualQueued()} + ' en cola'">Virtuales: 1 trabajando y 0 en cola</p>
+        </div>
+    </section>
+
+    <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-apps">
+        <h2 id="monitoring-apps" class="text-sm font-semibold text-gray-700">Por aplicación</h2>
+        <p class="text-xs text-gray-500 mb-3">Comparten un mismo proceso: Java no permite saber cuánta memoria o CPU usa cada una.</p>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left whitespace-nowrap">
+                <thead class="text-xs text-gray-500 border-b border-gray-200">
+                <tr>
+                    <th scope="col" class="py-2 pr-4 font-medium">Aplicación</th>
+                    <th scope="col" class="py-2 pr-4 font-medium text-right">Peticiones</th>
+                    <th scope="col" class="py-2 pr-4 font-medium text-right">Tiempo medio</th>
+                    <th scope="col" class="py-2 pr-4 font-medium text-right">La más lenta</th>
+                    <th scope="col" class="py-2 pr-4 font-medium text-right">Errores</th>
+                    <th scope="col" class="py-2 font-medium">Último error</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                <tr th:each="app : ${overview.apps()}" th:with="a=${app.activity()}">
+                    <th scope="row" class="py-2 pr-4 font-medium text-gray-900" th:text="${app.name()}">CMS</th>
+                    <td class="py-2 pr-4 text-right text-gray-700" th:text="${a.requests()}">120</td>
+                    <td class="py-2 pr-4 text-right text-gray-700" th:text="${a.requests() == 0 ? '—' : fmt.millis(a.averageMillis())}">35 ms</td>
+                    <td class="py-2 pr-4 text-right text-gray-700" th:text="${a.requests() == 0 ? '—' : fmt.millis(a.maxMillis())}">1,2 s</td>
+                    <td class="py-2 pr-4 text-right" th:classappend="${app.recentErrors() ? 'font-semibold text-amber-700' : 'text-gray-700'}"
+                        th:text="${a.errors()}">0</td>
+                    <td class="py-2 text-gray-700"
+                        th:text="${a.lastErrorAt() == null ? '—' : a.lastErrorType() + ' · ' + fmt.ago(a.lastErrorAt())}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-slow"
+             th:with="slow=${overview.slowRequests()}">
+        <h2 id="monitoring-slow" class="text-sm font-semibold text-gray-700 mb-3">Peticiones que tardan más de 10 segundos</h2>
+        <p th:if="${#lists.isEmpty(slow)}" class="text-sm text-gray-500"
+           th:text="'Ninguna. Hay ' + ${#lists.size(overview.activeRequests())} + ' en curso.'">Ninguna. Hay 0 en curso.</p>
+        <ul class="divide-y divide-gray-100 text-sm">
+            <li th:each="r : ${slow}" class="py-2 flex flex-wrap justify-between gap-x-4">
+                <span class="min-w-0 break-all"><span class="font-medium text-gray-900" th:text="${r.component()}">CMS</span>
+                    <span class="font-mono text-xs text-gray-600" th:text="${r.route()}">GET /public/{sitio}</span></span>
+                <span class="text-amber-700" th:text="${fmt.state(r.state())} + ' · ' + ${r.seconds()} + ' s'">Esperando · 12 s</span>
+            </li>
+        </ul>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(threads.blocked())}" class="bg-white rounded-xl border border-amber-300 p-5" aria-labelledby="monitoring-blocked">
+        <h2 id="monitoring-blocked" class="text-sm font-semibold text-gray-700 mb-3">Hilos bloqueados</h2>
+        <ul class="divide-y divide-gray-100 text-sm">
+            <li th:each="t : ${threads.blocked()}" class="py-2 break-all">
+                <span class="font-mono text-xs text-gray-900" th:text="${t.name()}">http-1</span>
+                <span class="text-gray-600" th:text="'espera ' + ${t.waitingFor()} + ', que tiene ' + ${t.heldBy()}">espera Object</span>
+                <span th:if="${t.deadlocked()}" class="font-medium text-red-700">· no se liberará sin reiniciar</span>
+            </li>
+        </ul>
+    </section>
+
+    <section class="bg-white rounded-xl border border-gray-200 p-5" aria-labelledby="monitoring-errors">
+        <h2 id="monitoring-errors" class="text-sm font-semibold text-gray-700">Últimos errores</h2>
+        <p class="text-xs text-gray-500 mb-3">Hasta 50. Sin el mensaje, que puede llevar datos personales: el detalle está en el registro del servidor.</p>
+        <p th:if="${#lists.isEmpty(overview.errors())}" class="text-sm text-gray-500">Ninguno desde el último arranque.</p>
+        <ul class="divide-y divide-gray-100 text-sm">
+            <li th:each="e : ${overview.errors()}" class="py-2 flex flex-wrap justify-between gap-x-4">
+                <span class="min-w-0 break-all">
+                    <span class="font-medium text-gray-900" th:text="${e.component()}">CMS</span>
+                    <span class="text-gray-700" th:text="${e.type()}">NullPointerException</span>
+                    <span class="block font-mono text-xs text-gray-500" th:text="${e.place()}">GET /admin/cms/pages/{id}</span>
+                </span>
+                <time class="text-gray-500" th:datetime="${e.at()}" th:title="${#temporals.format(e.at(), 'dd/MM/yyyy HH:mm:ss')}" th:text="${fmt.ago(e.at())}">hace 5 min</time>
+            </li>
+        </ul>
+    </section>
+</div>
+
+</body>
+</html>

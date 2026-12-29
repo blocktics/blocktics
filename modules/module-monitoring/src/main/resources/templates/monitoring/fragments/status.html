@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Estado general y sus motivos; lo usan la tarjeta y la pantalla -->
+<span th:fragment="status" class="block" th:with="lv=${overview.level().name()}">
+    <span class="block text-lg font-bold"
+          th:classappend="${lv == 'PROBLEM' ? 'text-red-700' : (lv == 'ATTENTION' ? 'text-amber-700' : 'text-green-700')}"
+          th:text="${lv == 'PROBLEM' ? '⚠ Hay un problema' : (lv == 'ATTENTION' ? '⚠ Necesita atención' : '✓ Todo funciona')}">✓ Todo funciona</span>
+    <span th:each="reason : ${overview.reasons()}" class="block text-sm text-gray-600" th:text="${reason}">No responde: Correo</span>
+</span>
+
+</body>
+</html>

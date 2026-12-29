@@ -12,6 +12,7 @@ include(
     "modules:module-site-initializer",
     "modules:module-notifications",
     "modules:module-backup",
+    "modules:module-monitoring",
     "apps:app-cms",
     "apps:app-workflows"
 )

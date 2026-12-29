@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":modules:module-objects"))
     implementation(project(":modules:module-site-initializer"))
     implementation(project(":modules:module-backup"))
+    implementation(project(":modules:module-monitoring"))
     implementation(project(":apps:app-cms"))
     implementation(project(":apps:app-workflows"))
 

@@ -85,6 +85,7 @@ instalables por tenant. Se comunican vía Spring Events.
 | `module-site-initializer` | `io.blocktics.initializer` | Configuración inicial e initializers declarativos |
 | `module-notifications` | `io.blocktics.notifications` | Notificaciones en el panel y por correo |
 | `module-backup` | `io.blocktics.backup` | Respaldos `.btbak` |
+| `module-monitoring` | `io.blocktics.monitoring` | Estado de la plataforma: recursos, errores por app e hilos |
 
 ---
 

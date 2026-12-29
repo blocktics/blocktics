@@ -65,6 +65,7 @@ blocktics/
 | `module-site-initializer` | `io.blocktics.initializer` | Setup inicial e initializers declarativos (headless) |
 | `module-notifications` | `io.blocktics.notifications` | Notificaciones (SSE, correo, preferencias) |
 | `module-backup` | `io.blocktics.backup` | Respaldos `.btbak` de módulos y configuración (ADR-0060) |
+| `module-monitoring` | `io.blocktics.monitoring` | Estado de la plataforma: recursos, errores por app e hilos (SUPER_ADMIN) |
 | `app-cms` | `io.blocktics.apps.cms` | Sitios, páginas, contenido, Page Builder y widgets |
 | `app-workflows` | `io.blocktics.apps.workflows` | Motor de flujos y micro-apps de pantallas |
 
@@ -147,6 +148,10 @@ SETUP — module-site-initializer
   RULE-SETUP-001  /setup solo se abre si nunca hubo un administrador utilizable y con el código
                   de instalación (mínimo 16 caracteres). Sin código permanece cerrado
                   Config: blocktics.setup.token (BLOCKTICS_SETUP_TOKEN)
+
+MONITOR — module-monitoring
+  RULE-MONITOR-001  Tarjeta y pantalla de monitoreo solo para SUPER_ADMIN. Los errores guardan tipo y ruta declarada,
+                    nunca el mensaje ni la dirección. Todo en memoria: empieza de cero en cada arranque
 
 DOMAIN — jerarquía del platform
   RULE-DOMAIN-001  Platform: Instance → Organization → User

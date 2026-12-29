@@ -38,6 +38,7 @@ class RoleChecksOnlyInPlatformAreasTest {
         "io.blocktics.registry.web.AppRegistryAdminController",          // apps instaladas
         "io.blocktics.lifecycle.web.AppLifecycleAdminController",        // ciclo de vida de apps
         "io.blocktics.lifecycle.marketplace.MarketplaceAdminController", // marketplace de componentes (SUPER_ADMIN)
+        "io.blocktics.monitoring.web.MonitoringController",              // monitoreo de toda la plataforma (SUPER_ADMIN)
         "io.blocktics.initializer.web.InitializerAdminController"        // re-sync de site initializer (SUPER_ADMIN)
     );
 

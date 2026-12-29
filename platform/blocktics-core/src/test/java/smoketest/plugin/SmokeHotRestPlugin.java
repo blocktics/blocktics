@@ -8,6 +8,7 @@ import io.blocktics.platform.app.RouteDefinition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -54,6 +55,9 @@ public final class SmokeHotRestPlugin {
     public static class PingController {
         @GetMapping("/public/ping")
         public String publicPing() { return "pong"; }
+
+        @GetMapping("/public/fail/{email}")
+        public String publicFail(@PathVariable String email) { throw new IllegalStateException("sin saldo: " + email); }
 
         @GetMapping("/private/ping")
         public String privatePing() { return "secret"; }

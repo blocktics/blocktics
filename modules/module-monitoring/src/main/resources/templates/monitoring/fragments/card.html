@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Fragmento HTMX: resumen del monitoreo en el inicio (sin layout:decorate) -->
+<a th:href="@{/admin/monitoring}" th:with="res=${overview.resources()}, level=${overview.level().name()}"
+   class="block bg-white rounded-xl border p-5 mb-4 hover:shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500"
+   th:classappend="${level == 'PROBLEM' ? 'border-red-300' : (level == 'ATTENTION' ? 'border-amber-300' : 'border-gray-200')}">
+    <span class="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <span class="min-w-0">
+            <span class="block text-sm font-medium text-gray-500">Monitoreo</span>
+            <span th:replace="~{monitoring/fragments/status :: status}"></span>
+        </span>
+        <span class="text-sm font-medium text-brand-700">Ver detalle →</span>
+    </span>
+    <span class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <span class="block">
+            <span class="block text-xs text-gray-500">Encendido</span>
+            <span class="block text-lg font-bold text-gray-900" th:text="${fmt.duration(res.uptime())}">3 días 4 h</span>
+        </span>
+        <span class="block">
+            <span class="block text-xs text-gray-500">CPU</span>
+            <span class="block text-lg font-bold text-gray-900" th:text="${fmt.percent(res.appCpuPercent())}">4 %</span>
+        </span>
+        <span class="block">
+            <span class="block text-xs text-gray-500">Memoria</span>
+            <span class="block text-lg font-bold text-gray-900"
+                  th:text="${fmt.bytes(res.processMemory() != null ? res.processMemory() : res.heap().used())}">620 MB</span>
+        </span>
+        <span class="block">
+            <span class="block text-xs text-gray-500">Peticiones en curso</span>
+            <span class="block text-lg font-bold text-gray-900" th:text="${#lists.size(overview.activeRequests())}">0</span>
+        </span>
+        <span class="block">
+            <span class="block text-xs text-gray-500">Apps con errores (1 h)</span>
+            <span class="block text-lg font-bold" th:with="n=${overview.appsWithRecentErrors()}"
+                  th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
+        </span>
+        <span class="block">
+            <span class="block text-xs text-gray-500">Hilos bloqueados</span>
+            <span class="block text-lg font-bold" th:with="n=${overview.blockedThreads()}"
+                  th:classappend="${n > 0 ? 'text-amber-700' : 'text-gray-900'}" th:text="${n}">0</span>
+        </span>
+    </span>
+</a>
+
+</body>
+</html>

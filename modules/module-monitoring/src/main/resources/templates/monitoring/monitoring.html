@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Monitoreo — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Monitoreo</h1>
+            <p class="text-sm text-gray-500 mt-1">Estado de toda la plataforma. Los datos empiezan de cero en cada arranque.</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <p id="monitoring-refresh-status" class="text-xs text-gray-500" role="status">Se actualiza cada 15 segundos</p>
+            <button type="button" id="monitoring-refresh"
+                    hx-get="/admin/monitoring/detail" hx-target="#monitoring-detail" hx-trigger="click, auto-refresh"
+                    class="px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Actualizar</button>
+        </div>
+    </div>
+
+    <div id="monitoring-detail">
+        <th:block th:replace="~{monitoring/fragments/detail :: detail}"></th:block>
+    </div>
+
+</th:block>
+
+<th:block layout:fragment="scripts">
+    <script th:src="@{/js/monitoring.js}"></script>
+</th:block>
+</body>
+</html>

@@ -821,6 +821,22 @@ class PlatformSmokeIntegrationTest {
         assertThat(widgetHtml("/admin/cms/widgets/stats", session)).contains("borrador");
     }
 
+    /** RULE-MONITOR-001: tarjeta y pantalla con datos reales, solo para SUPER_ADMIN. */
+    @Test
+    void monitoringIsOnlyForSuperAdmin() throws Exception {
+        MockHttpSession session = loginAdmin();
+        assertThat(widgetHtml("/admin/dashboard", session)).contains("hx-get=\"/admin/monitoring/card\"")
+            .doesNotContain("hx-get=\"/admin/dashboard/health\"");
+        assertThat(widgetHtml("/admin/monitoring/card", session)).contains("Encendido", "Hilos bloqueados");
+        assertThat(widgetHtml("/admin/monitoring", session))
+            .contains("Base de datos · funciona", "Núcleo de BlockTics", "Conexiones a la base de datos", "monitoring.js");
+        assertThat(widgetHtml("/admin/monitoring/detail", session)).contains("Por aplicación").doesNotContain("admin-sidebar", "monitoring.js");
+        for (String path : List.of("", "/card", "/detail")) {
+            mockMvc.perform(get("/admin/monitoring" + path).with(user("admin-prueba").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+        }
+    }
+
     private String widgetHtml(String url, MockHttpSession session) throws Exception {
         return mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
@@ -915,6 +931,13 @@ class PlatformSmokeIntegrationTest {
                 // Cargado: el controlador del sub-contexto hijo responde y su ruta pública no pide sesión.
                 MvcResult pong = mockMvc.perform(get(publicPing)).andExpect(status().isOk()).andReturn();
                 assertThat(pong.getResponse().getContentAsString()).isEqualTo("pong");
+
+                // RULE-MONITOR-001: el fallo de un plugin se le atribuye a él, sin su mensaje ni la dirección real.
+                assertThatThrownBy(() -> mockMvc.perform(get("/api/v1/smoke-hot/public/fail/ana@example.test")))
+                    .hasRootCauseInstanceOf(IllegalStateException.class);
+                assertThat(widgetHtml("/admin/monitoring", loginAdmin()))
+                    .contains("Smoke Hot REST", "IllegalStateException", "GET /api/v1/smoke-hot/public/fail/{email}")
+                    .doesNotContain("ana@example.test", "sin saldo");
 
                 // Lo que el módulo no declaró como público sigue protegido.
                 assertRejectedWithoutAuth(privatePing);

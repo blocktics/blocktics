@@ -35,6 +35,13 @@
 
     <th:block th:unless="${limitedPanel}">
 
+    <!-- Monitoreo de toda la plataforma: lo primero, solo para SUPER_ADMIN -->
+    <div th:if="${showMonitoring}" hx-get="/admin/monitoring/card" hx-trigger="load, retry" hx-swap="outerHTML"
+         data-dashboard-card class="bg-white rounded-xl border border-gray-200 p-5 mb-4 animate-pulse">
+        <p class="text-sm font-medium text-gray-500 mb-2">Monitoreo</p>
+        <p class="text-sm text-gray-500">Comprobando…</p>
+    </div>
+
     <!-- Widgets de apps instaladas (fragmentos HTMX o Client Extensions). Cada fragmento decide cuántas columnas ocupa. -->
     <div th:if="${slotMap != null and slotMap['dashboard.widgets'] != null}"
          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 grid-flow-dense gap-4 mb-4">
@@ -57,7 +64,7 @@
         </th:block>
     </div>
 
-    <!-- Administración: usuarios, instancias (solo SUPER_ADMIN) y estado real -->
+    <!-- Administración: usuarios, instancias (solo SUPER_ADMIN) y estado de los servicios (ADMIN) -->
     <div th:if="${showAdminStats}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
         <a th:if="${instanceUsers != null}" th:href="@{/admin/users}"
            class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-gray-300 hover:shadow-sm transition">
@@ -73,7 +80,7 @@
             <p class="text-2xl font-bold text-gray-900" th:text="${totalInstances}">0</p>
             <p class="text-xs text-gray-500 mt-1"><span th:text="${activeInstances}">0</span> activas</p>
         </a>
-        <div hx-get="/admin/dashboard/health" hx-trigger="load, retry" hx-swap="outerHTML" data-dashboard-card
+        <div th:unless="${showMonitoring}" hx-get="/admin/dashboard/health" hx-trigger="load, retry" hx-swap="outerHTML" data-dashboard-card
              class="bg-white rounded-xl border border-gray-200 p-5 animate-pulse">
             <p class="text-sm font-medium text-gray-500 mb-2">Estado del sistema</p>
             <p class="text-sm text-gray-500">Comprobando…</p>
