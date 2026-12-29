@@ -12,7 +12,7 @@ Aceptado (actualiza el backend S3 por defecto de ADR-0035)
 
 En ADR-0035 se contemplaba almacenamiento objeto (MinIO) o filesystem local, pero en la práctica `app-cms` guardaba documentos e imágenes directamente en disco (`blocktics.media.dir`) y los servía con un `ResourceHandler` de Spring sobre `file://`. Además:
 
-1. No existía un contrato de plataforma (`MediaStorage`) en `sdk:blocktics-sdk`, por lo que proyectos y plugins como `bt-commerce` tuvieron que implementar su propio cliente S3/SigV4 y configuración de SeaweedFS por separado.
+1. No existía un contrato de plataforma (`MediaStorage`) en `sdk:blocktics-sdk`, por lo que proyectos y plugins como `bt-ejemplo` tuvieron que implementar su propio cliente S3/SigV4 y configuración de SeaweedFS por separado.
 2. MinIO ha endurecido su licenciamiento y modelo de distribución comunitaria, mientras que **SeaweedFS** (`chrislusf/seaweedfs:4.58`) es licencia **Apache 2.0**, liviano, sin servicios externos, y ya fue validado en producción en esos dos proyectos.
 3. La biblioteca de Documentos y Multimedia solo soportaba imágenes (`IMAGE`) y documentos (`DOCUMENT`), faltando soporte nativo de **videos** (`VIDEO`) con streaming parcial HTTP `Range` (`206 Partial Content`).
 
@@ -21,7 +21,7 @@ En ADR-0035 se contemplaba almacenamiento objeto (MinIO) o filesystem local, per
 1. **SeaweedFS como almacenamiento preferido de BlockTics** para todo archivo binario (documentos, imágenes y videos), ejecutándose como contenedor interno (`chrislusf/seaweedfs:4.58`, sin puertos publicados) en `docker-compose.yml`, `infrastructure/docker/compose/docker-compose.dev.yml` y `sdk/workspace-template/docker-compose.yml`.
 2. **Contrato de plataforma en el SDK (`io.blocktics.platform.storage.MediaStorage`)**:
    - Operaciones: `put`, `get`, `getRange`, `exists`, `delete`, `kind`, `enabled`.
-   - Disponible como bean Spring para cualquier app interna (`app-cms`) y plugin externo (`bt-commerce`, etc.).
+   - Disponible como bean Spring para cualquier app interna (`app-cms`) y plugin externo (`bt-ejemplo`, etc.).
 3. **Implementación sin dependencias externas en `platform:blocktics-core` (`io.blocktics.core.storage`)**:
    - `S3MediaStorage` + `SigV4` usando únicamente `java.net.http.HttpClient` y `javax.crypto.Mac` (path-style S3, creación automática de bucket, soporte de `Range` y `HEAD`).
    - `DiskMediaStorage` como respaldo local cuando se ejecuta fuera de Docker sin S3 configurado.

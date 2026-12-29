@@ -283,19 +283,10 @@ public class UserEncryptionService {
 - Modo legacy como fallback
 - Migración gradual
 
-## Revisión de Seguridad y Optimización
-
-**IMPORTANTE:** Ver [Revisión de Seguridad y Optimización](./0045-revision-seguridad-optimizacion.md) para:
-- Análisis detallado de vulnerabilidades
-- Mejores prácticas de seguridad
-- Optimizaciones de rendimiento
-- Mejoras recomendadas (prioridad alta, media, baja)
-
 ## Referencias
 
 - [ADR-0030: Encriptación de Datos Sensibles](./0030-encriptacion-datos-sensibles.md)
 - [ADR-0031: Encriptación a Nivel de Base de Datos](./0031-encriptacion-db-proteccion-robos.md)
-- [Revisión de Seguridad y Optimización](./0045-revision-seguridad-optimizacion.md)
 - [Keycloak User Attributes Documentation](https://www.keycloak.org/docs/latest/server_admin/#_user-attributes)
 - [Keycloak Admin Client API](https://www.keycloak.org/docs-api/latest/rest-api/index.html#_users_resource)
 

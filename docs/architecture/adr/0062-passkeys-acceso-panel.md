@@ -122,7 +122,7 @@ Las passkeys no se incluyen en los respaldos `.btbak` (ADR-0060): solo sirven en
 - Avisar al usuario de cada passkey nueva y registrar en la auditoría con qué método entró.
 - Mantener TOTP y códigos de respaldo como recuperación, y recomendar dos passkeys a los administradores.
 - Cubrir los adaptadores con pruebas de contexto completo, para detectar cambios al actualizar Spring Boot.
-- Revisión de `@owasp-specialist` antes de integrar la fase 1.
+- Revisión de seguridad (OWASP) antes de integrar la fase 1.
 
 ## Referencias
 

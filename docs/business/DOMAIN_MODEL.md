@@ -74,12 +74,6 @@ Target (migración): `modules/module-app-registry/.../domain/Organization.java`
 
 Identidad de un usuario dentro de un tenant.
 
-> ⚠ **Deuda técnica (Fase 3 de migración):** Actualmente existen dos entidades `User`:
-> - `src/auth-service/.../User.java` — campos de seguridad (password, MFA, lockout)
-> - `src/data-access/.../User.java` — campos de perfil (preferences, locale, orgId)
->
-> Deben unificarse en `modules/module-users/.../domain/User.java`. Ver RULE-USER-003.
-
 | Campo | Tipo | Constraint | Notas |
 |-------|------|-----------|-------|
 | `id` | UUID | PK | |

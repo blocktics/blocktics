@@ -8,7 +8,7 @@ Cada regla tiene un ID estable: `RULE-<MODULO>-<NNN>`.
 - **Estado:** `activa` = implementada y enforced | `stub` = declarada pero no enforced en código
 - **Configurable:** si el valor puede sobreescribirse en `application.yml`
 
-Los IDs son referenciales: `CLAUDE.md`, tests y `MIGRATION_PLAN.md` los citan.
+Los IDs son referenciales: `AGENTS.md`, el código y las pruebas los citan.
 
 ---
 
@@ -236,13 +236,6 @@ Los IDs son referenciales: `CLAUDE.md`, tests y `MIGRATION_PLAN.md` los citan.
 - Rule: Reutiliza la instancia sembrada y, si se elige el mismo nombre, la cuenta sembrada. Se ejecuta una sola vez
 - Config: `blocktics.setup.token` (`BLOCKTICS_SETUP_TOKEN`)
 - Estado: activa
-
-**RULE-USER-003 — Deuda técnica: dos entidades User**
-- Source: `auth-service/entity/User.java` y `data-access/entity/User.java`
-- Issue: Existen DOS entidades User separadas:
-  - `auth.entity.User`: password, roles, MFA, sesiones, dispositivos
-  - `dataaccess.entity.User`: profileData, preferences, locale, orgId
-- Acción pendiente: Unificar en `module-users` durante la migración (Fase 3 del MIGRATION_PLAN)
 
 ---
 

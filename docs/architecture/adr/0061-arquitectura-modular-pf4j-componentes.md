@@ -146,7 +146,7 @@ Todo JAR desplegable debe incluir `META-INF/blocktics/plugin.json` con `moduleTy
 - **Responsabilidad:** Isla interactiva rica (Web Component / React / Vite / Svelte) para el componente `<componente>`.
 - **Empaquetado:** Compilado en `deploy/static/extensions/<componente>/` (`scriptUrl` + `styleUrl`), **fuera de cualquier JAR**. Assets pesados (imágenes, SVGs, TopoJSON) en `deploy/static/` o SeaweedFS (ADR-0059).
 - **Lineamientos obligatorios:**
-  - **Cero duplicación por cliente:** una sola extensión genérica (`bt-commerce-cart`, `bt-commerce-orders`, etc.) parametrizada por atributos HTML y CSS design tokens del tema activo.
+  - **Cero duplicación por cliente:** una sola extensión genérica (`bt-ejemplo-cart`, `bt-ejemplo-orders`, etc.) parametrizada por atributos HTML y CSS design tokens del tema activo.
   - **Runtime / i18n compartido:** cuando un workspace o suite tiene múltiples islas, compartir vendor/i18n común (import maps o chunk compartido) para no duplicar locales en cada bundle.
   - **Seguridad:** mismo origen (`/api/v1/<dom>/**`), `credentials: 'same-origin'`, header `X-CSRF-TOKEN`, cero JWT en `localStorage`/`sessionStorage`, CSS encapsulado (Shadow DOM o prefijo estricto), sin `innerHTML` con datos de usuario.
 

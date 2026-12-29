@@ -9,7 +9,7 @@ que termina el TLS. El detalle de cada variable está en el
 | Archivo | Cuándo |
 |---------|--------|
 | `docker-compose.production.yml` | **Un servidor.** Es el que sigue esta guía |
-| `docker-compose.prod.yml` | Docker Swarm: usa redes `overlay` y etiquetas de nodo. Sus variables de base son `DB_USER` y `DB_PASSWORD` |
+| `docker-compose.swarm.yml` | Docker Swarm: usa redes `overlay` y etiquetas de nodo. Sus variables de base son `DB_USER` y `DB_PASSWORD` |
 
 Con cualquiera de los dos, una sola réplica del core ([motivos](../infrastructure/docker/compose/README.md#réplicas)).
 

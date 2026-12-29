@@ -1,6 +1,6 @@
 version: '3.8'
 
-# Docker Compose para producción
+# Producción en Docker Swarm. Para un solo servidor: docker-compose.production.yml
 # Arquitectura: Modular Monolith — un solo proceso Spring Boot (incluye Thymeleaf + HTMX)
 #
 # Una sola réplica de blocktics-core: las sesiones del panel, las notificaciones en vivo y las tareas

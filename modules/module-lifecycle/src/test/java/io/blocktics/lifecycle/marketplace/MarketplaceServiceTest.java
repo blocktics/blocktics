@@ -38,9 +38,9 @@ class MarketplaceServiceTest {
     void loadsAndFiltersDefaultCatalog() {
         var all = service.listCatalog("", "");
         assertThat(all).isNotEmpty();
-        assertThat(all).anyMatch(i -> "io.blocktics.plugins.ai-assistant".equals(i.entry().id()));
+        assertThat(all).anyMatch(i -> "io.blocktics.plugins.notifications".equals(i.entry().id()));
 
-        var filtered = service.listCatalog("asistente", "ia");
+        var filtered = service.listCatalog("notificaciones", "plataforma");
         assertThat(filtered).hasSize(1);
         assertThat(filtered.get(0).compatible()).isTrue();
     }

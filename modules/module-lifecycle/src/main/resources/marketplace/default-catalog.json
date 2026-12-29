@@ -1,39 +1,5 @@
 [
   {
-    "id": "io.blocktics.commerce.core",
-    "appName": "bt-commerce-core",
-    "name": "BlockTics Commerce — Catálogo",
-    "version": "2.0.0",
-    "category": "comercio",
-    "vendor": "BlockTics Ecosystem",
-    "description": "Catálogo multi-sitio, categorías, variantes, adicionales, precios, media y atributos extensibles JSONB.",
-    "coreVersionRange": ">=2.0.0 <3.0.0",
-    "requires": [],
-    "infraRequirements": [],
-    "downloadUrl": "",
-    "sha256": "",
-    "sizeBytes": 0,
-    "fileName": "bt-commerce-core-2.0.0.jar"
-  },
-  {
-    "id": "io.blocktics.plugins.ai-assistant",
-    "appName": "ai-assistant",
-    "name": "Asistente IA Configurable",
-    "version": "2.0.0",
-    "category": "ia",
-    "vendor": "BlockTics Ecosystem",
-    "description": "Asistente conversacional multi-tenant con soporte Gemini y modo fallback local sin costo.",
-    "coreVersionRange": ">=2.0.0 <3.0.0",
-    "requires": [],
-    "infraRequirements": [
-      "API Key LLM (opcional)"
-    ],
-    "downloadUrl": "",
-    "sha256": "",
-    "sizeBytes": 0,
-    "fileName": "app-ai-assistant-2.0.0.jar"
-  },
-  {
     "id": "io.blocktics.plugins.notifications",
     "appName": "notifications",
     "name": "Módulo de Notificaciones",

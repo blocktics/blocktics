@@ -188,6 +188,4 @@ completar cada fase:
 | 6 | Consolidar frontend (ver ADR-0050) |
 | 7 | Archivar directorios `src/` originales |
 
-Ver detalles de cada fase en docs/development/MIGRATION_PLAN.md.
-
 Ver contratos de plataforma en [docs/architecture/PLATFORM_CONTRACTS.md](../PLATFORM_CONTRACTS.md).

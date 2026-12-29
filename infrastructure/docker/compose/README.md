@@ -18,7 +18,7 @@ Spring Boot (`blocktics-core`) + frontend server-side Thymeleaf/HTMX/Alpine.js
 | `docker-compose.dev.yml` | Desarrollo local — infra + app (modular monolith) |
 | `docker-compose.staging.yml` | Staging ([guía](../../../docs/environments/staging/STAGING-README.md)) |
 | `docker-compose.production.yml` | Producción en un servidor ([guía](../../../docs/DEPLOYMENT_PRODUCTION.md)) |
-| `docker-compose.prod.yml` | Producción en Docker Swarm, con etiquetas de nodo |
+| `docker-compose.swarm.yml` | Producción en Docker Swarm, con etiquetas de nodo |
 | `env.example`, `env.staging.example` | Plantillas de variables de entorno |
 
 ---
@@ -104,23 +104,23 @@ Servicios disponibles en desarrollo:
 ```bash
 # Configurar variables de entorno
 cp env.example .env
-# Editar .env con valores reales (DB_PASSWORD, REDIS_PASSWORD,
+# Editar .env con valores reales (POSTGRES_PASSWORD, REDIS_PASSWORD,
 # JWT_ACTIVE_KID, JWT_PRIVATE_KEY_BASE64, etc.)
 
 # Levantar stack completo
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.production.yml up -d
 
 # Ver estado
-docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.production.yml ps
 
 # Logs
-docker compose -f docker-compose.prod.yml logs -f blocktics-core
+docker compose -f docker-compose.production.yml logs -f blocktics-core
 ```
 
 ### Variables requeridas en producción
 
 ```bash
-DB_PASSWORD=                # contraseña de postgres
+POSTGRES_PASSWORD=          # contraseña de postgres
 REDIS_PASSWORD=             # contraseña de redis
 JWT_ACTIVE_KID=             # Key ID de la clave activa
 JWT_PRIVATE_KEY_BASE64=     # clave privada RS256 (PKCS#8 DER) en base64
@@ -162,7 +162,7 @@ antiguo todavía presente (`<core>` es su nombre):
 ```bash
 docker cp <core>:/app/media ./media-respaldo
 docker cp <core>:/app/plugins ./plugins-respaldo
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.production.yml up -d
 docker cp ./media-respaldo/. <core>:/app/media
 docker cp ./plugins-respaldo/. <core>:/app/plugins
 docker exec -u root <core> chown -R blocktics:blocktics /app/media /app/plugins

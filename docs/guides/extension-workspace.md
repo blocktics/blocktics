@@ -146,13 +146,9 @@ Desde el workspace se ajusta:
 
 - **Textos propios del sitio** en el `config` del widget (título, subtítulo, botón…), traducidos con `config.i18n`.
 - **Otra apariencia**, con una plantilla de visualización (`displayTemplateCode` en `display-templates.json`)
-  que use los datos que el plugin deja en el contexto (`{{#each holders}}`, `{{msg.*}}`…). Las plantillas no
+  que use los datos que el plugin deja en el contexto (`{{#each items}}`, `{{msg.*}}`…). Las plantillas no
   llevan `<script>`: si hace falta interactividad, va en el plugin como fragmento HTMX.
 - Al aplicar el initializer con *refresh*, las plantillas de visualización ya creadas se actualizan.
-
-Widgets de este tipo: `feedback-board` (fragmentos en `/api/v1/feedback/public/fragments/**`),
-`gamification-leaderboard` y `gamification-badge-holders` (`badgeCodes`, `featuredCode`; en el contexto:
-`featured`, `holders`, `hasFeatured`, `hasHolders`, `isEmpty`).
 
 ---
 

@@ -195,8 +195,8 @@ tailwindcss -i platform/blocktics-core/src/main/resources/static/css/input.css \
 ```
 
 **Windows:**
-- El JAR exige **Java 25**. Si el `java` del PATH es otro (p. ej. 21: `UnsupportedClassVersionError`), usar el JDK 25
-  (`C:\Program Files\Zulu\zulu-25\bin\java.exe`). Gradle usa toolchain 25 por su cuenta.
+- El JAR exige **Java 25**. Si el `java` del PATH es otro (p. ej. 21: `UnsupportedClassVersionError`), usar el JDK 25.
+  Gradle usa toolchain 25 por su cuenta.
 - Gradle y el JAR necesitan `-Djdk.net.unixdomain.tmpdir=C:/Temp` (en Git Bash:
   `export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:/Temp"`); sin eso falla con
   "Unable to establish loopback connection".

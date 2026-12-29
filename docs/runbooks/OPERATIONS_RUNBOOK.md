@@ -49,8 +49,7 @@ falta y devuelve lo existente a como estaba en el respaldo; no borra nada. Si al
 - Los roles y usuarios solo los restaura un ADMIN o SUPER_ADMIN; el rol SUPER_ADMIN, solo otro SUPER_ADMIN.
 - Se puede restaurar en otra instancia u otro servidor: los identificadores se adaptan.
 - **No incluye** credenciales, secretos, historial de versiones de contenidos, qué apps estaban activas ni los datos de las
-  apps sin respaldo propio (`catalog`, `feedback`, `gamification`, `ai-assistant` y módulos externos). Para eso hace falta
-  el respaldo completo.
+  plugins sin respaldo propio. Para eso hace falta el respaldo completo.
 
 ### Respaldo completo
 

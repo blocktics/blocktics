@@ -15,8 +15,8 @@ BlockTics ha evolucionado hacia un **Modular Monolith** multi-tenant donde el es
    - Apariencia/tema del sitio (`sites.config.theme`), menús, estructuras, plantillas y tableros.
 2. **Registros operativos de módulos y apps**:
    - Módulos de plataforma (`module-objects`, `module-users`, `module-notifications`, etc.).
-   - Apps integradas (`app-cms`, `app-workflows`, `app-catalog`, `app-feedback`, `app-gamification`, `app-ai-assistant`).
-   - **Plugins externos hot-deploy** (por ejemplo, `bt-commerce`), que definen sus propias tablas y configuraciones.
+   - Apps integradas (`app-cms`, `app-workflows`).
+   - **Plugins externos hot-deploy** (por ejemplo, `bt-ejemplo`), que definen sus propias tablas y configuraciones.
 3. **Archivos binarios multimedia**:
    - Imágenes, documentos y videos almacenados en SeaweedFS (S3) o disco vía `MediaStorage` (ADR-0059).
 
@@ -72,7 +72,7 @@ public interface BackupContribution {
 
 ```java
 public record BackupDescriptor(
-    String moduleId,                 // Ej: "platform-core", "app-cms", "module-objects", "bt-commerce"
+    String moduleId,                 // Ej: "platform-core", "app-cms", "module-objects", "bt-ejemplo"
     String label,                    // Nombre legible en el panel: "CMS", "Objetos Dinámicos"
     String schemaVersion,            // Semver del formato de exportación del módulo, ej: "1.0.0"
     int order,                       // Orden determinístico de export/restore (10..39 core, 40..99 plataforma, 100+ apps/plugins)
@@ -99,7 +99,7 @@ public enum BackupCategory { CONFIG, DATA, MEDIA }
 | 50 | `module-objects` | `object_definitions` (esquemas, vistas admin) | `object_entries` (registros dinámicos) |
 | 60 | `app-cms` | Sitios (`sites`, `config.theme`), menús, estructuras, plantillas de contenido/visualización/página, componentes, tableros | Páginas, contenidos, traducciones, formularios, envíos, metadatos `cms_media` |
 | 70 | `app-workflows` | Definiciones de flujos y políticas de acceso | Ejecuciones/instancias de flujo |
-| 80+ | Resto de apps y plugins | Ajustes y definiciones propias (`app-catalog`, `app-feedback`, `app-gamification`, `app-ai-assistant`, plugins externos) | Registros de negocio propios |
+| 80+ | Resto de apps y plugins | Ajustes y definiciones propias (plugins externos) | Registros de negocio propios |
 
 > **Regla de cobertura mínima:** `platform-core` captura automáticamente todo ajuste guardado mediante `ModuleSettingsService` (`platform_module_settings`), `MessageOverrideService` (`platform_message_overrides`) y `configurations`. Ninguna configuración del panel queda desprotegida aunque un módulo nuevo aún no haya implementado su `BackupContribution` de registros.
 
@@ -279,7 +279,7 @@ Migración Flyway propuesta (`V51__Backup_module_schema.sql`):
 - **Fase 1 — Estándar, respaldo programado y descarga segura**:
   1. Agregar contrato `io.blocktics.platform.backup.*` en `sdk:blocktics-sdk`.
   2. Crear migración `V51__Backup_module_schema.sql` y módulo `modules/module-backup` (cifrado AES-256-GCM, streaming ZIP/NDJSON, almacenamiento S3 privado, scheduler de retención y auditoría).
-  3. Implementar contribuidores base: `platform-core`, `module-permissions`, `module-users` (sin secretos), `module-objects`, `app-cms`, `app-workflows` y `app-catalog`.
+  3. Implementar contribuidores base: `platform-core`, `module-permissions`, `module-users` (sin secretos), `module-objects`, `app-cms` y `app-workflows`.
   4. Crear UI **Panel de Control → Respaldos** (`/admin/backups`) y utilitario offline `scripts/decrypt-backup.py`.
 - **Fase 2 — Restauración guiada y Dry-Run**:
   1. Implementar `restoreConfig` y `restoreData` en cada `BackupContribution` con soporte de remapeo de IDs/idempotencia.

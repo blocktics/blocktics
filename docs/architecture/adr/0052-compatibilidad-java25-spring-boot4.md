@@ -101,5 +101,5 @@ BlockTics corre sobre **Spring Boot 4.2.1** (Spring Framework 7, Spring Security
 Flyway 12, Testcontainers 2), pasando por 4.0.11 y 4.1.4. Sin `spring-boot-jackson2` ni APIs deprecadas.
 Plataforma, `blocktics-sdk` y `workspace-template` pasan a la generación **2.0.0**; el core rechaza al cargar los
 plugins que no declaran `Spring-Boot-Version: 4.x` en su `MANIFEST.MF` (los compilados contra 3.5).
-Pendiente: migrar los workspaces de clientes contra el SDK 2.0
-([SPRING_BOOT_4_MIGRATION.md](../../development/SPRING_BOOT_4_MIGRATION.md), Fase 4).
+Los proyectos se migran contra el SDK 2.0
+([SPRING_BOOT_4_MIGRATION.md](../../development/SPRING_BOOT_4_MIGRATION.md)).
