@@ -109,6 +109,7 @@ Los IDs son referenciales: `AGENTS.md`, el código y las pruebas los citan.
 - Source: `SessionManagementService`
 - Config: `security.session.max-concurrent` (3)
 - Rule: Cuando se excede el límite, la sesión **más antigua** se termina (no se rechaza la nueva)
+- Rule: Quien vuelve con la sesión terminada va a `/login?expired`. Si visita una página pública, la ve como anónimo
 - Estado: activa | Configurable: Sí
 
 **RULE-SESSION-002 — Timeout absoluto de sesión**

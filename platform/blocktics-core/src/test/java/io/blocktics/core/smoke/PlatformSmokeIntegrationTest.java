@@ -614,6 +614,15 @@ class PlatformSmokeIntegrationTest {
             String published = "/public/smoke-paginas/madre";
             assertThat(mockMvc.perform(get(published).session(sessions.get("autor-paginas")))
                 .andReturn().getResponse().getContentAsString()).contains("Oferta");
+            // El panel lateral muestra el sitio de la página y cambia a él al pulsar una entrada
+            userWithRole(instance, "admin-paginas", "ADMIN");
+            MockHttpSession admin = login("admin-paginas");
+            admin.setAttribute("cms_active_site_id", otherSite);
+            assertThat(widgetHtml(published, admin)).contains("id=\"panel-site-switch\"", "name=\"siteId\" value=\"" + site + "\"");
+            mockMvc.perform(post("/admin/context/site").with(csrf()).session(admin)
+                    .param("siteId", site.toString()).param("returnUrl", "/admin/cms/content"))
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/admin/cms/content"));
+            assertThat(widgetHtml(published, admin)).doesNotContain("panel-site-switch");
             for (String username : List.of("editor-ajeno", "admin-ajeno")) {
                 assertThat(mockMvc.perform(get(published).session(sessions.get(username)))
                     .andReturn().getResponse().getContentAsString()).as(username).doesNotContain("Oferta");
@@ -776,6 +785,15 @@ class PlatformSmokeIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                 .contains("Tu sesión se cerró porque entraste desde otro dispositivo"));
+
+        // En una ruta pública no se pide entrar: se repite la visita como anónimo, sin bucle.
+        sessions.add(loginAdmin());
+        MockHttpSession expired = sessions.get(1);
+        mockMvc.perform(get("/public/no-existe?lang=es").session(expired))
+            .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/public/no-existe?lang=es"));
+        assertThat(expired.isInvalid()).isTrue();
+        mockMvc.perform(get("/public/no-existe?lang=es"))
+            .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).isNull());
     }
 
     @Test

@@ -9,6 +9,7 @@ import io.blocktics.auth.security.JwtAuthenticationFilter;
 import io.blocktics.auth.service.AccessVersion;
 import io.blocktics.auth.service.UserAccessLoader;
 import io.blocktics.auth.web.AdminFormLoginHandler;
+import io.blocktics.auth.web.ExpiredSessionStrategy;
 import io.blocktics.auth.web.MfaLoginFilter;
 import io.blocktics.auth.web.PasswordChangeFilter;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,8 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -121,6 +124,23 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** Páginas y archivos que ve cualquier visitante sin iniciar sesión. */
+    private static final String[] PUBLIC_PAGES = {
+        "/",
+        "/css/**", "/js/**", "/images/**",
+        "/cms/**", "/extensions/**",
+        "/favicon.ico",
+        "/public", "/public/**",
+        "/p", "/p/**",
+        "/w", "/w/**"
+    };
+
+    private static RequestMatcher anyOf(String... patterns) {
+        return new OrRequestMatcher(java.util.Arrays.stream(patterns)
+            .<RequestMatcher>map(PathPatternRequestMatcher.withDefaults()::matcher)
+            .toList());
+    }
+
     // Order(2): admin panel Thymeleaf — sesión, form login, CSRF activo
     @Bean
     @Order(2)
@@ -133,19 +153,14 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
-                    "/",
                     "/login", "/login/**",
                     "/setup", "/setup/**",
                     "/.well-known/jwks.json",
                     "/actuator/health",
                     "/actuator/health/**",
-                    "/css/**", "/js/**", "/images/**",
-                    "/cms/**", "/extensions/**",
-                    "/favicon.ico", "/error",
-                    "/public", "/public/**",
-                    "/p", "/p/**",
-                    "/w", "/w/**"
+                    "/error"
                 ).permitAll()
+                .requestMatchers(PUBLIC_PAGES).permitAll()
                 // ADR-0057 §7: roles de equipo o algún permiso en un rol global; cada pantalla mira el suyo.
                 .requestMatchers("/admin/**").access((authentication, context) ->
                     new org.springframework.security.authorization.AuthorizationDecision(
@@ -178,10 +193,11 @@ public class SecurityConfig {
                 .permitAll()
             )
             // RULE-SESSION-001: al superar el máximo se expira la sesión más vieja. Sin expiredUrl, Spring Security
-            // responde a la sesión expirada con un 200 y un texto plano; se lleva al login con un aviso.
+            // responde a la sesión expirada con un 200 y un texto plano; se lleva al login con un aviso, salvo en
+            // las páginas públicas, que se muestran como a cualquier visitante.
             .sessionManagement(session -> session
                 .maximumSessions(maxConcurrentSessions)
-                .expiredUrl("/login?expired"));
+                .expiredSessionStrategy(new ExpiredSessionStrategy(anyOf(PUBLIC_PAGES))));
         return http.build();
     }
 

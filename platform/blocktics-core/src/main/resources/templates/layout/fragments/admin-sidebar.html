@@ -7,6 +7,33 @@
 <!-- Fragmento reutilizable del Panel Lateral de BlockTics (Product Menu + Control Panel estilo Liferay) -->
 <div th:fragment="sidebarContent" class="flex flex-col w-[17rem] min-w-[17rem] bg-brand-900 h-full text-left">
 
+    <!-- Página de un sitio que no es el de la sesión: al pulsar una entrada del panel se cambia a ese sitio -->
+    <th:block th:if="${panelSiteSwitch != null}">
+        <form id="panel-site-switch" th:action="@{/admin/context/site}" method="post" class="hidden">
+            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input type="hidden" name="siteId" th:value="${panelSiteSwitch}">
+            <input type="hidden" name="returnUrl" value="/admin">
+        </form>
+        <script>
+            (function () {
+                const form = document.getElementById('panel-site-switch');
+                function open(event) {
+                    const middle = event.type === 'auxclick';
+                    if (event.defaultPrevented || (middle && event.button !== 1)) return;
+                    const link = event.target.closest('a[href]');
+                    if (!link || link.origin !== location.origin || !/^\/admin(\/|$)/.test(link.pathname)) return;
+                    event.preventDefault();
+                    const newTab = middle || event.ctrlKey || event.metaKey || event.shiftKey || link.target === '_blank';
+                    form.target = newTab ? '_blank' : '_self';
+                    form.elements.returnUrl.value = link.pathname + link.search;
+                    form.submit();
+                }
+                form.parentElement.addEventListener('click', open);
+                form.parentElement.addEventListener('auxclick', open);
+            })();
+        </script>
+    </th:block>
+
     <!-- Logo -->
     <div class="flex items-center justify-between h-14 px-4 border-b border-white/10 flex-shrink-0">
         <a th:href="@{/admin/dashboard}" class="flex items-center gap-2.5">

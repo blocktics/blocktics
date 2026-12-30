@@ -102,8 +102,12 @@ public class PageService {
         page.setIsPublic(isPublic);
         page.setAccessPermission(validAccessPermission(dto.getAccessPermission()));
         if (dto.getNavPlacement() != null) page.setNavPlacement(dto.getNavPlacement());
-        page.setIsPublished(false);
-        page.setStatus(Page.PageStatus.DRAFT);
+        if (dto.getStatus() == Page.PageStatus.PUBLISHED) {
+            page.publish();
+        } else {
+            page.setIsPublished(false);
+            page.setStatus(dto.getStatus() != null ? dto.getStatus() : Page.PageStatus.DRAFT);
+        }
         page.setOrderIndex(dto.getOrderIndex() != null ? dto.getOrderIndex() : 0);
 
         if (dto.getParentPageId() != null) {

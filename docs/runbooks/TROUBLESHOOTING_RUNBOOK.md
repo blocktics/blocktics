@@ -46,7 +46,7 @@ Algunas apps tienen la suya (`bt_ai_schema_history`, `bt_notif_schema_history`�
 | "Cuenta bloqueada" | Cinco intentos fallidos: se libera sola a los 15 minutos (RULE-AUTH-002) |
 | Muchos usuarios bloqueados a la vez | Comparten la IP de una CDN: definir `BLOCKTICS_TRUSTED_PROXIES` |
 | Vuelve a `/login` sin error | El proxy no envía `X-Forwarded-Proto: https`, y la cookie es `Secure` |
-| Vuelve a `/login?expired` | Superó el máximo de sesiones; se cerró la más antigua (RULE-SESSION-001) |
+| Vuelve a `/login?expired` | Superó el máximo de sesiones; se cerró la más antigua (RULE-SESSION-001). Las páginas públicas se siguen viendo |
 | El código MFA no vale | Revisar la hora del servidor (`date`) y del teléfono, o usar un código de respaldo |
 | Todos salen tras un despliegue | Es normal: las sesiones viven en la memoria del proceso |
 | No aparece "Entrar con passkey" | El dominio no coincide con `BLOCKTICS_PASSKEYS_RP_ID` |

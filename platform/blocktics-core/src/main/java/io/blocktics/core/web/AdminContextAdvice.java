@@ -15,9 +15,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.servlet.HandlerMapping;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -101,9 +103,28 @@ public class AdminContextAdvice {
         model.addAttribute("availableSites", availableSites);
         model.addAttribute("globalScopeId", SiteSummary.GLOBAL_SCOPE_ID);
 
-        SiteSummary activeSite = resolveActiveScope(request.getSession(false), activeInstanceId, availableSites);
+        HttpSession session = request.getSession(false);
+        SiteSummary viewedSite = isPageViewRoute ? siteOfRoute(request, availableSites) : null;
+        SiteSummary activeSite = viewedSite != null
+            ? viewedSite
+            : resolveActiveScope(session, activeInstanceId, availableSites);
+        // Ver una página no cambia el sitio de la sesión: otra pestaña del panel podría guardar en el equivocado.
+        // El menú lateral lo cambia al pulsar una de sus entradas.
+        if (viewedSite != null
+                && (session == null || !viewedSite.id().equals(session.getAttribute(PlatformAPIImpl.SESSION_ACTIVE_SITE_ID)))) {
+            model.addAttribute("panelSiteSwitch", viewedSite.id());
+        }
         model.addAttribute("shellActiveSite", activeSite);
         model.addAttribute("isGlobalScope", activeSite != null && activeSite.isGlobal());
+    }
+
+    /** Sitio de la página que se está viendo ({@code /public/{siteCode}/…}), o {@code null} si no es de esta instancia. */
+    private static SiteSummary siteOfRoute(HttpServletRequest request, List<SiteSummary> sites) {
+        if (!(request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables)
+                || !(variables.get("siteCode") instanceof String code)) {
+            return null;
+        }
+        return sites.stream().filter(s -> code.equals(s.code())).findFirst().orElse(null);
     }
 
     private SiteSummary resolveActiveScope(HttpSession session, UUID instanceId, List<SiteSummary> sites) {
