@@ -39,11 +39,11 @@ public class CmsPermissions implements PermissionContribution {
             instance("cms:structures:read", MODELS, "Ver estructuras", null),
             instance("cms:structures:write", MODELS, "Crear y editar estructuras", null),
             instance("cms:structures:delete", MODELS, "Eliminar estructuras", null),
-            instance("cms:templates:read", MODELS, "Ver plantillas", "Plantillas de contenido, de visualización y de página."),
+            instance("cms:templates:read", MODELS, "Ver plantillas", "Plantillas de contenido, de visualización y de sitio."),
             instance("cms:templates:write", MODELS, "Crear y editar plantillas de contenido y de visualización", null),
             instance("cms:templates:delete", MODELS, "Eliminar plantillas de contenido",
                 "También regenerar las plantillas incluidas."),
-            instance("cms:page-templates:write", MODELS, "Crear y editar plantillas de página", null),
+            instance("cms:page-templates:write", MODELS, "Crear y editar plantillas de sitio", null),
             instance("cms:components:read", MODELS, "Ver componentes", null),
             instance("cms:components:write", MODELS, "Crear y editar componentes", null),
             instance("cms:components:delete", MODELS, "Eliminar componentes", null)

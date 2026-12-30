@@ -9,7 +9,7 @@
 
     <div class="mb-6 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-            <a th:href="${backUrl}"
+            <a th:href="@{/admin/cms/sites(tab='templates')}"
                class="text-gray-400 hover:text-gray-600 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
@@ -17,8 +17,7 @@
             </a>
             <div>
                 <h1 class="text-2xl font-bold text-gray-900" th:text="${pageTitle}">Plantilla</h1>
-                <p class="text-xs text-gray-500 mt-0.5"
-                   th:text="${template.type?.name() == 'SITE' ? 'Define el conjunto de páginas públicas y privadas que tendrá un sitio al crearse.' : 'Configura visualmente el ancho y distribución de columnas de esta plantilla de página.'}"></p>
+                <p class="text-xs text-gray-500 mt-0.5">Define las páginas públicas y privadas que tendrá un sitio al crearse.</p>
             </div>
         </div>
     </div>
@@ -26,21 +25,13 @@
     <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
          th:text="${errorMessage}"></div>
 
-    <!-- Lista de plantillas de página disponibles para el selector del editor de sitios -->
-    <select id="availablePageTemplateOptions" class="hidden" aria-hidden="true">
-        <option th:each="pt : ${availablePageTemplates}" th:value="${pt.code}" th:text="${pt.name}"></option>
-    </select>
-
     <div id="templateEditorRoot"
-         th:attr="data-type=${template.type.name()}"
          x-data="templateEditor()"
          x-init="init()"
          class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         <form th:action="${formAction}" method="post" @submit="syncToTextarea()" class="lg:col-span-2 space-y-5">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <input type="hidden" name="type" th:value="${template.type.name()}">
-            <input type="hidden" name="siteId" th:value="${template.siteId}">
 
             <!-- Datos básicos -->
             <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
@@ -78,8 +69,7 @@
             <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
                 <div class="flex items-center justify-between border-b border-gray-100 pb-3">
                     <div>
-                        <h2 class="text-sm font-semibold text-gray-900"
-                            x-text="templateType === 'SITE' ? 'Páginas del Sitio' : 'Distribución de la Página'">Configuración</h2>
+                        <h2 class="text-sm font-semibold text-gray-900">Páginas del sitio</h2>
                         <p class="text-xs text-gray-400" x-show="!advancedMode">Edición visual simplificada</p>
                         <p class="text-xs text-amber-600" x-show="advancedMode">Modo avanzado: editando JSON directamente</p>
                     </div>
@@ -95,76 +85,8 @@
                     </label>
                 </div>
 
-                <!-- ── EDITOR FÁCIL: PLANTILLA DE PÁGINA ── -->
-                <div x-show="!advancedMode && templateType === 'PAGE'" class="space-y-5">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Ancho del contenedor</label>
-                        <div class="grid grid-cols-3 gap-3">
-                            <button type="button" @click="pageState.containerWidth = 'boxed'; syncToTextarea()"
-                                    :class="pageState.containerWidth === 'boxed' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-3 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Centrado</p>
-                                <p class="text-[11px] text-gray-400">boxed</p>
-                            </button>
-                            <button type="button" @click="pageState.containerWidth = 'wide'; syncToTextarea()"
-                                    :class="pageState.containerWidth === 'wide' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-3 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Amplio</p>
-                                <p class="text-[11px] text-gray-400">wide</p>
-                            </button>
-                            <button type="button" @click="pageState.containerWidth = 'fluid'; syncToTextarea()"
-                                    :class="pageState.containerWidth === 'fluid' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-3 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Fluido 100%</p>
-                                <p class="text-[11px] text-gray-400">fluid</p>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Distribución de columnas</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            <button type="button" @click="setSplit('100-0', 100)"
-                                    :class="pageState.mainRatio == 100 ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-2.5 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">1 Columna</p>
-                                <p class="text-[11px] text-gray-400">100%</p>
-                            </button>
-                            <button type="button" @click="setSplit('67-33', 67)"
-                                    :class="pageState.mainRatio == 67 ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-2.5 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Artículo</p>
-                                <p class="text-[11px] text-gray-400">67 / 33</p>
-                            </button>
-                            <button type="button" @click="setSplit('75-25', 75)"
-                                    :class="pageState.mainRatio == 75 ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-2.5 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Portal</p>
-                                <p class="text-[11px] text-gray-400">75 / 25</p>
-                            </button>
-                            <button type="button" @click="setSplit('50-50', 50)"
-                                    :class="pageState.mainRatio == 50 ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
-                                    class="p-2.5 rounded-lg border-2 text-center transition-colors">
-                                <p class="text-xs font-semibold">Simétrico</p>
-                                <p class="text-[11px] text-gray-400">50 / 50</p>
-                            </button>
-                        </div>
-
-                        <div class="mt-4">
-                            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
-                                <span>Ajuste fino — Columna principal: <strong class="text-gray-800" x-text="pageState.mainRatio + '%'"></strong></span>
-                                <span x-show="pageState.sidebarRatio > 0">Lateral: <strong class="text-indigo-700" x-text="pageState.sidebarRatio + '%'"></strong></span>
-                            </div>
-                            <input type="range" min="40" max="100" step="1"
-                                   x-model.number="pageState.mainRatio"
-                                   @input="pageState.sidebarRatio = 100 - pageState.mainRatio; pageState.columnSplit = pageState.mainRatio + '-' + pageState.sidebarRatio; syncToTextarea()"
-                                   class="w-full accent-brand-600">
-                        </div>
-                    </div>
-                </div>
-
                 <!-- ── EDITOR FÁCIL: PLANTILLA DE SITIO ── -->
-                <div x-show="!advancedMode && templateType === 'SITE'" class="space-y-6">
+                <div x-show="!advancedMode" class="space-y-6">
                     <div class="max-w-xs">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Idioma por defecto</label>
                         <select x-model="siteState.locale" @change="syncToTextarea()"
@@ -196,11 +118,10 @@
                                     <input type="text" x-model="p.slug" @input="syncToTextarea()"
                                            placeholder="slug"
                                            class="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-md">
-                                    <select x-model="p.pageTemplate" @change="syncToTextarea()"
+                                    <select x-model="p.columns" aria-label="Columnas" @change="syncToTextarea()"
                                             class="sm:col-span-3 px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white">
-                                        <option value="">Sin plantilla</option>
-                                        <template x-for="pt in pageTemplateOptions" :key="pt.code">
-                                            <option :value="pt.code" x-text="pt.name"></option>
+                                        <template x-for="o in columnOptions(p)" :key="o.value">
+                                            <option :value="o.value" x-text="o.label" :selected="o.value === p.columns"></option>
                                         </template>
                                     </select>
                                     <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
@@ -221,11 +142,10 @@
                                             <input type="text" x-model="ch.slug" @input="syncToTextarea()"
                                                    placeholder="slug"
                                                    class="sm:col-span-3 px-2 py-1 text-xs font-mono border border-gray-200 rounded">
-                                            <select x-model="ch.pageTemplate" @change="syncToTextarea()"
+                                            <select x-model="ch.columns" aria-label="Columnas" @change="syncToTextarea()"
                                                     class="sm:col-span-4 px-2 py-1 text-xs border border-gray-200 rounded bg-white">
-                                                <option value="">Sin plantilla</option>
-                                                <template x-for="pt in pageTemplateOptions" :key="pt.code">
-                                                    <option :value="pt.code" x-text="pt.name"></option>
+                                                <template x-for="o in columnOptions(ch)" :key="o.value">
+                                                    <option :value="o.value" x-text="o.label" :selected="o.value === ch.columns"></option>
                                                 </template>
                                             </select>
                                             <div class="sm:col-span-1 text-right">
@@ -260,11 +180,10 @@
                                     <input type="text" x-model="p.slug" @input="syncToTextarea()"
                                            placeholder="slug"
                                            class="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-gray-300 rounded-md">
-                                    <select x-model="p.pageTemplate" @change="syncToTextarea()"
+                                    <select x-model="p.columns" aria-label="Columnas" @change="syncToTextarea()"
                                             class="sm:col-span-3 px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white">
-                                        <option value="">Sin plantilla</option>
-                                        <template x-for="pt in pageTemplateOptions" :key="pt.code">
-                                            <option :value="pt.code" x-text="pt.name"></option>
+                                        <template x-for="o in columnOptions(p)" :key="o.value">
+                                            <option :value="o.value" x-text="o.label" :selected="o.value === p.columns"></option>
                                         </template>
                                     </select>
                                     <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
@@ -285,11 +204,10 @@
                                             <input type="text" x-model="ch.slug" @input="syncToTextarea()"
                                                    placeholder="slug"
                                                    class="sm:col-span-3 px-2 py-1 text-xs font-mono border border-gray-200 rounded">
-                                            <select x-model="ch.pageTemplate" @change="syncToTextarea()"
+                                            <select x-model="ch.columns" aria-label="Columnas" @change="syncToTextarea()"
                                                     class="sm:col-span-4 px-2 py-1 text-xs border border-gray-200 rounded bg-white">
-                                                <option value="">Sin plantilla</option>
-                                                <template x-for="pt in pageTemplateOptions" :key="pt.code">
-                                                    <option :value="pt.code" x-text="pt.name"></option>
+                                                <template x-for="o in columnOptions(ch)" :key="o.value">
+                                                    <option :value="o.value" x-text="o.label" :selected="o.value === ch.columns"></option>
                                                 </template>
                                             </select>
                                             <div class="sm:col-span-1 text-right">
@@ -314,7 +232,7 @@
                     </div>
                     <textarea id="templateContent" name="content" rows="16" required
                               @input="syncFromTextarea()"
-                              th:text="${template.content}"
+                              th:text="${templateContent}"
                               class="w-full px-3 py-2.5 text-xs font-mono bg-gray-900 text-gray-100 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                     <p x-show="jsonError" x-text="jsonError" class="text-xs text-red-600 mt-1.5 font-medium"></p>
                     <p x-show="!jsonError" class="text-xs text-green-600 mt-1.5">JSON válido y sincronizado con el editor visual</p>
@@ -322,7 +240,7 @@
             </div>
 
             <div class="flex items-center justify-end gap-3">
-                <a th:href="${backUrl}"
+                <a th:href="@{/admin/cms/sites(tab='templates')}"
                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
                     Cancelar
                 </a>
@@ -340,44 +258,8 @@
                 <span class="text-[11px] text-gray-400">En vivo</span>
             </div>
 
-            <!-- Preview visual de Plantilla de Página -->
-            <div x-show="templateType === 'PAGE'" class="rounded-xl border border-gray-200 bg-slate-50 p-4">
-                <div class="flex items-center gap-1.5 mb-3 pb-2 border-b border-gray-200">
-                    <span class="w-2.5 h-2.5 rounded-full bg-red-300"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-300"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-green-300"></span>
-                    <span class="ml-2 text-[10px] font-mono text-gray-400">/public/mi-sitio/pagina</span>
-                </div>
-                <div :class="pageState.containerWidth === 'boxed' ? 'max-w-[78%] mx-auto' : (pageState.containerWidth === 'wide' ? 'max-w-[90%] mx-auto' : 'w-full')"
-                     class="space-y-2 transition-all">
-                    <div class="h-9 rounded-lg bg-brand-100 border border-brand-200 flex items-center justify-center text-xs font-semibold text-brand-700">
-                        Zona Hero
-                    </div>
-                    <div class="flex gap-2 h-32">
-                        <div :style="'width:' + pageState.mainRatio + '%'"
-                             class="rounded-lg bg-white border border-gray-300 flex flex-col items-center justify-center text-xs font-semibold text-gray-700 transition-all">
-                            <span>Contenido Principal</span>
-                            <span class="text-[11px] font-mono text-gray-400 mt-0.5" x-text="pageState.mainRatio + '%'"></span>
-                        </div>
-                        <div x-show="pageState.sidebarRatio > 0"
-                             :style="'width:' + pageState.sidebarRatio + '%'"
-                             class="rounded-lg bg-indigo-50 border border-indigo-200 flex flex-col items-center justify-center text-xs font-semibold text-indigo-700 transition-all">
-                            <span>Lateral</span>
-                            <span class="text-[11px] font-mono text-indigo-400 mt-0.5" x-text="pageState.sidebarRatio + '%'"></span>
-                        </div>
-                    </div>
-                    <div class="h-7 rounded-lg bg-gray-200/80 flex items-center justify-center text-[11px] font-medium text-gray-600">
-                        Footer
-                    </div>
-                </div>
-                <p class="text-[11px] text-gray-400 text-center mt-3">
-                    Contenedor: <strong class="text-gray-600" x-text="pageState.containerWidth"></strong> ·
-                    Columnas: <strong class="text-gray-600" x-text="pageState.columnSplit"></strong>
-                </p>
-            </div>
-
             <!-- Preview visual de Plantilla de Sitio -->
-            <div x-show="templateType === 'SITE'" class="space-y-3">
+            <div class="space-y-3">
                 <div class="rounded-lg bg-sky-50/70 border border-sky-200/80 p-3">
                     <p class="text-[11px] font-semibold text-sky-800 uppercase tracking-wider mb-2">🌐 Árbol Público</p>
                     <ul class="space-y-1 text-xs">
@@ -433,18 +315,8 @@
 <script>
 function templateEditor() {
     return {
-        templateType: 'PAGE',
         advancedMode: false,
         jsonError: '',
-        pageTemplateOptions: [],
-        pageState: {
-            template: 'custom',
-            containerWidth: 'boxed',
-            columnSplit: '67-33',
-            mainRatio: 67,
-            sidebarRatio: 33,
-            zones: { hero: [], main: [], sidebar: [], footer: [] }
-        },
         siteState: {
             locale: 'es',
             publicPages: [],
@@ -452,14 +324,6 @@ function templateEditor() {
         },
 
         init() {
-            const root = document.getElementById('templateEditorRoot');
-            this.templateType = root?.dataset.type || 'PAGE';
-
-            const optSelect = document.getElementById('availablePageTemplateOptions');
-            if (optSelect) {
-                this.pageTemplateOptions = Array.from(optSelect.options).map(o => ({ code: o.value, name: o.text }));
-            }
-
             this.syncFromTextarea();
         },
 
@@ -472,18 +336,24 @@ function templateEditor() {
             this.advancedMode = !this.advancedMode;
         },
 
-        setSplit(split, main) {
-            this.pageState.columnSplit = split;
-            this.pageState.mainRatio = main;
-            this.pageState.sidebarRatio = 100 - main;
-            this.syncToTextarea();
+        // Un ancho escrito en el modo JSON también debe verse en la lista
+        columnOptions(node) {
+            const options = [
+                { value: '100', label: '1 columna' },
+                { value: '50-50', label: '2 columnas (50/50)' },
+                { value: '67-33', label: 'Principal + lateral (67/33)' },
+                { value: '75-25', label: 'Principal + lateral (75/25)' },
+                { value: '33-33-33', label: '3 columnas' }
+            ];
+            if (node.columns && !options.some(o => o.value === node.columns)) options.push({ value: node.columns, label: node.columns });
+            return options;
         },
 
         addPage(listKey) {
             this.siteState[listKey].push({
                 title: '',
                 slug: '',
-                pageTemplate: this.pageTemplateOptions[0]?.code || '',
+                columns: '100',
                 published: true,
                 children: []
             });
@@ -495,7 +365,7 @@ function templateEditor() {
             parent.children.push({
                 title: '',
                 slug: '',
-                pageTemplate: this.pageTemplateOptions[0]?.code || '',
+                columns: '100',
                 published: true
             });
             this.syncToTextarea();
@@ -518,8 +388,7 @@ function templateEditor() {
             const el = document.getElementById('templateContent');
             if (!el) return;
             if (this.advancedMode) return;
-            const payload = this.templateType === 'SITE' ? this.siteState : this.pageState;
-            el.value = JSON.stringify(payload, null, 2);
+            el.value = JSON.stringify(this.siteState, null, 2);
             this.jsonError = '';
         },
 
@@ -529,23 +398,11 @@ function templateEditor() {
             try {
                 const parsed = JSON.parse(el.value);
                 this.jsonError = '';
-                if (this.templateType === 'SITE') {
-                    this.siteState = {
-                        locale: parsed.locale || 'es',
-                        publicPages: Array.isArray(parsed.publicPages) ? parsed.publicPages.map(p => ({ ...p, children: p.children || [] })) : [],
-                        privatePages: Array.isArray(parsed.privatePages) ? parsed.privatePages.map(p => ({ ...p, children: p.children || [] })) : []
-                    };
-                } else {
-                    const main = parsed.mainRatio ?? 67;
-                    this.pageState = {
-                        template: parsed.template || 'custom',
-                        containerWidth: parsed.containerWidth || 'boxed',
-                        columnSplit: parsed.columnSplit || (main + '-' + (100 - main)),
-                        mainRatio: main,
-                        sidebarRatio: parsed.sidebarRatio ?? (100 - main),
-                        zones: parsed.zones || { hero: [], main: [], sidebar: [], footer: [] }
-                    };
-                }
+                this.siteState = {
+                    locale: parsed.locale || 'es',
+                    publicPages: Array.isArray(parsed.publicPages) ? parsed.publicPages.map(p => ({ ...p, children: p.children || [] })) : [],
+                    privatePages: Array.isArray(parsed.privatePages) ? parsed.privatePages.map(p => ({ ...p, children: p.children || [] })) : []
+                };
             } catch (e) {
                 this.jsonError = 'JSON inválido: ' + e.message;
             }

@@ -78,6 +78,23 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 - Rule: Mismo algoritmo que RULE-CONTENT-004
 - Estado: activa
 
+**RULE-PAGE-003 — Filas dentro de una columna**
+- Source: `PageLayoutDto.LayoutSectionDto.rows`, `PageLayoutDto.LayoutRowDto`, `CmsPageViewController`, `page-view.html`
+- Rule: Una columna de una sección puede dividirse en filas, y cada fila lleva sus propias columnas. Una fila no contiene más filas
+- Rule: `rows` sigue el orden de las columnas. Una columna con filas guarda sus bloques en ellas y deja vacío su lugar en `slots`
+- Rule: Sin filas, `rows` no se escribe: el diseño guardado es el mismo de antes
+- Rule: Las filas ocupan juntas el alto de la sección. En pantallas chicas todo se apila en orden
+- Rule: Quitar una fila o una columna en el editor pasa sus bloques a la vecina; nunca los borra
+- Estado: activa
+
+**RULE-PAGE-004 — Diseño inicial de las páginas**
+- Source: `CmsTemplateService`, `SiteTemplateSpec`, `V54__Remove_page_templates.sql`
+- Rule: No hay plantillas de página: una página nueva empieza vacía y se diseña con secciones
+- Rule: Una plantilla de **sitio** crea cada página con una sección vacía según sus `columns` y `contentWidth`
+- Rule: Los códigos antiguos (`pageTemplate`: `landing`, `article-sidebar`, `two-columns`, `portal-fluid`) se leen como
+  columnas; cualquier otro equivale a una columna
+- Estado: activa
+
 ---
 
 ## Stubs pendientes

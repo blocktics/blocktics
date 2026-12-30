@@ -233,6 +233,12 @@ class CmsDeclarativeSiteInitializerHandlerTest {
                     "sections": [
                       { "id": "s1", "slots": [[
                         { "type": "widget", "widgetCode": "object-list", "displayTemplateCode": "tarjetas-compartidas" }
+                      ]] },
+                      { "id": "s2", "columns": "50-50", "slots": [[], []], "rows": [[], [
+                        { "columns": "100", "slots": [[]] },
+                        { "columns": "50-50", "slots": [[], [
+                          { "type": "widget", "widgetCode": "object-list", "displayTemplateCode": "tarjetas-compartidas" }
+                        ]] }
                       ]] }
                     ]
                   }
@@ -262,6 +268,9 @@ class CmsDeclarativeSiteInitializerHandlerTest {
         verify(pageRepository).save(pageCaptor.capture());
         PageLayoutDto layout = objectMapper.readValue(pageCaptor.getValue().getLayoutData(), PageLayoutDto.class);
         assertThat(layout.getSections().get(0).getSlots().get(0).get(0).getDisplayTemplateId()).isEqualTo(sharedAdtId);
+        List<PageLayoutDto.LayoutRowDto> rows = layout.getSections().get(1).rowsOf(1);
+        assertThat(rows).extracting(PageLayoutDto.LayoutRowDto::getColumns).containsExactly("100", "50-50");
+        assertThat(rows.get(1).getSlots().get(1).get(0).getDisplayTemplateId()).isEqualTo(sharedAdtId);
         verify(displayTemplateRepository, never()).save(any(CmsDisplayTemplate.class));
     }
 

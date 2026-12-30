@@ -202,8 +202,11 @@ public class CmsBackupContribution implements BackupContribution {
         restoreRows(reader, "content-templates.json",
                 tables.into("content_templates").naturalKey("code").reference("site_id", "sites")
                         .reference("structure_id", "content_structures"));
-        restoreRows(reader, "page-templates.json",
-                tables.into("templates").naturalKey("site_id", "code").reference("site_id", "sites"));
+        // Los respaldos antiguos traen también las plantillas de página, que ya no existen
+        RestoreTables.Import siteTemplates = tables.into("templates").naturalKey("site_id", "code").reference("site_id", "sites");
+        for (Map<String, Object> template : reader.readRows("page-templates.json")) {
+            if ("SITE".equals(template.get("type"))) siteTemplates.row(template);
+        }
         restoreRows(reader, "navigation-menus.json",
                 tables.into("cms_navigation_menus").naturalKey("code").reference("site_id", "sites"));
         restoreRows(reader, "display-templates.json",

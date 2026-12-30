@@ -242,6 +242,8 @@ class PlatformSmokeIntegrationTest {
         Map<String, String> before = tableContents(source);
         String recordsBefore = objectRecords(source);
         assertThat(before.values()).as("cada tabla tiene algo que recuperar").doesNotContainNull();
+        // Los respaldos antiguos traen plantillas de página: no deben volver (RULE-PAGE-004)
+        insert("templates (instance_id, name, code, type, content) VALUES (?, 'Vieja', 'vieja', 'PAGE', '{}')", source);
 
         BackupSnapshot snapshot = backupOrchestrator.runBackupSync(new BackupRequestDto(source, null, BackupScope.INSTANCE,
             Set.of(BackupCategory.CONFIG, BackupCategory.DATA, BackupCategory.MEDIA), Set.of(), true,
@@ -430,7 +432,7 @@ class PlatformSmokeIntegrationTest {
         UUID globalType = jdbcTemplate.queryForObject("SELECT id FROM page_types WHERE instance_id IS NULL AND code = 'CONTENT'", UUID.class);
         UUID structure = insert("content_structures (instance_id, name, code, fields) VALUES (?, 'Nota', 'nota', '[]')", i);
         UUID template = insert("content_templates (instance_id, structure_id, name, code, template_body) VALUES (?, ?, 'T', 't', '<p/>')", i, structure);
-        insert("templates (instance_id, site_id, name, code, type, content) VALUES (?, ?, 'P', 'p', 'PAGE', '<p/>')", i, site);
+        insert("templates (instance_id, site_id, name, code, type, content) VALUES (?, ?, 'P', 'p', 'SITE', '{}')", i, site);
         insert("cms_navigation_menus (instance_id, site_id, code, name) VALUES (?, ?, 'main', 'Main')", i, site);
         insert("dashboards (instance_id, code, name) VALUES (?, 'ventas', 'Ventas')", i);
 
@@ -555,6 +557,15 @@ class PlatformSmokeIntegrationTest {
                 .as("un visitante anónimo no ve la página privada").doesNotContain("Madre reservada");
             assertThat(completePage("/public/smoke-paginas/aviso")).contains("Texto del aviso");
 
+            // RULE-PAGE-003: columna dividida en filas, una de ellas con dos columnas
+            UUID notice = jdbcTemplate.queryForObject("SELECT id FROM contents WHERE instance_id = ? AND slug = 'aviso'", UUID.class, instance);
+            jdbcTemplate.update("UPDATE pages SET layout_data = ? WHERE id = ?", """
+                {"template":"sections-v2","sections":[{"id":"s","columns":"50-50","slots":[[],[]],
+                  "rows":[[],[{"columns":"100","slots":[[]]},{"columns":"38-62","slots":[[],[{"id":"%s","type":"content"}]]}]]}]}
+                """.formatted(notice), publishedPage(instance, site, null, "Con filas", "con-filas", true));
+            assertThat(completePage("/public/smoke-paginas/con-filas"))
+                .contains("data-columns=\"100\"", "data-columns=\"38-62\"", "Texto del aviso");
+
             // RULE-CONTENT-006: lo que no está publicado solo lo ve quien puede editar ese sitio
             insert("contents (instance_id, site_id, title, slug, body, status, author_id) "
                 + "VALUES (?, ?, 'Oferta', 'oferta', '<p>Oferta secreta</p>', 'DRAFT', ?)", instance, site, author);
@@ -660,8 +671,8 @@ class PlatformSmokeIntegrationTest {
         Integer latest = jdbcTemplate.queryForObject(
             "SELECT max(CAST(version AS integer)) FROM blocktics_schema_history WHERE success = true", Integer.class);
         assertThat(failed).isZero();
-        // La última migración aplicada no puede ser anterior a V53 (vigencia de contenidos, RULE-CONTENT-007).
-        assertThat(latest).isGreaterThanOrEqualTo(53);
+        // La última migración aplicada no puede ser anterior a V54 (retiro de las plantillas de página).
+        assertThat(latest).isGreaterThanOrEqualTo(54);
     }
 
     @Test
@@ -738,6 +749,12 @@ class PlatformSmokeIntegrationTest {
         String html = dashboard.getResponse().getContentAsString();
         assertThat(html).contains("href=\"/admin/instances\"").contains("href=\"/admin/permissions\"");
         assertThat(html).doesNotContain("sec:authorize");
+
+        for (String path : List.of("/admin/cms/pages", "/admin/cms/sites?tab=templates", "/admin/cms/templates/new")) {
+            String screen = mockMvc.perform(get(path).session(session)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            assertThat(screen.strip()).as(path).endsWith("</html>");
+        }
     }
 
     @Test

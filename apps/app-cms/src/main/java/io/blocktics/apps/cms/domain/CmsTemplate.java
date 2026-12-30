@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import java.util.UUID;
 
 /**
- * Plantilla declarativa en JSON (de Página o de Sitio).
+ * Plantilla de sitio declarativa en JSON.
  * Mapeada sobre la tabla existente `templates` (V1__Initial_schema.sql).
  */
 @Entity
@@ -35,7 +35,7 @@ public class CmsTemplate extends BaseEntity {
 
     @Column(name = "type", nullable = false, length = 50)
     @Enumerated(EnumType.STRING)
-    private TemplateType type = TemplateType.PAGE;
+    private TemplateType type = TemplateType.SITE;
 
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     private String content;
@@ -68,7 +68,6 @@ public class CmsTemplate extends BaseEntity {
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public enum TemplateType {
-        PAGE,
         SITE
     }
 }

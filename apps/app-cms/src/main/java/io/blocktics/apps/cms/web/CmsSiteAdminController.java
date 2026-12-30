@@ -313,10 +313,10 @@ public class CmsSiteAdminController {
             throw new IllegalStateException("No se pudo resolver el tenant autenticado");
         }
 
-        List<CmsTemplate> siteTemplates = templateService.findAllByType(CmsTemplate.TemplateType.SITE);
+        List<CmsTemplate> siteTemplates = templateService.findAll();
         if (siteTemplates.isEmpty()) {
             templateService.seedDefaultTemplates();
-            siteTemplates = templateService.findAllByType(CmsTemplate.TemplateType.SITE);
+            siteTemplates = templateService.findAll();
         }
 
         List<SiteTemplateCard> siteTemplateCards = siteTemplates.stream()
@@ -356,10 +356,10 @@ public class CmsSiteAdminController {
             } catch (Exception ignored) {}
         }
 
-        List<CmsTemplate> siteTemplates = templateService.findActiveByType(CmsTemplate.TemplateType.SITE);
+        List<CmsTemplate> siteTemplates = templateService.findActive();
         if (siteTemplates.isEmpty()) {
             templateService.seedDefaultTemplates();
-            siteTemplates = templateService.findActiveByType(CmsTemplate.TemplateType.SITE);
+            siteTemplates = templateService.findActive();
         }
         model.addAttribute("siteTemplates", siteTemplates);
         model.addAttribute("siteTheme", SiteThemeConfig.presetOf("modern-indigo"));

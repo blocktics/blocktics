@@ -59,6 +59,24 @@ Los contenidos de `contents.json` y las secciones de `pages.json` aceptan fechas
 (RULE-CONTENT-007): `"visibleFrom": "2027-12-01"`, `"visibleUntil": "2028-01-06"` y `"visibleYearly": true`
 para repetirlas cada año. Una fecha inválida detiene la carga del sitio.
 
+Una columna de una sección puede dividirse en filas con `rows` (RULE-PAGE-003), que sigue el orden de las columnas.
+Este ejemplo deja la primera columna entera y divide la segunda en una fila completa y otra de dos columnas:
+
+```json
+{
+  "id": "destacados",
+  "columns": "50-50",
+  "slots": [ [ { "type": "content", "contentSlug": "portada" } ], [] ],
+  "rows": [
+    [],
+    [
+      { "columns": "100",   "slots": [ [ { "type": "content", "contentSlug": "noticia" } ] ] },
+      { "columns": "50-50", "slots": [ [ { "type": "content", "contentSlug": "agenda" } ], [ { "type": "content", "contentSlug": "contacto" } ] ] }
+    ]
+  ]
+}
+```
+
 Objetos y flujos se crean antes que las páginas, así que `pages.json` puede usar `object-list`,
 `object-detail` y `workflow-embed` apuntando a ellos.
 

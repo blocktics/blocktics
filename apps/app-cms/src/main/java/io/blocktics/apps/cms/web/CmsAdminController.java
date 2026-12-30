@@ -2,7 +2,6 @@ package io.blocktics.apps.cms.web;
 
 import tools.jackson.databind.ObjectMapper;
 import io.blocktics.apps.cms.domain.CmsDisplayTemplate;
-import io.blocktics.apps.cms.domain.CmsTemplate;
 import io.blocktics.apps.cms.domain.Content;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.Site;
@@ -208,9 +207,8 @@ public class CmsAdminController {
     }
 
     public record PageTreeNode(PageDto page, int depth, int childrenCount) {}
-    public record PageTemplateCard(CmsTemplate template, io.blocktics.apps.cms.dto.PageLayoutDto layout) {}
 
-    // ── Pages (Site Builder estilo Liferay: Públicas, Privadas y Plantillas) ──
+    // ── Pages (Site Builder estilo Liferay: Públicas y Privadas) ──
 
     @PreAuthorize("@access.can('cms:pages:read')")
     @GetMapping("/pages")
@@ -239,29 +237,7 @@ public class CmsAdminController {
             .filter(p -> !Boolean.TRUE.equals(p.getIsPublic()))
             .toList();
 
-        List<CmsTemplate> pageTemplates = globalScope
-            ? templateService.findGlobalByType(CmsTemplate.TemplateType.PAGE)
-            : templateService.findForSiteIncludingGlobal(activeSite != null ? activeSite.getId() : null, CmsTemplate.TemplateType.PAGE);
-        if (pageTemplates.isEmpty()) {
-            templateService.seedDefaultTemplates();
-            pageTemplates = globalScope
-                ? templateService.findGlobalByType(CmsTemplate.TemplateType.PAGE)
-                : templateService.findForSiteIncludingGlobal(activeSite != null ? activeSite.getId() : null, CmsTemplate.TemplateType.PAGE);
-        }
-        List<PageTemplateCard> pageTemplateCards = pageTemplates.stream()
-            .map(t -> new PageTemplateCard(t, templateService.parsePageLayout(t.getContent())))
-            .toList();
-
-        String activeTab;
-        if (globalScope) {
-            activeTab = "templates";
-        } else if ("private".equalsIgnoreCase(tab)) {
-            activeTab = "private";
-        } else if ("templates".equalsIgnoreCase(tab)) {
-            activeTab = "templates";
-        } else {
-            activeTab = "public";
-        }
+        String activeTab = "private".equalsIgnoreCase(tab) ? "private" : "public";
 
         List<PageDto> currentTabPages = "private".equals(activeTab) ? privatePages : publicPages;
         List<PageTreeNode> pageTree = buildPageTree(currentTabPages);
@@ -275,8 +251,6 @@ public class CmsAdminController {
         model.addAttribute("pages", currentTabPages);
         model.addAttribute("pageTree", pageTree);
         model.addAttribute("pageForest", buildPageForest(pageTree));
-        model.addAttribute("pageTemplateCards", pageTemplateCards);
-        model.addAttribute("pageTemplatesCount", pageTemplateCards.size());
         model.addAttribute("activeTab", activeTab);
         model.addAttribute("publicCount", publicPages.size());
         model.addAttribute("privateCount", privatePages.size());
@@ -316,19 +290,10 @@ public class CmsAdminController {
         page.setOrderIndex(0);
 
         List<PageDto> parentCandidates = resolveParentCandidates(page.getSiteId(), isPublic, null);
-        List<CmsTemplate> pageTemplates = templateService.findActiveForSiteIncludingGlobal(
-            page.getSiteId(), CmsTemplate.TemplateType.PAGE);
-        if (pageTemplates.isEmpty()) {
-            templateService.seedDefaultTemplates();
-            pageTemplates = templateService.findActiveForSiteIncludingGlobal(
-                page.getSiteId(), CmsTemplate.TemplateType.PAGE);
-        }
-
         model.addAttribute("page", page);
         model.addAttribute("sites", resolveSites());
         model.addAttribute("activeSite", activeSite);
         model.addAttribute("parentCandidates", parentCandidates);
-        model.addAttribute("pageTemplates", pageTemplates);
         model.addAttribute("pageTypes", resolvePageTypes());
         model.addAttribute("statuses", Page.PageStatus.values());
         model.addAttribute("pageTitle", isPublic ? "Nueva página pública" : "Nueva página privada");
@@ -344,9 +309,6 @@ public class CmsAdminController {
             UUID instanceId = resolveInstanceId();
             dto.setInstanceId(instanceId);
             if (dto.getAuthorId() == null) dto.setAuthorId(platformAPI.currentUser().id());
-            if (dto.getTemplateId() != null && (dto.getLayoutData() == null || dto.getLayoutData().isBlank())) {
-                templateService.resolvePageTemplateLayout(dto.getTemplateId()).ifPresent(dto::setLayoutData);
-            }
             pageService.create(dto);
             redirectAttrs.addFlashAttribute("successMessage", "Página creada correctamente.");
         } catch (Exception e) {

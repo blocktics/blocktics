@@ -3,6 +3,7 @@ package io.blocktics.apps.cms.service;
 import io.blocktics.apps.cms.domain.CmsTemplate;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.Site;
+import io.blocktics.apps.cms.dto.PageLayoutDto;
 import io.blocktics.apps.cms.repository.CmsTemplateRepository;
 import io.blocktics.apps.cms.repository.PageRepository;
 import io.blocktics.apps.cms.repository.PageTypeRepository;
@@ -59,17 +60,16 @@ class CmsTemplateServiceTest {
     }
 
     @Test
-    void validateAndFormatJson_acceptsMinimalPageTemplate() {
-        String formatted = service.validateAndFormatJson(CmsTemplate.TemplateType.PAGE,
-            "{\"containerWidth\":\"wide\",\"columnSplit\":\"100-0\",\"mainRatio\":100}");
+    void validateAndFormatJson_convertsOldPageTemplateCodesToColumns() {
+        String formatted = service.validateAndFormatJson(
+            "{\"publicPages\":[{\"title\":\"Inicio\",\"pageTemplate\":\"portal-fluid\"},{\"title\":\"Otra\",\"pageTemplate\":\"propia\"}]}");
 
-        assertThat(formatted).contains("\"containerWidth\" : \"wide\"");
-        assertThat(formatted).contains("\"columnSplit\" : \"100-0\"");
+        assertThat(formatted).contains("\"columns\" : \"75-25\"", "\"contentWidth\" : \"full\"").doesNotContain("pageTemplate");
     }
 
     @Test
     void validateAndFormatJson_rejectsEmptySiteTemplate() {
-        assertThatThrownBy(() -> service.validateAndFormatJson(CmsTemplate.TemplateType.SITE,
+        assertThatThrownBy(() -> service.validateAndFormatJson(
             "{\"locale\":\"es\",\"publicPages\":[],\"privatePages\":[]}"))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("al menos una página");
@@ -77,16 +77,15 @@ class CmsTemplateServiceTest {
 
     @Test
     void validateAndFormatJson_rejectsMalformedJson() {
-        assertThatThrownBy(() -> service.validateAndFormatJson(CmsTemplate.TemplateType.PAGE, "{bad-json"))
+        assertThatThrownBy(() -> service.validateAndFormatJson("{bad-json"))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("JSON inválido");
     }
 
     @Test
-    void applySiteTemplate_createsPublicPrivateAndNestedChildPagesWithPageTemplateLayout() {
+    void applySiteTemplate_createsPublicPrivateAndNestedChildPagesWithTheirColumns() {
         UUID siteId = UUID.randomUUID();
         UUID siteTplId = UUID.randomUUID();
-        UUID landingTplId = UUID.randomUUID();
 
         Site site = new Site();
         ReflectionTestUtils.setField(site, "id", siteId);
@@ -105,7 +104,8 @@ class CmsTemplateServiceTest {
                 {
                   "title": "Inicio",
                   "slug": "inicio",
-                  "pageTemplate": "landing",
+                  "columns": "67-33",
+                  "contentWidth": "wide",
                   "published": true,
                   "children": [
                     { "title": "Equipo", "slug": "equipo", "published": true }
@@ -118,15 +118,7 @@ class CmsTemplateServiceTest {
             }
             """);
 
-        CmsTemplate landingTpl = new CmsTemplate();
-        ReflectionTestUtils.setField(landingTpl, "id", landingTplId);
-        landingTpl.setType(CmsTemplate.TemplateType.PAGE);
-        landingTpl.setCode("landing");
-        landingTpl.setContent("{\"containerWidth\":\"wide\",\"columnSplit\":\"100-0\",\"mainRatio\":100}");
-
         when(templateRepository.findByIdAndInstanceId(siteTplId, instanceId)).thenReturn(Optional.of(siteTpl));
-        when(templateRepository.findByInstanceIdAndTypeAndCode(instanceId, CmsTemplate.TemplateType.PAGE, "landing"))
-            .thenReturn(Optional.of(landingTpl));
         when(pageTypeRepository.findAvailableForInstance(instanceId)).thenReturn(List.of());
         when(pageRepository.save(any(Page.class))).thenAnswer(inv -> {
             Page p = inv.getArgument(0);
@@ -146,8 +138,10 @@ class CmsTemplateServiceTest {
         assertThat(inicio.getSlug()).isEqualTo("inicio");
         assertThat(inicio.getIsPublic()).isTrue();
         assertThat(inicio.getStatus()).isEqualTo(Page.PageStatus.PUBLISHED);
-        assertThat(inicio.getTemplateId()).isEqualTo(landingTplId);
-        assertThat(inicio.getLayoutData()).contains("\"containerWidth\":\"wide\"");
+        PageLayoutDto.LayoutSectionDto section = service.parsePageLayout(inicio.getLayoutData()).getSections().getFirst();
+        assertThat(section.getColumns()).isEqualTo("67-33");
+        assertThat(section.getContentWidth()).isEqualTo("wide");
+        assertThat(section.getSlots()).hasSize(2);
 
         Page equipo = saved.get(1);
         assertThat(equipo.getSlug()).isEqualTo("equipo");
@@ -161,13 +155,13 @@ class CmsTemplateServiceTest {
     }
 
     @Test
-    void seedDefaultTemplates_createsSevenPresetsIdempotently() {
+    void seedDefaultTemplates_createsTheThreeSiteTemplates() {
         when(templateRepository.existsByInstanceIdAndCode(eq(instanceId), any())).thenReturn(false);
         when(templateRepository.save(any(CmsTemplate.class))).thenAnswer(inv -> inv.getArgument(0));
 
         int created = service.seedDefaultTemplates();
 
-        assertThat(created).isEqualTo(7);
-        verify(templateRepository, times(7)).save(any(CmsTemplate.class));
+        assertThat(created).isEqualTo(3);
+        verify(templateRepository, times(3)).save(any(CmsTemplate.class));
     }
 }

@@ -81,8 +81,16 @@ public class CmsPageViewController {
     public record RenderedSlot(
             int index,
             String colSpanClass,
-            List<RenderedSectionBlock> blocks
-    ) {}
+            List<RenderedSectionBlock> blocks,
+            List<RenderedRow> rows
+    ) {
+        public boolean isEmpty() {
+            return blocks.isEmpty() && rows.stream().flatMap(r -> r.slots().stream()).allMatch(RenderedSlot::isEmpty);
+        }
+    }
+
+    /** Fila dentro de una columna; sus columnas ya no se dividen en más filas. */
+    public record RenderedRow(PageLayoutDto.LayoutRowDto config, List<RenderedSlot> slots) {}
 
     public record RenderedSection(
             PageLayoutDto.LayoutSectionDto config,
@@ -90,7 +98,7 @@ public class CmsPageViewController {
             List<RenderedSlot> slots
     ) {
         public boolean isEmpty() {
-            return slots == null || slots.stream().allMatch(s -> s.blocks() == null || s.blocks().isEmpty());
+            return slots == null || slots.stream().allMatch(RenderedSlot::isEmpty);
         }
 
         /** La sección, o todo lo que contiene, está fuera de sus fechas. */
@@ -696,12 +704,28 @@ public class CmsPageViewController {
                     List<RenderedSlot> renderedSlots = new ArrayList<>();
                     int colCount = sec.columnCount();
                     for (int sIdx = 0; sIdx < colCount; sIdx++) {
-                        List<PageLayoutDto.LayoutItemDto> slotItems = (sec.getSlots() != null && sIdx < sec.getSlots().size())
-                                ? sec.getSlots().get(sIdx)
-                                : List.of();
-                        List<RenderedSectionBlock> blocks = new ArrayList<>();
-                        if (slotItems != null) {
-                            for (PageLayoutDto.LayoutItemDto item : slotItems) {
+                        // Bloques de la columna o, si está dividida, los de cada columna de sus filas
+                        List<PageLayoutDto.LayoutRowDto> rowConfigs = sec.rowsOf(sIdx);
+                        List<RenderedRow> rows = new ArrayList<>();
+                        List<RenderedSectionBlock> columnBlocks = new ArrayList<>();
+                        record Target(List<PageLayoutDto.LayoutItemDto> items, List<RenderedSectionBlock> blocks) {}
+                        List<Target> targets = new ArrayList<>();
+                        if (sIdx < sec.getSlots().size() && sec.getSlots().get(sIdx) != null) {
+                            targets.add(new Target(sec.getSlots().get(sIdx), columnBlocks));
+                        }
+                        for (PageLayoutDto.LayoutRowDto row : rowConfigs) {
+                            row.ensureSlots();
+                            List<RenderedSlot> rowSlots = new ArrayList<>();
+                            for (int rIdx = 0; rIdx < row.columnCount(); rIdx++) {
+                                List<RenderedSectionBlock> rowBlocks = new ArrayList<>();
+                                rowSlots.add(new RenderedSlot(rIdx, row.slotColSpanClass(rIdx), rowBlocks, List.of()));
+                                if (row.getSlots().get(rIdx) != null) targets.add(new Target(row.getSlots().get(rIdx), rowBlocks));
+                            }
+                            rows.add(new RenderedRow(row, rowSlots));
+                        }
+                        for (Target target : targets) {
+                            List<RenderedSectionBlock> blocks = target.blocks();
+                            for (PageLayoutDto.LayoutItemDto item : target.items()) {
                                 if (item == null) continue;
                                 if (item.isWidget() && widgetRenderService != null) {
                                     String html = widgetRenderService.renderWidget(
@@ -738,7 +762,7 @@ public class CmsPageViewController {
                                 }
                             }
                         }
-                        renderedSlots.add(new RenderedSlot(sIdx, sec.slotColSpanClass(sIdx), blocks));
+                        renderedSlots.add(new RenderedSlot(sIdx, sec.slotColSpanClass(sIdx), columnBlocks, rows));
                     }
                     String bgJson = objectMapper.writeValueAsString(sec.getBackground());
                     RenderedSection rendered = new RenderedSection(sec, bgJson, renderedSlots);
@@ -817,7 +841,7 @@ public class CmsPageViewController {
                     .toList();
             String bgJson = "{}";
             try { bgJson = objectMapper.writeValueAsString(defaultSec.getBackground()); } catch (Exception ignored) {}
-            renderedSections.add(new RenderedSection(defaultSec, bgJson, List.of(new RenderedSlot(0, "", blocks))));
+            renderedSections.add(new RenderedSection(defaultSec, bgJson, List.of(new RenderedSlot(0, "", blocks, List.of()))));
         }
 
         List<Content> availableContents = Collections.emptyList();

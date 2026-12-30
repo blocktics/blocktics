@@ -4,8 +4,10 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Especificaciones JSON declarativas consumidas por {@link CmsDeclarativeSiteInitializerHandler}:
@@ -142,7 +144,25 @@ public final class CmsInitializerSpecs {
             List<List<ZoneItemSpec>> slots,
             String visibleFrom,     // vigencia: "2027-12-01" (RULE-CONTENT-007)
             String visibleUntil,
-            Boolean visibleYearly
+            Boolean visibleYearly,
+            List<List<RowSpec>> rows // filas por columna, en el orden de slots; una columna con filas deja su slot vacío
+    ) {
+        /** Todas las listas de bloques, también las de las filas. */
+        List<List<ZoneItemSpec>> allSlots() {
+            List<List<ZoneItemSpec>> all = new ArrayList<>();
+            if (slots != null) all.addAll(slots);
+            if (rows != null) {
+                rows.stream().filter(Objects::nonNull).flatMap(List::stream)
+                        .filter(row -> row != null && row.slots() != null).forEach(row -> all.addAll(row.slots()));
+            }
+            return all;
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RowSpec(
+            String columns,         // como en la sección: "100" | "50-50" ...
+            List<List<ZoneItemSpec>> slots
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

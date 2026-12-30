@@ -39,7 +39,6 @@ public class PageDto {
     private UUID authorId;
     private UUID parentPageId;
     private UUID pageTypeId;
-    private UUID templateId;
     private Integer orderIndex;
 
     private LocalDateTime createdAt;
@@ -67,7 +66,6 @@ public class PageDto {
         dto.authorId = page.getAuthorId();
         dto.parentPageId = page.getParentPage() != null ? page.getParentPage().getId() : null;
         dto.pageTypeId = page.getPageTypeId();
-        dto.templateId = page.getTemplateId();
         dto.orderIndex = page.getOrderIndex();
         dto.createdAt = page.getCreatedAt();
         dto.updatedAt = page.getUpdatedAt();
@@ -129,8 +127,6 @@ public class PageDto {
     public UUID getPageTypeId() { return pageTypeId; }
     public void setPageTypeId(UUID pageTypeId) { this.pageTypeId = pageTypeId; }
 
-    public UUID getTemplateId() { return templateId; }
-    public void setTemplateId(UUID templateId) { this.templateId = templateId; }
 
     public Integer getOrderIndex() { return orderIndex; }
     public void setOrderIndex(Integer orderIndex) { this.orderIndex = orderIndex; }

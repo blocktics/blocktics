@@ -25,8 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Servicio de Plantillas JSON (Plantillas de Página y Plantillas de Sitio).
- * Mantiene el formato lo más simple posible: JSON puro validado con Jackson.
+ * Plantillas de sitio en JSON: páginas iniciales con su jerarquía y las columnas de su primera sección.
  */
 @Service
 @Transactional
@@ -52,34 +51,13 @@ public class CmsTemplateService {
     }
 
     @Transactional(readOnly = true)
-    public List<CmsTemplate> findAllByType(CmsTemplate.TemplateType type) {
-        return templateRepository.findByInstanceIdAndTypeOrderByNameAsc(currentInstanceId(), type);
+    public List<CmsTemplate> findAll() {
+        return templateRepository.findByInstanceIdAndTypeOrderByNameAsc(currentInstanceId(), CmsTemplate.TemplateType.SITE);
     }
 
     @Transactional(readOnly = true)
-    public List<CmsTemplate> findGlobalByType(CmsTemplate.TemplateType type) {
-        return templateRepository.findByInstanceIdAndSiteIdIsNullAndTypeOrderByNameAsc(currentInstanceId(), type);
-    }
-
-    @Transactional(readOnly = true)
-    public List<CmsTemplate> findForSiteIncludingGlobal(UUID siteId, CmsTemplate.TemplateType type) {
-        if (siteId == null) {
-            return findGlobalByType(type);
-        }
-        return templateRepository.findForSiteIncludingGlobal(currentInstanceId(), siteId, type);
-    }
-
-    @Transactional(readOnly = true)
-    public List<CmsTemplate> findActiveByType(CmsTemplate.TemplateType type) {
-        return templateRepository.findByInstanceIdAndTypeAndIsActiveTrueOrderByNameAsc(currentInstanceId(), type);
-    }
-
-    @Transactional(readOnly = true)
-    public List<CmsTemplate> findActiveForSiteIncludingGlobal(UUID siteId, CmsTemplate.TemplateType type) {
-        if (siteId == null) {
-            return findActiveByType(type);
-        }
-        return templateRepository.findActiveForSiteIncludingGlobal(currentInstanceId(), siteId, type);
+    public List<CmsTemplate> findActive() {
+        return templateRepository.findByInstanceIdAndTypeAndIsActiveTrueOrderByNameAsc(currentInstanceId(), CmsTemplate.TemplateType.SITE);
     }
 
     @Transactional(readOnly = true)
@@ -94,17 +72,13 @@ public class CmsTemplateService {
             throw new IllegalArgumentException("Ya existe una plantilla con el código '" + code + "' en esta instancia");
         }
 
-        CmsTemplate.TemplateType type = input.getType() != null ? input.getType() : CmsTemplate.TemplateType.PAGE;
-        String formattedJson = validateAndFormatJson(type, input.getContent());
+        String formattedJson = validateAndFormatJson(input.getContent());
 
         CmsTemplate entity = new CmsTemplate();
         entity.setInstanceId(instanceId);
-        // Plantillas de Sitio siempre son Globales (siteId = null); Plantillas de Página pueden ser Globales o de un Sitio
-        entity.setSiteId(type == CmsTemplate.TemplateType.SITE ? null : input.getSiteId());
         entity.setName(input.getName().trim());
         entity.setCode(code);
         entity.setDescription(input.getDescription());
-        entity.setType(type);
         entity.setContent(formattedJson);
         entity.setIsActive(input.getIsActive() != null ? input.getIsActive() : true);
 
@@ -124,7 +98,7 @@ public class CmsTemplateService {
                 throw new IllegalArgumentException("Ya existe una plantilla con el código '" + newCode + "'");
             }
             existing.setCode(newCode);
-            existing.setContent(validateAndFormatJson(existing.getType(), updated.getContent()));
+            existing.setContent(validateAndFormatJson(updated.getContent()));
             return templateRepository.save(existing);
         });
     }
@@ -137,45 +111,25 @@ public class CmsTemplateService {
         }).orElse(false);
     }
 
-    /**
-     * Valida y formatea el JSON según el tipo de plantilla (PAGE o SITE).
-     */
-    public String validateAndFormatJson(CmsTemplate.TemplateType type, String rawJson) {
+    public String validateAndFormatJson(String rawJson) {
         if (rawJson == null || rawJson.isBlank()) {
             throw new IllegalArgumentException("El contenido JSON de la plantilla es obligatorio");
         }
+        SiteTemplateSpec spec;
         try {
-            if (type == CmsTemplate.TemplateType.SITE) {
-                SiteTemplateSpec spec = objectMapper.readValue(rawJson, SiteTemplateSpec.class);
-                if (spec.getPublicPages().isEmpty() && spec.getPrivatePages().isEmpty()) {
-                    throw new IllegalArgumentException("Una plantilla de sitio debe definir al menos una página en publicPages o privatePages");
-                }
-                return objectMapper.writeValueAsString(spec);
-            } else {
-                PageLayoutDto layout = objectMapper.readValue(rawJson, PageLayoutDto.class);
-                return objectMapper.writeValueAsString(layout);
-            }
-        } catch (IllegalArgumentException e) {
-            throw e;
+            spec = objectMapper.readValue(rawJson, SiteTemplateSpec.class);
         } catch (Exception e) {
-            throw new IllegalArgumentException("JSON inválido para plantilla " + type + ": " + e.getMessage());
+            throw new IllegalArgumentException("JSON inválido para la plantilla de sitio: " + e.getMessage());
         }
-    }
-
-    /**
-     * Resuelve el JSON de distribución de una Plantilla de Página para aplicarlo a una página nueva.
-     */
-    @Transactional(readOnly = true)
-    public Optional<String> resolvePageTemplateLayout(UUID pageTemplateId) {
-        if (pageTemplateId == null) return Optional.empty();
-        return templateRepository.findByIdAndInstanceId(pageTemplateId, currentInstanceId())
-            .filter(t -> t.getType() == CmsTemplate.TemplateType.PAGE)
-            .map(CmsTemplate::getContent);
+        if (spec.getPublicPages().isEmpty() && spec.getPrivatePages().isEmpty()) {
+            throw new IllegalArgumentException("Una plantilla de sitio debe definir al menos una página en publicPages o privatePages");
+        }
+        return objectMapper.writeValueAsString(spec);
     }
 
     /**
      * Materializa una Plantilla de Sitio JSON sobre un sitio recién creado:
-     * crea automáticamente sus páginas públicas y privadas respetando jerarquía y plantillas de página.
+     * crea automáticamente sus páginas públicas y privadas respetando su jerarquía y sus columnas.
      *
      * @return número total de páginas creadas
      */
@@ -241,14 +195,7 @@ public class CmsTemplateService {
                 page.setPublishedAt(LocalDateTime.now());
             }
 
-            if (node.getPageTemplate() != null && !node.getPageTemplate().isBlank()) {
-                templateRepository.findByInstanceIdAndTypeAndCode(
-                    instanceId, CmsTemplate.TemplateType.PAGE, node.getPageTemplate().trim()
-                ).ifPresent(pt -> {
-                    page.setTemplateId(pt.getId());
-                    page.setLayoutData(pt.getContent());
-                });
-            }
+            page.setLayoutData(initialLayout(node));
 
             Page saved = pageRepository.save(page);
             count++;
@@ -260,8 +207,23 @@ public class CmsTemplateService {
         return count;
     }
 
+    /** Una sección vacía con las columnas del nodo, lista para llenar en el editor. */
+    private String initialLayout(SiteTemplateSpec.PageNode node) {
+        PageLayoutDto.LayoutSectionDto section = new PageLayoutDto.LayoutSectionDto();
+        section.setId("sec-1");
+        section.setName("Sección principal");
+        section.setColumns(node.getColumns());
+        section.setContentWidth(node.getContentWidth());
+        section.ensureSlots();
+        PageLayoutDto layout = new PageLayoutDto();
+        layout.setTemplate("sections-v2");
+        layout.setZones(null);
+        layout.setSections(List.of(section));
+        return objectMapper.writeValueAsString(layout);
+    }
+
     /**
-     * Crea plantillas base (4 de Página + 3 de Sitio) de forma idempotente para la instancia actual.
+     * Crea las 3 plantillas de sitio base de forma idempotente para la instancia actual.
      *
      * @return cantidad de plantillas nuevas creadas
      */
@@ -269,123 +231,62 @@ public class CmsTemplateService {
         UUID instanceId = currentInstanceId();
         int created = 0;
 
-        // ── Plantillas de Página ─────────────────────────────────────────────
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.PAGE,
-            "landing", "Landing (Ancho completo)",
-            "Página limpia de una columna a ancho amplio, ideal para portadas.",
-            """
-            {
-              "template": "landing",
-              "containerWidth": "wide",
-              "columnSplit": "100-0",
-              "mainRatio": 100,
-              "sidebarRatio": 0,
-              "zones": { "hero": [], "main": [], "sidebar": [], "footer": [] }
-            }
-            """);
-
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.PAGE,
-            "article-sidebar", "Artículo + Barra Lateral (67/33)",
-            "Distribución clásica con contenido principal y columna lateral.",
-            """
-            {
-              "template": "article-sidebar",
-              "containerWidth": "boxed",
-              "columnSplit": "67-33",
-              "mainRatio": 67,
-              "sidebarRatio": 33,
-              "zones": { "hero": [], "main": [], "sidebar": [], "footer": [] }
-            }
-            """);
-
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.PAGE,
-            "two-columns", "Dos Columnas Iguales (50/50)",
-            "Dos columnas simétricas para comparativas o formularios.",
-            """
-            {
-              "template": "two-columns",
-              "containerWidth": "boxed",
-              "columnSplit": "50-50",
-              "mainRatio": 50,
-              "sidebarRatio": 50,
-              "zones": { "hero": [], "main": [], "sidebar": [], "footer": [] }
-            }
-            """);
-
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.PAGE,
-            "portal-fluid", "Portal Fluido (75/25)",
-            "Ancho fluido ideal para dashboards e intranets.",
-            """
-            {
-              "template": "portal-fluid",
-              "containerWidth": "fluid",
-              "columnSplit": "75-25",
-              "mainRatio": 75,
-              "sidebarRatio": 25,
-              "zones": { "hero": [], "main": [], "sidebar": [], "footer": [] }
-            }
-            """);
-
-        // ── Plantillas de Sitio ──────────────────────────────────────────────
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.SITE,
-            "corporate-portal", "Portal Corporativo",
+        created += saveIfMissing(instanceId, "corporate-portal", "Portal Corporativo",
             "Sitio institucional con Inicio, Nosotros (+ Equipo), Servicios, Contacto e Intranet privada.",
             """
             {
               "locale": "es",
               "publicPages": [
-                { "title": "Inicio", "slug": "inicio", "pageTemplate": "landing", "published": true },
+                { "title": "Inicio", "slug": "inicio", "columns": "100", "contentWidth": "wide", "published": true },
                 {
                   "title": "Nosotros",
                   "slug": "nosotros",
-                  "pageTemplate": "article-sidebar",
+                  "columns": "67-33",
                   "published": true,
                   "children": [
-                    { "title": "Equipo", "slug": "equipo", "pageTemplate": "two-columns", "published": true }
+                    { "title": "Equipo", "slug": "equipo", "columns": "50-50", "published": true }
                   ]
                 },
-                { "title": "Servicios", "slug": "servicios", "pageTemplate": "two-columns", "published": true },
-                { "title": "Contacto", "slug": "contacto", "pageTemplate": "article-sidebar", "published": true }
+                { "title": "Servicios", "slug": "servicios", "columns": "50-50", "published": true },
+                { "title": "Contacto", "slug": "contacto", "columns": "67-33", "published": true }
               ],
               "privatePages": [
-                { "title": "Intranet", "slug": "intranet", "pageTemplate": "portal-fluid", "published": true }
+                { "title": "Intranet", "slug": "intranet", "columns": "75-25", "contentWidth": "full", "published": true }
               ]
             }
             """);
 
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.SITE,
-            "intranet-team", "Intranet de Equipo",
+        created += saveIfMissing(instanceId, "intranet-team", "Intranet de Equipo",
             "Espacio privado con Dashboard, Documentación (+ Guías) y Directorio.",
             """
             {
               "locale": "es",
               "publicPages": [
-                { "title": "Portada", "slug": "inicio", "pageTemplate": "landing", "published": true }
+                { "title": "Portada", "slug": "inicio", "columns": "100", "contentWidth": "wide", "published": true }
               ],
               "privatePages": [
-                { "title": "Dashboard", "slug": "dashboard", "pageTemplate": "portal-fluid", "published": true },
+                { "title": "Dashboard", "slug": "dashboard", "columns": "75-25", "contentWidth": "full", "published": true },
                 {
                   "title": "Documentación",
                   "slug": "documentacion",
-                  "pageTemplate": "article-sidebar",
+                  "columns": "67-33",
                   "published": true,
                   "children": [
-                    { "title": "Guías", "slug": "guias", "pageTemplate": "article-sidebar", "published": true }
+                    { "title": "Guías", "slug": "guias", "columns": "67-33", "published": true }
                   ]
                 },
-                { "title": "Directorio", "slug": "directorio", "pageTemplate": "two-columns", "published": true }
+                { "title": "Directorio", "slug": "directorio", "columns": "50-50", "published": true }
               ]
             }
             """);
 
-        created += saveIfMissing(instanceId, CmsTemplate.TemplateType.SITE,
-            "landing-minimal", "Landing Minimalista",
+        created += saveIfMissing(instanceId, "landing-minimal", "Landing Minimalista",
             "Sitio de una sola página pública lista para diseñar.",
             """
             {
               "locale": "es",
               "publicPages": [
-                { "title": "Inicio", "slug": "inicio", "pageTemplate": "landing", "published": true }
+                { "title": "Inicio", "slug": "inicio", "columns": "100", "contentWidth": "wide", "published": true }
               ],
               "privatePages": []
             }
@@ -395,7 +296,6 @@ public class CmsTemplateService {
     }
 
     private int saveIfMissing(UUID instanceId,
-                              CmsTemplate.TemplateType type,
                               String code,
                               String name,
                               String description,
@@ -405,11 +305,10 @@ public class CmsTemplateService {
         }
         CmsTemplate t = new CmsTemplate();
         t.setInstanceId(instanceId);
-        t.setType(type);
         t.setCode(code);
         t.setName(name);
         t.setDescription(description);
-        t.setContent(validateAndFormatJson(type, rawJson));
+        t.setContent(validateAndFormatJson(rawJson));
         t.setIsActive(true);
         templateRepository.save(t);
         return 1;
@@ -431,32 +330,25 @@ public class CmsTemplateService {
         }
     }
 
-    public String defaultJsonSkeleton(CmsTemplate.TemplateType type) {
-        if (type == CmsTemplate.TemplateType.SITE) {
-            return """
-                {
-                  "locale": "es",
-                  "publicPages": [
-                    { "title": "Inicio", "slug": "inicio", "pageTemplate": "landing", "published": true }
-                  ],
-                  "privatePages": [
-                    { "title": "Panel Privado", "slug": "panel", "pageTemplate": "portal-fluid", "published": true }
-                  ]
-                }""";
+    /** JSON con el formato actual; si no se puede leer, el original para que se pueda corregir. */
+    public String normalizeJson(String rawJson) {
+        try {
+            return validateAndFormatJson(rawJson);
+        } catch (IllegalArgumentException e) {
+            return rawJson;
         }
+    }
+
+    public String defaultJsonSkeleton() {
         return """
             {
-              "template": "custom",
-              "containerWidth": "boxed",
-              "columnSplit": "67-33",
-              "mainRatio": 67,
-              "sidebarRatio": 33,
-              "zones": {
-                "hero": [],
-                "main": [],
-                "sidebar": [],
-                "footer": []
-              }
+              "locale": "es",
+              "publicPages": [
+                { "title": "Inicio", "slug": "inicio", "columns": "100", "contentWidth": "wide", "published": true }
+              ],
+              "privatePages": [
+                { "title": "Panel Privado", "slug": "panel", "columns": "75-25", "contentWidth": "full", "published": true }
+              ]
             }""";
     }
 

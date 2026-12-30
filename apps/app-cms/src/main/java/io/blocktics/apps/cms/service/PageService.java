@@ -96,7 +96,6 @@ public class PageService {
         page.setAuthorId(authorId);
         page.setSiteId(dto.getSiteId());
         page.setPageTypeId(dto.getPageTypeId());
-        page.setTemplateId(dto.getTemplateId());
         page.setLayoutData(dto.getLayoutData());
         page.setSeoData(dto.getSeoData());
         boolean isPublic = dto.getIsPublic() != null ? dto.getIsPublic() : false;

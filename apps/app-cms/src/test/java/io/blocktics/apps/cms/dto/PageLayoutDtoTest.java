@@ -232,4 +232,32 @@ class PageLayoutDtoTest {
         org.assertj.core.api.Assertions.assertThat(back.getSections().getFirst().validatedWindow().yearly()).isTrue();
         org.assertj.core.api.Assertions.assertThat(out).containsOnlyOnce("visibleFrom").doesNotContain("visibilityWindow");
     }
+
+    @Test
+    void columnRows_roundTrip_andTheirContentsAreCollected() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        String inColumn = "11111111-1111-1111-1111-111111111111";
+        String inRow = "22222222-2222-2222-2222-222222222222";
+        PageLayoutDto layout = mapper.readValue("""
+                {"sections":[{"id":"a","columns":"50-50",
+                  "slots":[[{"id":"%s","type":"content"}],[]],
+                  "rows":[[],[{"columns":"100","slots":[[]]},{"columns":"38-62","slots":[[],[{"id":"%s","type":"content"}]]}]]}]}
+                """.formatted(inColumn, inRow), PageLayoutDto.class);
+
+        PageLayoutDto back = mapper.readValue(mapper.writeValueAsString(layout), PageLayoutDto.class);
+        PageLayoutDto.LayoutSectionDto section = back.resolvedSections().getFirst();
+
+        assertThat(section.rowsOf(0)).isEmpty();
+        assertThat(section.rowsOf(1)).extracting(PageLayoutDto.LayoutRowDto::getColumns).containsExactly("100", "38-62");
+        assertThat(section.rowsOf(1).get(1).gridStyle()).isEqualTo("--bt-cols: minmax(0, 38fr) minmax(0, 62fr);");
+        assertThat(back.collectAllContentIds()).extracting(java.util.UUID::toString).containsExactlyInAnyOrder(inColumn, inRow);
+    }
+
+    @Test
+    void sectionsWithoutRows_keepTheirJsonUnchanged() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        PageLayoutDto layout = mapper.readValue("{\"sections\":[{\"id\":\"a\",\"columns\":\"50-50\",\"slots\":[[],[]]}]}", PageLayoutDto.class);
+
+        assertThat(mapper.writeValueAsString(layout)).doesNotContain("rows");
+    }
 }

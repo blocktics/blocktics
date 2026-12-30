@@ -70,8 +70,6 @@ public class CmsApp implements PlatformApp {
                 .inGroup(NavContribution.GROUP_MODELS),
             NavContribution.secured("Plantillas de visualización", "code-bracket", "/admin/cms/display-templates", 62, "cms:templates:read")
                 .inGroup(NavContribution.GROUP_MODELS),
-            NavContribution.secured("Plantillas de página", "squares-2x2", "/admin/cms/templates", 63, "cms:templates:read")
-                .inGroup(NavContribution.GROUP_MODELS),
             NavContribution.secured("Componentes", "puzzle-piece", "/admin/cms/components", 64, "cms:components:read")
                 .inGroup(NavContribution.GROUP_MODELS),
             NavContribution.controlPanel("Sitios", "globe-alt", "/admin/cms/sites", 5, "cms:sites:read"),

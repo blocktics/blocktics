@@ -449,6 +449,35 @@ class CmsPageViewControllerTest {
     }
 
     @Test
+    void viewPage_withColumnRows_rendersEachRowWithItsColumns() {
+        testPage.setLayoutData("""
+                {"template":"sections-v2","sections":[{"id":"sec-1","columns":"50-50","slots":[[],[]],
+                  "rows":[[],[{"columns":"100","slots":[[]]},{"columns":"50-50","slots":[[],[{"id":"%s","type":"content"}]]}]]}]}
+                """.formatted(testContent.getId()));
+
+        when(siteRepository.findByDomain("testsite")).thenReturn(Optional.empty());
+        when(siteRepository.findByCodeAndStatus("testsite", Site.SiteStatus.ACTIVE)).thenReturn(List.of(testSite));
+        when(pageRepository.findBySiteIdAndInstanceIdAndSlug(siteId, instanceId, "inicio")).thenReturn(Optional.of(testPage));
+        when(contentRepository.findBySiteIdAndInstanceIdAndIdInAndArchivedFalse(eq(siteId), eq(instanceId), any()))
+                .thenReturn(List.of(testContent));
+        when(contentRepository.findByPageIdAndStatusAndArchivedFalseOrderByOrderIndexAsc(pageId, Content.ContentStatus.PUBLISHED))
+                .thenReturn(List.of());
+        when(pageRepository.findBySiteIdAndInstanceIdAndIsPublishedAndIsPublic(siteId, instanceId, true, true))
+                .thenReturn(List.of(testPage));
+
+        ModelAndView mav = controller.viewPage("testsite", "inicio", new ExtendedModelMap());
+
+        List<CmsPageViewController.RenderedSection> sections =
+                (List<CmsPageViewController.RenderedSection>) mav.getModel().get("renderedSections");
+        assertThat(sections).hasSize(1);
+        assertThat(sections.getFirst().isEmpty()).isFalse();
+        assertThat(sections.getFirst().slots().get(0).rows()).isEmpty();
+        List<CmsPageViewController.RenderedRow> rows = sections.getFirst().slots().get(1).rows();
+        assertThat(rows).extracting(r -> r.slots().size()).containsExactly(1, 2);
+        assertThat(rows.get(1).slots().get(1).blocks().getFirst().content()).isEqualTo(testContent);
+    }
+
+    @Test
     void publicRootRedirect_redirectsToHome() {
         ModelAndView mav = controller.publicRootRedirect();
 

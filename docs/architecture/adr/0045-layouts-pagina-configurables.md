@@ -8,6 +8,10 @@ Aceptado
 
 2024
 
+> **Actualización (diciembre de 2026):** el diseño vive en `pages.layout_data` como secciones con columnas y, dentro de
+> cada columna, filas opcionales. Se retiraron las plantillas de página. Reglas vigentes: RULE-PAGE-003 y RULE-PAGE-004
+> en [`docs/apps/cms/RULES.md`](../../apps/cms/RULES.md).
+
 ## Contexto
 
 BlockTics necesita permitir que los administradores configuren la disposición del body de cada página desde el panel de administración. Cada página debe poder tener su propio layout configurable (áreas de contenido, columnas, widgets, etc.) independientemente de la plantilla de sitio aplicada.

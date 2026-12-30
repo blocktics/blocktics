@@ -436,6 +436,11 @@
         @media (min-width: 1024px) {
             .bt-cols-custom[class*="bt-cols-"] { grid-template-columns: var(--bt-cols); }
         }
+        /* Columna dividida en filas: ocupan juntas el alto de la sección, y los bloques de las columnas vecinas también */
+        .bt-rows { display: flex; flex-direction: column; }
+        .bt-rows > .bt-row { flex: 1 0 auto; }
+        .bt-section-grid:has(> .bt-rows) .section-slot { display: flex; flex-direction: column; }
+        .bt-section-grid:has(> .bt-rows) .section-slot > .content-item:nth-last-child(1 of .content-item) { flex: 1 0 auto; }
         [x-cloak] { display: none !important; }
         body.admin-panel-transition {
             transition: padding-left 0.2s ease-in-out;
@@ -587,6 +592,8 @@
             .bt-section-tab { opacity: 1; }
         }
         #section-menu .sm-columns-btn[aria-pressed="true"],
+        #section-menu .sm-col-btn[aria-pressed="true"],
+        #section-menu .sm-row-columns-btn[aria-pressed="true"],
         #section-menu .sm-width-btn[aria-pressed="true"] {
             background-color: #4f46e5;
             border-color: #4f46e5;
@@ -597,7 +604,8 @@
         .bt-section-grid { --bt-gap: 1.5rem; }
         .bt-section-grid.gap-4 { --bt-gap: 1rem; }
         .bt-section-grid.gap-10 { --bt-gap: 2.5rem; }
-        body.edit-mode .section-slot { position: relative; }
+        body.edit-mode .bt-col { position: relative; }
+        body.edit-mode .bt-col-selected { outline: 3px solid #4f46e5; outline-offset: 3px; border-radius: 0.875rem; }
         .bt-col-resizer { display: none; }
         @media (min-width: 1024px) {
             body.edit-mode .bt-col-resizer {
@@ -1145,107 +1153,129 @@
                              th:classappend="${sec.config.gridTemplateClass() + ' ' + sec.config.gapClass()}"
                              th:style="${sec.config.gridStyle()}">
 
-                            <div th:each="slot : ${sec.slots}"
-                                 class="section-slot zone-dropzone space-y-6 min-w-0"
-                                 th:classappend="${slot.colSpanClass}"
-                                 th:attr="data-slot-index=${slot.index}">
-
-                                <div th:if="${slot.blocks.isEmpty()}"
-                                     class="empty-zone-placeholder hidden text-center py-6 border-2 border-dashed border-indigo-300/70 rounded-xl bg-white/50 text-xs text-indigo-600 font-medium select-none">
-                                    Arrastra un componente o contenido aquí
+                            <th:block th:each="slot : ${sec.slots}">
+                                <div th:if="${slot.rows.isEmpty()}"
+                                     class="bt-col section-slot zone-dropzone space-y-6 min-w-0"
+                                     th:classappend="${slot.colSpanClass}">
+                                    <th:block th:replace="~{::slotBlocks(${slot.blocks}, ${sec.config.cardChrome})}"></th:block>
                                 </div>
 
-                                <th:block th:each="block : ${slot.blocks}">
-                                    <!-- Bloque tipo WIDGET -->
-                                    <div th:if="${block.widget != null}"
-                                         class="content-item widget-item group"
-                                         th:attr="data-type='widget', data-widget-code=${block.widget.widgetCode}, data-title=${block.widget.title}, data-display-template-id=${block.widget.displayTemplateId}, data-config=${block.widget.configJson}">
-                                        <div th:if="${canEdit}" class="card-edit-bar hidden items-center justify-between px-4 py-2 bg-indigo-950 text-white rounded-t-xl text-xs">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <div class="drag-handle cursor-grab active:cursor-grabbing text-indigo-300 hover:text-white p-0.5" title="Arrastrar para mover">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
-                                                </div>
-                                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-500/40 text-purple-100 shrink-0">Widget</span>
-                                                <span class="font-semibold text-white truncate" th:text="${block.widget.title}">Widget</span>
-                                            </div>
-                                            <div class="flex items-center gap-1">
-                                                <button type="button" class="btn-config-widget text-indigo-200 hover:text-white px-2 py-0.5 rounded hover:bg-indigo-800 transition-colors text-[11px] font-semibold">⚙ Configurar</button>
-                                                <button type="button" class="btn-remove-content text-indigo-300 hover:text-red-400 p-1 rounded hover:bg-indigo-900 transition-colors" title="Quitar">✕</button>
-                                            </div>
+                                <!-- Columna dividida en filas; cada fila lleva sus propias columnas -->
+                                <div th:unless="${slot.rows.isEmpty()}"
+                                     class="bt-col bt-rows min-w-0"
+                                     th:classappend="${slot.colSpanClass + ' ' + sec.config.gapClass()}">
+                                    <div th:each="row : ${slot.rows}" class="bt-row"
+                                         th:classappend="${row.config.gridTemplateClass() + ' ' + sec.config.gapClass()}"
+                                         th:style="${row.config.gridStyle()}"
+                                         th:attr="data-columns=${row.config.columns}">
+                                        <div th:each="rowSlot : ${row.slots}"
+                                             class="bt-col section-slot zone-dropzone space-y-6 min-w-0"
+                                             th:classappend="${rowSlot.colSpanClass}">
+                                            <th:block th:replace="~{::slotBlocks(${rowSlot.blocks}, ${sec.config.cardChrome})}"></th:block>
                                         </div>
-                                        <div th:utext="${block.widget.html}"></div>
                                     </div>
-
-                                    <!-- Bloque tipo CONTENIDO -->
-                                    <div th:if="${block.content != null}"
-                                         class="content-item overflow-hidden group transition-shadow"
-                                         th:classappend="${(block.content.structureId != null and sec.config.cardChrome != 'card')
-                                            ? 'bt-chrome-transparent'
-                                            : (sec.config.cardChrome == 'transparent'
-                                                ? 'bt-chrome-transparent'
-                                                : 'bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md')} + ${block.outOfWindow() ? ' bt-out-of-window' : ''}"
-                                         th:attr="data-id=${block.content.id}, data-title=${block.content.title}, data-category=${block.content.category != null ? block.content.category : ''}, data-type='content'">
-                                        <div th:if="${canEdit}" class="card-edit-bar hidden items-center justify-between px-4 py-2 bg-slate-900 text-white rounded-t-xl text-xs">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <div class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-white p-0.5" title="Arrastrar para mover">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
-                                                </div>
-                                                <span class="font-semibold text-slate-200 truncate" th:text="${block.content.title}">Título</span>
-                                                <span th:unless="${#strings.isEmpty(block.content.visibilityWindow().label())}" th:with="window=${block.content.visibilityWindow().label()}"
-                                                      class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${window}">Programado</span>
-                                                <span th:if="${block.content.siteId == null}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/30 text-indigo-200 shrink-0">✨ Global</span>
-                                                <span th:if="${block.content.status != null and block.content.status.name() != 'PUBLISHED'}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${block.content.status.name() == 'DRAFT' ? 'Borrador' : block.content.status.name()}">Borrador</span>
-                                            </div>
-                                            <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta sección">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                            </button>
-                                        </div>
-
-                                        <!-- Contenido estructurado (plantilla visual propia, sin envoltorio editorial redundante) -->
-                                        <div th:if="${block.content.structureId != null}"
-                                             class="bt-structured-content"
-                                             th:utext="${renderedContents != null and renderedContents.containsKey(block.content.id) ? renderedContents.get(block.content.id) : ''}"></div>
-
-                                        <!-- Contenido editorial estándar (artículo con imagen, metadatos y cuerpo prose) -->
-                                        <th:block th:if="${block.content.structureId == null}">
-                                            <div th:if="${block.content.featuredImageUrl != null and !#strings.isEmpty(block.content.featuredImageUrl)}" class="w-full max-h-96 overflow-hidden bg-slate-100">
-                                                <img th:src="${block.content.featuredImageUrl}" th:alt="${block.content.title}" class="w-full h-full object-cover">
-                                            </div>
-                                            <div class="bt-content-body p-6 sm:p-8">
-                                                <div th:if="${(block.content.category != null and !#strings.isEmpty(block.content.category)) or block.content.publishedAt != null or block.content.readingTimeMinutes != null}"
-                                                     class="bt-content-meta flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-slate-500 mb-3">
-                                                    <span th:if="${block.content.category != null and !#strings.isEmpty(block.content.category)}"
-                                                          class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider bg-brand-50 text-brand-700"
-                                                          th:text="${block.content.category}"></span>
-                                                    <span th:if="${block.content.publishedAt != null}" th:text="${#temporals.format(block.content.publishedAt, 'dd/MM/yyyy')}"></span>
-                                                    <span th:if="${block.content.readingTimeMinutes != null}" th:text="${block.content.readingTimeMinutes + ' min de lectura'}"></span>
-                                                </div>
-                                                <h2 class="bt-content-title text-2xl sm:text-3xl font-bold text-slate-900 mb-4"
-                                                    th:if="${block.content.title != null and block.content.title != page.title}"
-                                                    th:text="${contentTitles?.get(block.content.id) ?: block.content.title}"></h2>
-                                                <p th:if="${block.content.excerpt != null and !#strings.isEmpty(block.content.excerpt)}"
-                                                   class="bt-content-excerpt text-base text-slate-600 mb-6 italic border-l-4 border-brand-500 pl-4 py-1"
-                                                   th:text="${block.content.excerpt}"></p>
-                                                <div class="prose prose-slate prose-lg max-w-none text-slate-800 leading-relaxed overflow-x-auto"
-                                                     th:utext="${renderedContents != null and renderedContents.containsKey(block.content.id) ? renderedContents.get(block.content.id) : ''}"></div>
-                                                <div th:if="${block.content.tags != null and !#strings.isEmpty(block.content.tags)}"
-                                                     class="mt-6 pt-4 border-t border-slate-200/40 flex flex-wrap gap-1.5 items-center">
-                                                    <span class="bt-content-meta text-xs text-slate-400 mr-1">Etiquetas:</span>
-                                                    <span th:each="tag : ${#strings.arraySplit(block.content.tags, ',')}"
-                                                          class="inline-block px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600 font-medium"
-                                                          th:text="${#strings.trim(tag)}"></span>
-                                                </div>
-                                            </div>
-                                        </th:block>
-                                    </div>
-                                </th:block>
-
-                            </div>
+                                </div>
+                            </th:block>
                         </div>
                     </div>
                 </section>
 
             </div>
+
+            <!-- Bloques de una columna: los comparten las columnas de la sección y las de sus filas -->
+            <th:block th:if="${false}">
+            <th:block th:fragment="slotBlocks(blocks, cardChrome)">
+                <div th:if="${blocks.isEmpty()}"
+                     class="empty-zone-placeholder hidden text-center py-6 border-2 border-dashed border-indigo-300/70 rounded-xl bg-white/50 text-xs text-indigo-600 font-medium select-none">
+                    Arrastra un componente o contenido aquí
+                </div>
+
+                <th:block th:each="block : ${blocks}">
+                    <!-- Bloque tipo WIDGET -->
+                    <div th:if="${block.widget != null}"
+                         class="content-item widget-item group"
+                         th:attr="data-type='widget', data-widget-code=${block.widget.widgetCode}, data-title=${block.widget.title}, data-display-template-id=${block.widget.displayTemplateId}, data-config=${block.widget.configJson}">
+                        <div th:if="${canEdit}" class="card-edit-bar hidden items-center justify-between px-4 py-2 bg-indigo-950 text-white rounded-t-xl text-xs">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="drag-handle cursor-grab active:cursor-grabbing text-indigo-300 hover:text-white p-0.5" title="Arrastrar para mover">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
+                                </div>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-500/40 text-purple-100 shrink-0">Widget</span>
+                                <span class="font-semibold text-white truncate" th:text="${block.widget.title}">Widget</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" class="btn-config-widget text-indigo-200 hover:text-white px-2 py-0.5 rounded hover:bg-indigo-800 transition-colors text-[11px] font-semibold">⚙ Configurar</button>
+                                <button type="button" class="btn-remove-content text-indigo-300 hover:text-red-400 p-1 rounded hover:bg-indigo-900 transition-colors" title="Quitar">✕</button>
+                            </div>
+                        </div>
+                        <div th:utext="${block.widget.html}"></div>
+                    </div>
+
+                    <!-- Bloque tipo CONTENIDO -->
+                    <div th:if="${block.content != null}"
+                         class="content-item overflow-hidden group transition-shadow"
+                         th:classappend="${(block.content.structureId != null and cardChrome != 'card')
+                            ? 'bt-chrome-transparent'
+                            : (cardChrome == 'transparent'
+                                ? 'bt-chrome-transparent'
+                                : 'bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md')} + ${block.outOfWindow() ? ' bt-out-of-window' : ''}"
+                         th:attr="data-id=${block.content.id}, data-title=${block.content.title}, data-category=${block.content.category != null ? block.content.category : ''}, data-type='content'">
+                        <div th:if="${canEdit}" class="card-edit-bar hidden items-center justify-between px-4 py-2 bg-slate-900 text-white rounded-t-xl text-xs">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-white p-0.5" title="Arrastrar para mover">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
+                                </div>
+                                <span class="font-semibold text-slate-200 truncate" th:text="${block.content.title}">Título</span>
+                                <span th:unless="${#strings.isEmpty(block.content.visibilityWindow().label())}" th:with="window=${block.content.visibilityWindow().label()}"
+                                      class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${window}">Programado</span>
+                                <span th:if="${block.content.siteId == null}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/30 text-indigo-200 shrink-0">✨ Global</span>
+                                <span th:if="${block.content.status != null and block.content.status.name() != 'PUBLISHED'}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${block.content.status.name() == 'DRAFT' ? 'Borrador' : block.content.status.name()}">Borrador</span>
+                            </div>
+                            <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta sección">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Contenido estructurado (plantilla visual propia, sin envoltorio editorial redundante) -->
+                        <div th:if="${block.content.structureId != null}"
+                             class="bt-structured-content"
+                             th:utext="${renderedContents != null and renderedContents.containsKey(block.content.id) ? renderedContents.get(block.content.id) : ''}"></div>
+
+                        <!-- Contenido editorial estándar (artículo con imagen, metadatos y cuerpo prose) -->
+                        <th:block th:if="${block.content.structureId == null}">
+                            <div th:if="${block.content.featuredImageUrl != null and !#strings.isEmpty(block.content.featuredImageUrl)}" class="w-full max-h-96 overflow-hidden bg-slate-100">
+                                <img th:src="${block.content.featuredImageUrl}" th:alt="${block.content.title}" class="w-full h-full object-cover">
+                            </div>
+                            <div class="bt-content-body p-6 sm:p-8">
+                                <div th:if="${(block.content.category != null and !#strings.isEmpty(block.content.category)) or block.content.publishedAt != null or block.content.readingTimeMinutes != null}"
+                                     class="bt-content-meta flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-slate-500 mb-3">
+                                    <span th:if="${block.content.category != null and !#strings.isEmpty(block.content.category)}"
+                                          class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider bg-brand-50 text-brand-700"
+                                          th:text="${block.content.category}"></span>
+                                    <span th:if="${block.content.publishedAt != null}" th:text="${#temporals.format(block.content.publishedAt, 'dd/MM/yyyy')}"></span>
+                                    <span th:if="${block.content.readingTimeMinutes != null}" th:text="${block.content.readingTimeMinutes + ' min de lectura'}"></span>
+                                </div>
+                                <h2 class="bt-content-title text-2xl sm:text-3xl font-bold text-slate-900 mb-4"
+                                    th:if="${block.content.title != null and block.content.title != page.title}"
+                                    th:text="${contentTitles?.get(block.content.id) ?: block.content.title}"></h2>
+                                <p th:if="${block.content.excerpt != null and !#strings.isEmpty(block.content.excerpt)}"
+                                   class="bt-content-excerpt text-base text-slate-600 mb-6 italic border-l-4 border-brand-500 pl-4 py-1"
+                                   th:text="${block.content.excerpt}"></p>
+                                <div class="prose prose-slate prose-lg max-w-none text-slate-800 leading-relaxed overflow-x-auto"
+                                     th:utext="${renderedContents != null and renderedContents.containsKey(block.content.id) ? renderedContents.get(block.content.id) : ''}"></div>
+                                <div th:if="${block.content.tags != null and !#strings.isEmpty(block.content.tags)}"
+                                     class="mt-6 pt-4 border-t border-slate-200/40 flex flex-wrap gap-1.5 items-center">
+                                    <span class="bt-content-meta text-xs text-slate-400 mr-1">Etiquetas:</span>
+                                    <span th:each="tag : ${#strings.arraySplit(block.content.tags, ',')}"
+                                          class="inline-block px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600 font-medium"
+                                          th:text="${#strings.trim(tag)}"></span>
+                                </div>
+                            </div>
+                        </th:block>
+                    </div>
+                </th:block>
+            </th:block>
+            </th:block>
 
             <!-- Barra para agregar nuevas secciones dinámicas (solo en modo edición) -->
             <div th:if="${canEdit}" class="add-section-bar edit-only hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -1263,6 +1293,9 @@
                         </button>
                         <button type="button" data-sec-preset="cols-3" class="btn-add-section-preset px-3 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-400 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all">
                             ▤ 3 Columnas
+                        </button>
+                        <button type="button" data-sec-preset="cols-rows" class="btn-add-section-preset px-3 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-400 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all">
+                            ◨ Columna + filas
                         </button>
                         <button type="button" data-sec-preset="band-gradient" class="btn-add-section-preset px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-xs hover:opacity-95 text-xs font-semibold transition-all">
                             ✨ Banda Degradada (Pantalla completa)
@@ -1652,6 +1685,12 @@
                         class="sm-columns-btn rounded-lg border border-slate-200 py-1.5 font-bold hover:border-indigo-400">1</button>
             </div>
             <p id="sm-columns-hint" class="mt-1.5 text-[11px] text-slate-500">Arrastra la línea entre columnas para cambiar su ancho.</p>
+        </div>
+        <div>
+            <span class="block font-semibold text-slate-500 mb-1">Filas dentro de una columna</span>
+            <div id="sm-row-target" role="group" aria-label="Columna que se divide" class="grid grid-cols-6 gap-1 mb-1.5"></div>
+            <div id="sm-rows" class="space-y-1"></div>
+            <button type="button" id="sm-add-row" class="mt-1.5 w-full rounded-lg border border-dashed border-indigo-300 py-1.5 font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-40">+ Añadir fila</button>
         </div>
         <div>
             <span class="block font-semibold text-slate-500 mb-1">Ancho de la sección</span>
@@ -2080,8 +2119,38 @@
         };
         const MIN_COLUMN_WIDTH = 10; // igual que LayoutSectionDto.MIN_COLUMN_WIDTH
 
-        function columnWidths(secEl) {
-            return (secEl.getAttribute('data-columns') || '100').split('-').map(Number);
+        const MAX_ROWS = 6;
+
+        // Una "cuadrícula" es una sección o una fila: ambas llevan data-columns y contienen columnas (.bt-col)
+        function columnWidths(gridHost) {
+            return (gridHost.getAttribute('data-columns') || '100').split('-').map(Number);
+        }
+
+        function gridOf(gridHost) {
+            return gridHost.classList.contains('bt-row') ? gridHost : gridHost.querySelector('.bt-section-grid');
+        }
+
+        function columnsOf(gridHost) {
+            return [...gridOf(gridHost).querySelectorAll(':scope > .bt-col')];
+        }
+
+        function rowsOf(colEl) {
+            return [...colEl.querySelectorAll(':scope > .bt-row')];
+        }
+
+        function newSlot() {
+            const slotEl = document.createElement('div');
+            slotEl.className = 'bt-col section-slot zone-dropzone space-y-6 min-w-0';
+            initSlotSortable(slotEl);
+            return slotEl;
+        }
+
+        function newRow(columns) {
+            const rowEl = document.createElement('div');
+            rowEl.className = 'bt-row';
+            rowEl.setAttribute('data-columns', columns || '100');
+            columnMeta(columns || '100').spans.forEach(() => rowEl.appendChild(newSlot()));
+            return rowEl;
         }
 
         // Las distribuciones conocidas conservan sus clases; cualquier otra usa anchos libres (--bt-cols)
@@ -2097,22 +2166,29 @@
         }
 
         function applySectionGrid(secEl) {
-            const grid = secEl.querySelector('.bt-section-grid');
-            if (!grid) return;
-            const meta = columnMeta(secEl.getAttribute('data-columns') || '100');
-            grid.className = 'bt-section-grid relative z-10 ' + meta.grid + ' ' + (GAP_CLASSES[secEl.getAttribute('data-gap')] || 'gap-6');
+            if (!gridOf(secEl)) return;
+            applyGrid(secEl, secEl);
+            secEl.querySelectorAll('.bt-row').forEach(rowEl => applyGrid(rowEl, secEl));
+        }
+
+        // Las filas usan el mismo espacio entre columnas que su sección
+        function applyGrid(gridHost, secEl) {
+            const grid = gridOf(gridHost);
+            const meta = columnMeta(gridHost.getAttribute('data-columns') || '100');
+            const gap = GAP_CLASSES[secEl.getAttribute('data-gap')] || 'gap-6';
+            grid.className = (grid === gridHost ? 'bt-row ' : 'bt-section-grid relative z-10 ') + meta.grid + ' ' + gap;
             grid.setAttribute('style', meta.style);
-            grid.querySelectorAll(':scope > .section-slot').forEach((slotEl, idx) => {
-                slotEl.className = 'section-slot zone-dropzone space-y-6 min-w-0 ' + (meta.spans[idx] || '');
-                slotEl.setAttribute('data-slot-index', String(idx));
+            columnsOf(gridHost).forEach((colEl, idx) => {
+                colEl.className = (rowsOf(colEl).length ? 'bt-col bt-rows min-w-0 ' + gap : 'bt-col section-slot zone-dropzone space-y-6 min-w-0')
+                    + ' ' + (meta.spans[idx] || '');
             });
-            syncColumnResizers(secEl);
+            syncColumnResizers(gridHost);
         }
 
         // Cada columna, menos la última, lleva un divisor sobre su borde derecho
-        function syncColumnResizers(secEl) {
-            const widths = columnWidths(secEl);
-            secEl.querySelectorAll('.bt-section-grid > .section-slot').forEach((slotEl, idx) => {
+        function syncColumnResizers(gridHost) {
+            const widths = columnWidths(gridHost);
+            columnsOf(gridHost).forEach((slotEl, idx) => {
                 let handle = slotEl.querySelector(':scope > .bt-col-resizer');
                 if (idx >= widths.length - 1) {
                     if (handle) handle.remove();
@@ -2137,40 +2213,41 @@
         }
 
         // Cambia el ancho de una columna; la vecina absorbe la diferencia y el resto no se mueve
-        function resizeColumn(secEl, idx, newWidth) {
-            const widths = columnWidths(secEl);
+        function resizeColumn(gridHost, idx, newWidth) {
+            const widths = columnWidths(gridHost);
             const pair = widths[idx] + widths[idx + 1];
             const left = Math.min(pair - MIN_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(newWidth)));
             if (left === widths[idx]) return;
             widths[idx] = left;
             widths[idx + 1] = pair - left;
-            secEl.setAttribute('data-columns', widths.join('-'));
-            applySectionGrid(secEl);
+            gridHost.setAttribute('data-columns', widths.join('-'));
+            applyGrid(gridHost, gridHost.closest('.bt-section'));
         }
 
         function resizerContext(target) {
             const handle = target.closest ? target.closest('.bt-col-resizer') : null;
             if (!handle) return null;
             const slotEl = handle.parentElement;
-            return { handle, slotEl, secEl: handle.closest('.bt-section'), idx: Number(slotEl.getAttribute('data-slot-index')) };
+            const gridHost = handle.closest('.bt-row, .bt-section');
+            return { handle, slotEl, gridHost, idx: columnsOf(gridHost).indexOf(slotEl) };
         }
 
         function startColumnDrag(e) {
             const ctx = resizerContext(e.target);
             if (!ctx || e.button !== 0) return;
             e.preventDefault();
-            const { handle, slotEl, secEl, idx } = ctx;
-            const original = secEl.getAttribute('data-columns');
-            const widths = columnWidths(secEl);
+            const { handle, slotEl, gridHost, idx } = ctx;
+            const original = gridHost.getAttribute('data-columns');
+            const widths = columnWidths(gridHost);
             const pair = widths[idx] + widths[idx + 1];
             const leftPx = slotEl.getBoundingClientRect().width;
             const pairPx = leftPx + slotEl.nextElementSibling.getBoundingClientRect().width;
 
-            const onMove = ev => resizeColumn(secEl, idx, (leftPx + ev.clientX - e.clientX) / pairPx * pair);
+            const onMove = ev => resizeColumn(gridHost, idx, (leftPx + ev.clientX - e.clientX) / pairPx * pair);
             const onKey = ev => {
                 if (ev.key !== 'Escape') return;
-                secEl.setAttribute('data-columns', original);
-                applySectionGrid(secEl);
+                gridHost.setAttribute('data-columns', original);
+                applyGrid(gridHost, gridHost.closest('.bt-section'));
                 stop();
             };
             const stop = () => {
@@ -2290,40 +2367,84 @@
             if (labelEl) labelEl.textContent = name;
         }
 
-        function setSectionColumns(secEl, newCols) {
-            const meta = columnMeta(newCols);
-            secEl.setAttribute('data-columns', newCols);
-            const grid = secEl.querySelector('.bt-section-grid');
-            if (!grid) return;
+        // Quita una columna, una fila o un hueco sin perder sus bloques
+        function moveBlocksAndRemove(el, target) {
+            el.querySelectorAll('.content-item').forEach(item => target.appendChild(item));
+            releaseSlots(el);
+            el.remove();
+        }
 
-            let slots = [...grid.querySelectorAll(':scope > .section-slot')];
-            // Si reducimos columnas, movemos los bloques sobrantes a la última columna visible
-            while (slots.length > meta.count) {
-                const removed = slots.pop();
-                const target = slots[slots.length - 1];
-                if (removed && target) {
-                    removed.querySelectorAll(':scope > .content-item').forEach(item => target.appendChild(item));
-                }
-                if (removed) {
-                    if (slotSortables.has(removed)) {
-                        slotSortables.get(removed).destroy();
-                        slotSortables.delete(removed);
-                    }
-                    removed.remove();
-                }
+        function releaseSlots(el) {
+            [el, ...el.querySelectorAll('.section-slot')].forEach(slotEl => {
+                if (!slotSortables.has(slotEl)) return;
+                slotSortables.get(slotEl).destroy();
+                slotSortables.delete(slotEl);
+            });
+        }
+
+        function lastSlot(el) {
+            return el.classList.contains('section-slot') ? el : [...el.querySelectorAll('.section-slot')].pop();
+        }
+
+        // gridHost: la sección o una de sus filas
+        function setColumns(gridHost, newCols) {
+            const count = columnMeta(newCols).count;
+            gridHost.setAttribute('data-columns', newCols);
+            const cols = columnsOf(gridHost);
+            // Si reducimos columnas, sus bloques pasan a la última que queda
+            while (cols.length > count) {
+                const removed = cols.pop();
+                moveBlocksAndRemove(removed, lastSlot(cols[cols.length - 1]));
             }
-            // Si agregamos columnas, creamos nuevos slots vacíos
-            while (slots.length < meta.count) {
-                const slotEl = document.createElement('div');
-                slotEl.className = 'section-slot zone-dropzone space-y-6 min-w-0';
-                slotEl.setAttribute('data-slot-index', String(slots.length));
-                slotEl.innerHTML = `<div class="empty-zone-placeholder text-center py-6 border-2 border-dashed border-indigo-300/70 rounded-xl bg-white/50 text-xs text-indigo-600 font-medium select-none">Arrastra un componente o contenido aquí</div>`;
-                grid.appendChild(slotEl);
-                slots.push(slotEl);
-                initSlotSortable(slotEl);
+            while (cols.length < count) {
+                const slotEl = newSlot();
+                gridOf(gridHost).appendChild(slotEl);
+                cols.push(slotEl);
+            }
+            applySectionGrid(gridHost.closest('.bt-section'));
+            updateEmptyPlaceholders();
+        }
+
+        // La primera vez, los bloques que ya tenía la columna quedan en la primera fila
+        function addRow(secEl, colIdx) {
+            let colEl = columnsOf(secEl)[colIdx];
+            if (!rowsOf(colEl).length) {
+                const container = document.createElement('div');
+                container.className = 'bt-col bt-rows';
+                const first = newRow('100');
+                container.appendChild(first);
+                colEl.before(container);
+                moveBlocksAndRemove(colEl, lastSlot(first));
+                colEl = container;
+            }
+            rowsOf(colEl).pop().after(newRow('100'));
+            applySectionGrid(secEl);
+            updateEmptyPlaceholders();
+        }
+
+        // Una sola fila de una columna equivale a no tener filas
+        function removeRow(secEl, colIdx, rowIdx) {
+            const colEl = columnsOf(secEl)[colIdx];
+            const rows = rowsOf(colEl);
+            const [removed] = rows.splice(rowIdx, 1);
+            if (!rows.length) {
+                const slotEl = newSlot();
+                colEl.before(slotEl);
+                moveBlocksAndRemove(colEl, slotEl);
+            } else {
+                moveBlocksAndRemove(removed, lastSlot(rows[Math.max(0, rowIdx - 1)]));
+                collapseSingleRow(colEl);
             }
             applySectionGrid(secEl);
             updateEmptyPlaceholders();
+        }
+
+        function collapseSingleRow(colEl) {
+            const rows = rowsOf(colEl);
+            if (rows.length !== 1 || columnWidths(rows[0]).length !== 1) return;
+            const slotEl = newSlot();
+            colEl.before(slotEl);
+            moveBlocksAndRemove(colEl, slotEl);
         }
 
         // Vigencia de la sección: sin valor, el atributo no existe
@@ -2349,7 +2470,6 @@
         function createSectionElement(cfg) {
             const id = cfg.id || ('sec-' + Date.now() + '-' + Math.floor(Math.random() * 1000));
             const cols = cfg.columns || '100';
-            const meta = columnMeta(cols);
             const secEl = document.createElement('section');
             secEl.className = 'bt-section relative w-full transition-all duration-200';
             secEl.setAttribute('data-section-id', id);
@@ -2363,28 +2483,27 @@
             setSectionWindow(secEl, cfg);
             secEl.setAttribute('data-bg', JSON.stringify(cfg.background || { type: 'transparent' }));
 
-            let slotsHtml = '';
-            for (let i = 0; i < meta.count; i++) {
-                slotsHtml += `
-                    <div class="section-slot zone-dropzone space-y-6 min-w-0 ${meta.spans[i] || ''}" data-slot-index="${i}">
-                        <div class="empty-zone-placeholder text-center py-6 border-2 border-dashed border-indigo-300/70 rounded-xl bg-white/50 text-xs text-indigo-600 font-medium select-none">
-                            Arrastra un componente o contenido aquí
-                        </div>
-                    </div>`;
-            }
-
             secEl.innerHTML = `
                 <button type="button" class="bt-section-tab edit-only" aria-haspopup="dialog" aria-expanded="false" title="Opciones de la sección">
                     <span class="sec-label truncate">${escapeHtml(cfg.name || 'Nueva Sección')}</span>
                     <span aria-hidden="true">⋯</span>
                 </button>
                 <div class="bt-section-inner relative z-10 mx-auto">
-                    <div class="bt-section-grid relative z-10">${slotsHtml}</div>
+                    <div class="bt-section-grid relative z-10"></div>
                 </div>
             `;
 
+            columnMeta(cols).spans.forEach((_, idx) => {
+                const rows = (cfg.rows || [])[idx] || [];
+                let colEl = newSlot();
+                if (rows.length) {
+                    colEl = document.createElement('div');
+                    colEl.className = 'bt-col bt-rows';
+                    rows.forEach(columns => colEl.appendChild(newRow(columns)));
+                }
+                gridOf(secEl).appendChild(colEl);
+            });
             applySectionVisuals(secEl);
-            secEl.querySelectorAll('.section-slot').forEach(slotEl => initSlotSortable(slotEl));
             return secEl;
         }
 
@@ -2395,6 +2514,7 @@
                 'cols-50-50':   { name: 'Dos Columnas (50/50)', width: 'full', contentWidth: 'boxed', columns: '50-50', paddingY: 'md', cardChrome: 'inherit', background: { type: 'transparent', textTone: 'auto' } },
                 'cols-67-33':   { name: 'Principal + Lateral', width: 'full', contentWidth: 'boxed', columns: '67-33', paddingY: 'md', cardChrome: 'inherit', background: { type: 'transparent', textTone: 'auto' } },
                 'cols-3':       { name: 'Tres Columnas', width: 'full', contentWidth: 'boxed', columns: '33-33-33', paddingY: 'md', cardChrome: 'inherit', background: { type: 'transparent', textTone: 'auto' } },
+                'cols-rows':    { name: 'Columna + Filas', width: 'full', contentWidth: 'boxed', columns: '50-50', rows: [ [], ['100', '50-50'] ] /* espacio: Thymeleaf interpreta los corchetes dobles */, paddingY: 'md', cardChrome: 'inherit', background: { type: 'transparent', textTone: 'auto' } },
                 'band-gradient':{ name: 'Banda Degradada', width: 'full', contentWidth: 'boxed', columns: '100', paddingY: 'lg', cardChrome: 'transparent', background: { type: 'gradient', gradientFrom: 'deep', gradientVia: 'primary-dark', gradientTo: 'primary', gradientDirection: '135deg', gradientSpeed: 'slow', textTone: 'light' } },
                 'band-dark':    { name: 'Banda Oscura', width: 'full', contentWidth: 'boxed', columns: '100', paddingY: 'lg', cardChrome: 'transparent', background: { type: 'solid', color: '#0f172a', textTone: 'light' } }
             };
@@ -2411,6 +2531,7 @@
             const clone = secEl.cloneNode(true);
             clone.setAttribute('data-section-id', 'sec-' + Date.now());
             clone.querySelector('.bt-section-tab').setAttribute('aria-expanded', 'false');
+            clone.querySelectorAll('.bt-col-selected').forEach(el => el.classList.remove('bt-col-selected'));
             clone.querySelectorAll('[data-bound]').forEach(el => { el.dataset.bound = ''; });
             clone.querySelectorAll('[data-cfg-bound]').forEach(el => { el.dataset.cfgBound = ''; });
             secEl.parentNode.insertBefore(clone, secEl.nextSibling);
@@ -2425,19 +2546,41 @@
             if (itemCount > 0 && !confirm('¿Eliminar esta sección y sus ' + itemCount + ' bloque(s)?')) {
                 return;
             }
-            secEl.querySelectorAll('.section-slot').forEach(slotEl => {
-                if (slotSortables.has(slotEl)) {
-                    slotSortables.get(slotEl).destroy();
-                    slotSortables.delete(slotEl);
-                }
-            });
+            releaseSlots(secEl);
             secEl.remove();
         }
 
         // Menú de opciones: uno solo para toda la página, anclado a la pestaña de la sección activa
         const sectionMenu = document.getElementById('section-menu');
         const smName = document.getElementById('sm-name');
+        const smRowTarget = document.getElementById('sm-row-target');
+        const smRows = document.getElementById('sm-rows');
+        const smAddRow = document.getElementById('sm-add-row');
         let menuSection = null;
+        let menuColumn = 0; // columna de la sección cuyas filas muestra el menú
+
+        function refreshRowsMenu() {
+            const cols = columnsOf(menuSection);
+            menuColumn = Math.min(menuColumn, cols.length - 1);
+            smRowTarget.classList.toggle('hidden', cols.length === 1);
+            smRowTarget.innerHTML = cols.map((_, i) =>
+                `<button type="button" data-column="${i}" aria-label="Columna ${i + 1}" aria-pressed="${i === menuColumn}" class="sm-col-btn rounded-lg border border-slate-200 py-1.5 font-bold hover:border-indigo-400">C${i + 1}</button>`).join('');
+            markMenuColumn();
+            const rows = rowsOf(cols[menuColumn]);
+            smRows.innerHTML = rows.map((rowEl, r) => {
+                const count = columnWidths(rowEl).length;
+                const buttons = [1, 2, 3, 4].map(n =>
+                    `<button type="button" data-row="${r}" data-row-columns="${n}" aria-label="Fila ${r + 1}: ${n} ${n === 1 ? 'columna' : 'columnas'}" aria-pressed="${n === count}" class="sm-row-columns-btn rounded-lg border border-slate-200 py-1 font-bold hover:border-indigo-400">${n}</button>`).join('');
+                return `<div class="flex items-center gap-1.5"><span class="w-10 shrink-0 font-semibold text-slate-600">Fila ${r + 1}</span><div class="grid flex-1 grid-cols-4 gap-1">${buttons}</div><button type="button" data-remove-row="${r}" aria-label="Quitar fila ${r + 1}" title="Quitar fila; sus bloques pasan a la fila vecina" class="px-1.5 py-1 text-red-500 hover:text-red-700">✕</button></div>`;
+            }).join('');
+            smAddRow.textContent = rows.length ? '+ Añadir fila' : 'Dividir en filas';
+            smAddRow.disabled = rows.length >= MAX_ROWS;
+        }
+
+        function markMenuColumn() {
+            document.querySelectorAll('.bt-col-selected').forEach(el => el.classList.remove('bt-col-selected'));
+            if (menuSection && columnsOf(menuSection).length > 1) columnsOf(menuSection)[menuColumn].classList.add('bt-col-selected');
+        }
 
         function siblingSection(secEl, dir) {
             const el = dir === 'up' ? secEl.previousElementSibling : secEl.nextElementSibling;
@@ -2454,6 +2597,7 @@
             ['up', 'down'].forEach(dir => {
                 sectionMenu.querySelector(`[data-action="${dir}"]`).disabled = !siblingSection(menuSection, dir);
             });
+            refreshRowsMenu();
             positionSectionMenu();
         }
 
@@ -2469,6 +2613,7 @@
         function openSectionMenu(secEl) {
             closeSectionMenu();
             menuSection = secEl;
+            menuColumn = Math.max(0, columnsOf(secEl).findIndex(colEl => rowsOf(colEl).length));
             secEl.querySelector('.bt-section-tab').setAttribute('aria-expanded', 'true');
             smName.value = secEl.getAttribute('data-section-name') || '';
             sectionMenu.classList.remove('hidden');
@@ -2480,6 +2625,7 @@
             const tab = menuSection.querySelector('.bt-section-tab');
             tab.setAttribute('aria-expanded', 'false');
             menuSection = null;
+            markMenuColumn();
             sectionMenu.classList.add('hidden');
         }
 
@@ -2496,10 +2642,25 @@
             if (btn.dataset.count) {
                 // Elegir la cantidad que ya tiene no toca los anchos ajustados a mano
                 const count = Number(btn.dataset.count);
-                if (count !== columnWidths(secEl).length) setSectionColumns(secEl, EQUAL_COLUMNS[count]);
+                if (count !== columnWidths(secEl).length) setColumns(secEl, EQUAL_COLUMNS[count]);
+                refreshSectionMenu();
+            } else if (btn.dataset.column) {
+                menuColumn = Number(btn.dataset.column);
+                refreshSectionMenu();
+            } else if (btn.id === 'sm-add-row') {
+                addRow(secEl, menuColumn);
+                refreshSectionMenu();
+            } else if (btn.dataset.rowColumns) {
+                const rowEl = rowsOf(columnsOf(secEl)[menuColumn])[Number(btn.dataset.row)];
+                const count = Number(btn.dataset.rowColumns);
+                if (count !== columnWidths(rowEl).length) setColumns(rowEl, EQUAL_COLUMNS[count]);
+                refreshSectionMenu();
+            } else if (btn.dataset.removeRow) {
+                removeRow(secEl, menuColumn, Number(btn.dataset.removeRow));
                 refreshSectionMenu();
             } else if (btn.id === 'sm-equalize') {
-                setSectionColumns(secEl, EQUAL_COLUMNS[columnWidths(secEl).length]);
+                setColumns(secEl, EQUAL_COLUMNS[columnWidths(secEl).length]);
+                refreshSectionMenu();
             } else if (btn.dataset.width) {
                 secEl.setAttribute('data-width', btn.dataset.width);
                 applySectionVisuals(secEl);
@@ -2540,15 +2701,15 @@
             sectionsContainer.addEventListener('dblclick', e => {
                 const ctx = resizerContext(e.target);
                 if (!ctx) return;
-                const widths = columnWidths(ctx.secEl);
-                resizeColumn(ctx.secEl, ctx.idx, (widths[ctx.idx] + widths[ctx.idx + 1]) / 2);
+                const widths = columnWidths(ctx.gridHost);
+                resizeColumn(ctx.gridHost, ctx.idx, (widths[ctx.idx] + widths[ctx.idx + 1]) / 2);
             });
             sectionsContainer.addEventListener('keydown', e => {
                 const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
                 const ctx = step ? resizerContext(e.target) : null;
                 if (!ctx) return;
                 e.preventDefault();
-                resizeColumn(ctx.secEl, ctx.idx, columnWidths(ctx.secEl)[ctx.idx] + step * (e.shiftKey ? 5 : 1));
+                resizeColumn(ctx.gridHost, ctx.idx, columnWidths(ctx.gridHost)[ctx.idx] + step * (e.shiftKey ? 5 : 1));
             });
         }
 
@@ -2559,7 +2720,7 @@
             btnQuickAddSection.addEventListener('click', () => addSectionFromPreset('full-1'));
         }
         if (sectionsContainer) {
-            sectionsContainer.querySelectorAll('.bt-section').forEach(secEl => syncColumnResizers(secEl));
+            sectionsContainer.querySelectorAll('.bt-section, .bt-row').forEach(gridHost => syncColumnResizers(gridHost));
         }
 
         // =====================================================================
@@ -3142,10 +3303,12 @@
                     sectionsContainer.querySelectorAll(':scope > .bt-section').forEach((secEl, idx) => {
                         let bg = { type: 'transparent' };
                         try { bg = JSON.parse(secEl.getAttribute('data-bg') || '{}'); } catch (_) {}
-                        const slots = [];
-                        secEl.querySelectorAll('.section-slot').forEach(slotEl => {
-                            slots.push(serializeZone(slotEl));
-                        });
+                        const cols = columnsOf(secEl);
+                        const slots = cols.map(colEl => rowsOf(colEl).length ? [] : serializeZone(colEl));
+                        const rows = cols.map(colEl => rowsOf(colEl).map(rowEl => ({
+                            columns: rowEl.getAttribute('data-columns') || '100',
+                            slots: columnsOf(rowEl).map(serializeZone)
+                        })));
                         serializedSections.push({
                             id: secEl.getAttribute('data-section-id') || ('sec-' + (idx + 1)),
                             name: secEl.getAttribute('data-section-name') || ('Sección ' + (idx + 1)),
@@ -3157,7 +3320,8 @@
                             cardChrome: secEl.getAttribute('data-card-chrome') || 'inherit',
                             ...getSectionWindow(secEl),
                             background: bg,
-                            slots: slots
+                            slots: slots,
+                            ...(rows.some(r => r.length) ? { rows } : {})
                         });
                     });
                 }

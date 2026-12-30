@@ -1205,8 +1205,8 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
         List<ZoneItemSpec> items = new ArrayList<>();
         if (spec.sections() != null) {
             for (SectionSpec sec : spec.sections()) {
-                if (sec == null || sec.slots() == null) continue;
-                for (List<ZoneItemSpec> slot : sec.slots()) {
+                if (sec == null) continue;
+                for (List<ZoneItemSpec> slot : sec.allSlots()) {
                     if (slot != null) items.addAll(slot);
                 }
             }
@@ -1272,22 +1272,23 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
                     sec.setBackground(bg);
                 }
 
-                List<List<PageLayoutDto.LayoutItemDto>> resolvedSlots = new ArrayList<>();
-                if (secSpec.slots() != null) {
-                    for (List<ZoneItemSpec> slotSpec : secSpec.slots()) {
-                        List<PageLayoutDto.LayoutItemDto> slotItems = new ArrayList<>();
-                        if (slotSpec != null) {
-                            for (ZoneItemSpec itemSpec : slotSpec) {
-                                PageLayoutDto.LayoutItemDto item = toLayoutItem(itemSpec, adtByCode, contentsBySlug, mediaUrlsByKey);
-                                if (item != null) {
-                                    slotItems.add(item);
-                                }
-                            }
+                sec.setSlots(resolveSlots(secSpec.slots(), adtByCode, contentsBySlug, mediaUrlsByKey));
+                if (secSpec.rows() != null) {
+                    List<List<PageLayoutDto.LayoutRowDto>> rowsByColumn = new ArrayList<>();
+                    for (List<RowSpec> columnRows : secSpec.rows()) {
+                        List<PageLayoutDto.LayoutRowDto> rows = new ArrayList<>();
+                        for (RowSpec rowSpec : columnRows != null ? columnRows : List.<RowSpec>of()) {
+                            if (rowSpec == null) continue;
+                            PageLayoutDto.LayoutRowDto row = new PageLayoutDto.LayoutRowDto();
+                            if (rowSpec.columns() != null) row.setColumns(rowSpec.columns());
+                            row.setSlots(resolveSlots(rowSpec.slots(), adtByCode, contentsBySlug, mediaUrlsByKey));
+                            row.ensureSlots();
+                            rows.add(row);
                         }
-                        resolvedSlots.add(slotItems);
+                        rowsByColumn.add(rows);
                     }
+                    sec.setRows(rowsByColumn);
                 }
-                sec.setSlots(resolvedSlots);
                 sec.ensureSlots();
                 sectionDtos.add(sec);
                 secIdx++;
@@ -1312,6 +1313,25 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
             }
         }
         return layout;
+    }
+
+    private List<List<PageLayoutDto.LayoutItemDto>> resolveSlots(List<List<ZoneItemSpec>> slotSpecs,
+                                                                 Map<String, UUID> adtByCode,
+                                                                 Map<String, Content> contentsBySlug,
+                                                                 Map<String, String> mediaUrlsByKey) {
+        List<List<PageLayoutDto.LayoutItemDto>> slots = new ArrayList<>();
+        if (slotSpecs == null) return slots;
+        for (List<ZoneItemSpec> slotSpec : slotSpecs) {
+            List<PageLayoutDto.LayoutItemDto> items = new ArrayList<>();
+            if (slotSpec != null) {
+                for (ZoneItemSpec itemSpec : slotSpec) {
+                    PageLayoutDto.LayoutItemDto item = toLayoutItem(itemSpec, adtByCode, contentsBySlug, mediaUrlsByKey);
+                    if (item != null) items.add(item);
+                }
+            }
+            slots.add(items);
+        }
+        return slots;
     }
 
     private PageLayoutDto.LayoutItemDto toLayoutItem(ZoneItemSpec itemSpec,

@@ -178,10 +178,8 @@ public class PageLayoutDto {
         Set<UUID> ids = new LinkedHashSet<>();
         if (sections != null) {
             for (LayoutSectionDto section : sections) {
-                if (section != null && section.getSlots() != null) {
-                    for (List<LayoutItemDto> slot : section.getSlots()) {
-                        collectFromItems(slot, ids);
-                    }
+                if (section != null) {
+                    section.allSlots().forEach(slot -> collectFromItems(slot, ids));
                 }
             }
         }
@@ -202,17 +200,95 @@ public class PageLayoutDto {
         }
     }
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public static class LayoutSectionDto {
+    /** Columnas con sus bloques: lo que comparten una sección y una fila. */
+    public abstract static class ColumnGridDto {
         public static final int MAX_COLUMNS = 6;
         public static final int MIN_COLUMN_WIDTH = 10;
 
+        private String columns = "100";          // porcentajes por columna: "100" | "50-50" | "67-33" | "38-62" | "20-50-30" ...
+        private List<List<LayoutItemDto>> slots = new ArrayList<>(List.of(new ArrayList<>()));
+
+        public int columnCount() {
+            return columnWidths(getColumns()).size();
+        }
+
+        public void ensureSlots() {
+            if (slots == null) {
+                slots = new ArrayList<>();
+            }
+            int expected = columnCount();
+            while (slots.size() < expected) {
+                slots.add(new ArrayList<>());
+            }
+        }
+
+        public String gridTemplateClass() {
+            return switch (getColumns()) {
+                case "50-50" -> "grid grid-cols-1 lg:grid-cols-2";
+                case "67-33", "33-67", "75-25", "25-75" -> "grid grid-cols-1 lg:grid-cols-12";
+                case "33-33-33" -> "grid grid-cols-1 md:grid-cols-3";
+                case "25-25-25-25" -> "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+                case "100" -> "grid grid-cols-1";
+                default -> "grid bt-cols-custom bt-cols-" + columnCount();
+            };
+        }
+
+        /** Anchos libres como variable CSS; vacío en las distribuciones que ya resuelven sus clases. */
+        public String gridStyle() {
+            if (!gridTemplateClass().contains("bt-cols-custom")) return "";
+            StringBuilder css = new StringBuilder("--bt-cols:");
+            for (int width : columnWidths(getColumns())) {
+                css.append(" minmax(0, ").append(width).append("fr)");
+            }
+            return css.append(';').toString();
+        }
+
+        public String slotColSpanClass(int index) {
+            return switch (getColumns()) {
+                case "67-33" -> index == 0 ? "lg:col-span-8" : "lg:col-span-4";
+                case "33-67" -> index == 0 ? "lg:col-span-4" : "lg:col-span-8";
+                case "75-25" -> index == 0 ? "lg:col-span-9" : "lg:col-span-3";
+                case "25-75" -> index == 0 ? "lg:col-span-3" : "lg:col-span-9";
+                default -> "";
+            };
+        }
+
+        public String getColumns() {
+            return columnWidths(columns).isEmpty() ? "100" : columns;
+        }
+
+        /**
+         * Anchos en porcentaje de "a-b-c". Lista vacía si no es válido: de 1 a {@link #MAX_COLUMNS} columnas,
+         * cada una de al menos {@link #MIN_COLUMN_WIDTH}, que sumen cerca de 100 (33-33-33 suma 99).
+         */
+        private static List<Integer> columnWidths(String value) {
+            if (value == null || !value.matches("\\d{2,3}(-\\d{2,3}){0," + (MAX_COLUMNS - 1) + "}")) return List.of();
+            List<Integer> widths = Arrays.stream(value.split("-")).map(Integer::valueOf).toList();
+            int total = widths.stream().mapToInt(Integer::intValue).sum();
+            boolean valid = total >= 95 && total <= 105 && widths.stream().allMatch(w -> w >= MIN_COLUMN_WIDTH);
+            return valid ? widths : List.of();
+        }
+
+        public void setColumns(String columns) {
+            this.columns = columns;
+        }
+
+        public List<List<LayoutItemDto>> getSlots() {
+            return slots;
+        }
+
+        public void setSlots(List<List<LayoutItemDto>> slots) {
+            this.slots = slots != null ? slots : new ArrayList<>();
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class LayoutSectionDto extends ColumnGridDto {
         private String id;
         private String name = "Sección";
         private String width = "full";           // "full" (lado a lado) | "contained"
         private String contentWidth = "boxed";   // "narrow" | "boxed" | "wide" | "full"
-        private String columns = "100";          // porcentajes por columna: "100" | "50-50" | "67-33" | "38-62" | "20-50-30" ...
         private String paddingY = "md";          // "none" | "sm" | "md" | "lg" | "xl"
         private String gap = "md";               // "sm" | "md" | "lg"
         private String cardChrome = "inherit";   // "inherit" | "transparent" | "card"
@@ -220,15 +296,7 @@ public class PageLayoutDto {
         private String visibleUntil;
         private Boolean visibleYearly;
         private SectionBackgroundDto background = new SectionBackgroundDto();
-        private List<List<LayoutItemDto>> slots = new ArrayList<>();
-
-        public LayoutSectionDto() {
-            slots.add(new ArrayList<>());
-        }
-
-        public int columnCount() {
-            return columnWidths(getColumns()).size();
-        }
+        private List<List<LayoutRowDto>> rows;   // filas por columna, en el orden de slots; nulo = ninguna columna dividida
 
         /** @throws IllegalArgumentException si las fechas no son válidas */
         public VisibilityWindow validatedWindow() {
@@ -241,16 +309,6 @@ public class PageLayoutDto {
                 return validatedWindow();
             } catch (IllegalArgumentException e) {
                 return VisibilityWindow.ALWAYS;
-            }
-        }
-
-        public void ensureSlots() {
-            if (slots == null) {
-                slots = new ArrayList<>();
-            }
-            int expected = columnCount();
-            while (slots.size() < expected) {
-                slots.add(new ArrayList<>());
             }
         }
 
@@ -289,37 +347,6 @@ public class PageLayoutDto {
             };
         }
 
-        public String gridTemplateClass() {
-            return switch (getColumns()) {
-                case "50-50" -> "grid grid-cols-1 lg:grid-cols-2";
-                case "67-33", "33-67", "75-25", "25-75" -> "grid grid-cols-1 lg:grid-cols-12";
-                case "33-33-33" -> "grid grid-cols-1 md:grid-cols-3";
-                case "25-25-25-25" -> "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
-                case "100" -> "grid grid-cols-1";
-                default -> "grid bt-cols-custom bt-cols-" + columnCount();
-            };
-        }
-
-        /** Anchos libres como variable CSS; vacío en las distribuciones que ya resuelven sus clases. */
-        public String gridStyle() {
-            if (!gridTemplateClass().contains("bt-cols-custom")) return "";
-            StringBuilder css = new StringBuilder("--bt-cols:");
-            for (int width : columnWidths(getColumns())) {
-                css.append(" minmax(0, ").append(width).append("fr)");
-            }
-            return css.append(';').toString();
-        }
-
-        public String slotColSpanClass(int index) {
-            return switch (getColumns()) {
-                case "67-33" -> index == 0 ? "lg:col-span-8" : "lg:col-span-4";
-                case "33-67" -> index == 0 ? "lg:col-span-4" : "lg:col-span-8";
-                case "75-25" -> index == 0 ? "lg:col-span-9" : "lg:col-span-3";
-                case "25-75" -> index == 0 ? "lg:col-span-3" : "lg:col-span-9";
-                default -> "";
-            };
-        }
-
         public String getId() {
             return id;
         }
@@ -354,26 +381,6 @@ public class PageLayoutDto {
 
         public void setContentWidth(String contentWidth) {
             this.contentWidth = contentWidth;
-        }
-
-        public String getColumns() {
-            return columnWidths(columns).isEmpty() ? "100" : columns;
-        }
-
-        /**
-         * Anchos en porcentaje de "a-b-c". Lista vacía si no es válido: de 1 a {@link #MAX_COLUMNS} columnas,
-         * cada una de al menos {@link #MIN_COLUMN_WIDTH}, que sumen cerca de 100 (33-33-33 suma 99).
-         */
-        private static List<Integer> columnWidths(String value) {
-            if (value == null || !value.matches("\\d{2,3}(-\\d{2,3}){0," + (MAX_COLUMNS - 1) + "}")) return List.of();
-            List<Integer> widths = Arrays.stream(value.split("-")).map(Integer::valueOf).toList();
-            int total = widths.stream().mapToInt(Integer::intValue).sum();
-            boolean valid = total >= 95 && total <= 105 && widths.stream().allMatch(w -> w >= MIN_COLUMN_WIDTH);
-            return valid ? widths : List.of();
-        }
-
-        public void setColumns(String columns) {
-            this.columns = columns;
         }
 
         public String getPaddingY() {
@@ -432,13 +439,40 @@ public class PageLayoutDto {
             this.background = background != null ? background : new SectionBackgroundDto();
         }
 
-        public List<List<LayoutItemDto>> getSlots() {
-            return slots;
+        public List<List<LayoutRowDto>> getRows() {
+            return rows;
         }
 
-        public void setSlots(List<List<LayoutItemDto>> slots) {
-            this.slots = slots != null ? slots : new ArrayList<>();
+        public void setRows(List<List<LayoutRowDto>> rows) {
+            this.rows = rows;
         }
+
+        /** Filas de una columna; vacía si la columna no está dividida y sus bloques están en {@code slots}. */
+        public List<LayoutRowDto> rowsOf(int column) {
+            if (rows == null || column >= rows.size() || rows.get(column) == null) return List.of();
+            return rows.get(column).stream().filter(Objects::nonNull).toList();
+        }
+
+        /** Todas las listas de bloques de la sección, también las que están dentro de filas. */
+        public List<List<LayoutItemDto>> allSlots() {
+            List<List<LayoutItemDto>> all = new ArrayList<>();
+            if (getSlots() != null) all.addAll(getSlots());
+            if (rows != null) {
+                for (int column = 0; column < rows.size(); column++) {
+                    rowsOf(column).forEach(row -> all.addAll(row.getSlots()));
+                }
+            }
+            return all;
+        }
+    }
+
+    /**
+     * Fila dentro de una columna, con sus propias columnas. No admite más filas dentro: un solo nivel
+     * mantiene legible la página en el celular.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class LayoutRowDto extends ColumnGridDto {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

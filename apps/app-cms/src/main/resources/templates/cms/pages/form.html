@@ -62,24 +62,6 @@
                     </div>
                 </div>
 
-                <!-- Plantilla de página JSON (al crear) -->
-                <div th:if="${page.id == null and pageTemplates != null and !pageTemplates.isEmpty()}">
-                    <div class="flex items-center justify-between mb-1">
-                        <label for="templateId" class="block text-sm font-medium text-gray-700">📄 Plantilla de página (opcional)</label>
-                        <a th:href="@{/admin/cms/pages(tab='templates')}"
-                           class="text-xs text-brand-600 hover:underline">Gestionar plantillas →</a>
-                    </div>
-                    <select id="templateId" name="templateId"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent">
-                        <option value="">— Distribución estándar —</option>
-                        <option th:each="tpl : ${pageTemplates}"
-                                th:value="${tpl.id}"
-                                th:text="${tpl.name + (tpl.description != null ? ' — ' + tpl.description : '')}"
-                                th:selected="${page.templateId != null and page.templateId == tpl.id}"></option>
-                    </select>
-                    <p class="text-xs text-gray-400 mt-1">Aplica el layout JSON inicial (ancho, columnas y zonas) listo para diseñar en vivo.</p>
-                </div>
-
                 <div>
                     <label for="title" class="block text-sm font-medium text-gray-700 mb-1">Título <span class="text-red-500">*</span></label>
                     <input type="text" id="title" name="title" required

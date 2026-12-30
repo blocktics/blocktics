@@ -63,9 +63,6 @@ public class Page extends BaseEntity {
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
-    @Column(name = "template_id")
-    private UUID templateId;
-
     @Column(name = "structure_id")
     private UUID structureId;
 
@@ -131,9 +128,6 @@ public class Page extends BaseEntity {
 
     public LocalDateTime getPublishedAt() { return publishedAt; }
     public void setPublishedAt(LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
-
-    public UUID getTemplateId() { return templateId; }
-    public void setTemplateId(UUID templateId) { this.templateId = templateId; }
 
     public UUID getStructureId() { return structureId; }
     public void setStructureId(UUID structureId) { this.structureId = structureId; }

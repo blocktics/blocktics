@@ -13,10 +13,10 @@ import java.util.List;
  * {
  *   "locale": "es",
  *   "publicPages": [
- *     { "title": "Inicio", "slug": "inicio", "pageTemplate": "landing", "published": true }
+ *     { "title": "Inicio", "slug": "inicio", "columns": "100", "contentWidth": "wide", "published": true }
  *   ],
  *   "privatePages": [
- *     { "title": "Intranet", "slug": "intranet", "pageTemplate": "portal-fluid", "published": true }
+ *     { "title": "Intranet", "slug": "intranet", "columns": "75-25", "published": true }
  *   ]
  * }
  */
@@ -47,7 +47,8 @@ public class SiteTemplateSpec {
         private String title;
         private String slug;
         private String description;
-        private String pageTemplate;
+        private String columns;       // anchos de la sección inicial, como en LayoutSectionDto: "100" | "67-33" | "50-50" ...
+        private String contentWidth;  // "narrow" | "boxed" | "wide" | "full"
         private Boolean published = true;
         private List<PageNode> children = new ArrayList<>();
 
@@ -60,8 +61,23 @@ public class SiteTemplateSpec {
         public String getDescription() { return description; }
         public void setDescription(String description) { this.description = description; }
 
-        public String getPageTemplate() { return pageTemplate; }
-        public void setPageTemplate(String pageTemplate) { this.pageTemplate = pageTemplate; }
+        public String getColumns() { return columns; }
+        public void setColumns(String columns) { this.columns = columns; }
+
+        public String getContentWidth() { return contentWidth; }
+        public void setContentWidth(String contentWidth) { this.contentWidth = contentWidth; }
+
+        /** Solo lectura de plantillas de sitio guardadas cuando existían las plantillas de página. */
+        public void setPageTemplate(String code) {
+            if (code == null || columns != null) return;
+            switch (code.trim()) {
+                case "landing" -> { columns = "100"; contentWidth = "wide"; }
+                case "article-sidebar" -> columns = "67-33";
+                case "two-columns" -> columns = "50-50";
+                case "portal-fluid" -> { columns = "75-25"; contentWidth = "full"; }
+                default -> { }
+            }
+        }
 
         public Boolean getPublished() { return published; }
         public void setPublished(Boolean published) { this.published = published; }
