@@ -69,10 +69,17 @@ bash scripts/ci/smoke-image.sh blocktics/core:local
 | [Reglas de negocio](docs/business/BUSINESS_RULES.md) | Accesos, sesiones, contraseñas y contenidos |
 | [Decisiones de arquitectura](docs/architecture/adr/README.md) | Por qué está hecho así |
 
+## Participar
+
+- [Cómo contribuir](CONTRIBUTING.md)
+- [Cómo se decide](GOVERNANCE.md)
+- [Informar una vulnerabilidad](SECURITY.md), siempre en privado
+
 ## Licencia
 
 [LGPL v3](LICENSE) o posterior: quien distribuya una versión modificada debe publicar esos cambios con la misma licencia. El
 [SDK y la plantilla](https://github.com/blocktics/blocktics-sdk) usan Apache 2.0, así que tus plugins y proyectos pueden tener la
 licencia que elijas, también cerrada.
 
-La licencia no concede derechos sobre el nombre ni el logotipo de BlockTics. Avisos: [NOTICE](NOTICE).
+La licencia no concede derechos sobre el nombre ni el logotipo de BlockTics: [qué puedes hacer con ellos](TRADEMARK.md).
+Avisos: [NOTICE](NOTICE).
