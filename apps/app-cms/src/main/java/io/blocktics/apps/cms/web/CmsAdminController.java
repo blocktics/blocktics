@@ -6,6 +6,7 @@ import io.blocktics.apps.cms.domain.CmsTemplate;
 import io.blocktics.apps.cms.domain.Content;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.Site;
+import io.blocktics.apps.cms.domain.VisibilityWindow;
 import io.blocktics.apps.cms.dto.ContentDto;
 import io.blocktics.apps.cms.dto.PageDto;
 import io.blocktics.apps.cms.repository.PageTypeRepository;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +50,9 @@ public class CmsAdminController {
     private static final Logger log = LoggerFactory.getLogger(CmsAdminController.class);
 
     private final PageService pageService;
+    /** Días de anticipación con que el panel avisa que vuelve una temporada. */
+    private static final int SEASON_NOTICE_DAYS = 30;
+
     private final ContentService contentService;
     private final SiteRepository siteRepository;
     private final PageTypeRepository pageTypeRepository;
@@ -589,6 +594,12 @@ public class CmsAdminController {
         }
 
         model.addAttribute("contents", contents);
+        // Temporadas que vuelven pronto: sus precios y fechas son los del año anterior (RULE-CONTENT-007)
+        LocalDate today = VisibilityWindow.today();
+        model.addAttribute("returningSoon", contents.stream()
+            .filter(c -> c.getStatus() == Content.ContentStatus.PUBLISHED
+                && c.visibilityWindow().returnsWithin(today, SEASON_NOTICE_DAYS))
+            .toList());
         model.addAttribute("sites", sites);
         model.addAttribute("activeSite", activeSite);
         model.addAttribute("pageTitle", globalScope ? "Contenido Global" : "Contenido");

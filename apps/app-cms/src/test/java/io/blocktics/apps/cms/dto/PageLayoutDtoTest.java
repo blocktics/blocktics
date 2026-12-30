@@ -221,4 +221,15 @@ class PageLayoutDtoTest {
         assertThat(merged.bgGradientSpeed()).isEqualTo("fast");
         assertThat(merged.headerLayout()).isEqualTo("centered");
     }
+
+    @Test
+    void sectionWindow_survivesJsonRoundTrip_andIsOmittedWhenAbsent() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        String json = "{\"sections\":[{\"id\":\"a\",\"visibleFrom\":\"2027-12-01\",\"visibleUntil\":\"2028-01-06\",\"visibleYearly\":true},{\"id\":\"b\"}]}";
+        String out = mapper.writeValueAsString(mapper.readValue(json, PageLayoutDto.class));
+        PageLayoutDto back = mapper.readValue(out, PageLayoutDto.class);
+
+        org.assertj.core.api.Assertions.assertThat(back.getSections().getFirst().validatedWindow().yearly()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(out).containsOnlyOnce("visibleFrom").doesNotContain("visibilityWindow");
+    }
 }

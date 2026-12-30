@@ -12,6 +12,7 @@ import io.blocktics.apps.cms.domain.ContentTemplate;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.PageType;
 import io.blocktics.apps.cms.domain.Site;
+import io.blocktics.apps.cms.domain.VisibilityWindow;
 import io.blocktics.apps.cms.dto.PageLayoutDto;
 import io.blocktics.apps.cms.initializer.CmsInitializerSpecs.*;
 import io.blocktics.apps.cms.repository.CmsDisplayTemplateRepository;
@@ -776,6 +777,8 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
             content.setBody(spec.body() != null ? resolveMediaRef(spec.body(), mediaUrlsByKey) : "");
             content.setFeaturedImageUrl(resolveMediaRef(spec.featuredImageUrl(), mediaUrlsByKey));
             content.setStatus(Content.ContentStatus.PUBLISHED);
+            content.applyVisibility(VisibilityWindow.parse(
+                    spec.visibleFrom(), spec.visibleUntil(), Boolean.TRUE.equals(spec.visibleYearly())));
             if (content.getPublishedAt() == null) {
                 content.setPublishedAt(LocalDateTime.now());
             }
@@ -1247,6 +1250,10 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
                 if (secSpec.paddingY() != null) sec.setPaddingY(secSpec.paddingY());
                 if (secSpec.gap() != null) sec.setGap(secSpec.gap());
                 if (secSpec.cardChrome() != null) sec.setCardChrome(secSpec.cardChrome());
+                sec.setVisibleFrom(secSpec.visibleFrom());
+                sec.setVisibleUntil(secSpec.visibleUntil());
+                sec.setVisibleYearly(secSpec.visibleYearly());
+                sec.validatedWindow();
 
                 if (secSpec.background() != null) {
                     SectionBackgroundSpec bgSpec = secSpec.background();

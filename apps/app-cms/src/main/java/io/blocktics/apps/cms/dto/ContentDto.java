@@ -1,9 +1,13 @@
 package io.blocktics.apps.cms.dto;
 
 import io.blocktics.apps.cms.domain.Content;
+import io.blocktics.apps.cms.domain.VisibilityWindow;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +36,14 @@ public class ContentDto {
     private String seoKeywords;
 
     private LocalDateTime publishedAt;
+
+    // Vigencia en el sitio (RULE-CONTENT-007)
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate visibleFrom;
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate visibleUntil;
+    private Boolean visibleYearly;
+
     private Boolean archived;
     private Integer contentVersion;
     private Integer wordCount;
@@ -66,6 +78,10 @@ public class ContentDto {
         dto.seoDescription = content.getSeoDescription();
         dto.seoKeywords = content.getSeoKeywords();
         dto.publishedAt = content.getPublishedAt();
+        VisibilityWindow window = content.visibilityWindow();
+        dto.visibleFrom = window.from();
+        dto.visibleUntil = window.until();
+        dto.visibleYearly = window.yearly();
         dto.archived = content.getArchived();
         dto.contentVersion = content.getContentVersion();
         dto.wordCount = content.getWordCount();
@@ -122,6 +138,20 @@ public class ContentDto {
 
     public LocalDateTime getPublishedAt() { return publishedAt; }
     public void setPublishedAt(LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
+
+    public LocalDate getVisibleFrom() { return visibleFrom; }
+    public void setVisibleFrom(LocalDate visibleFrom) { this.visibleFrom = visibleFrom; }
+
+    public LocalDate getVisibleUntil() { return visibleUntil; }
+    public void setVisibleUntil(LocalDate visibleUntil) { this.visibleUntil = visibleUntil; }
+
+    public Boolean getVisibleYearly() { return visibleYearly; }
+    public void setVisibleYearly(Boolean visibleYearly) { this.visibleYearly = visibleYearly; }
+
+    /** Sin prefijo {@code get} para que no salga en la API. */
+    public VisibilityWindow visibilityWindow() {
+        return new VisibilityWindow(visibleFrom, visibleUntil, Boolean.TRUE.equals(visibleYearly));
+    }
 
     public Boolean getArchived() { return archived; }
     public void setArchived(Boolean archived) { this.archived = archived; }

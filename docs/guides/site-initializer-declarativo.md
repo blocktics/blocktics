@@ -55,6 +55,10 @@ Los pasos 4 a 6 siguen la regla **"solo crea lo que falta"**, incluso cuando el 
 aplicar desde *Admin → Sitios* (que usa `refreshExisting`). Objetos, flujos y registros se editan después
 desde el panel, y el initializer nunca pisa esos cambios.
 
+Los contenidos de `contents.json` y las secciones de `pages.json` aceptan fechas de visibilidad
+(RULE-CONTENT-007): `"visibleFrom": "2027-12-01"`, `"visibleUntil": "2028-01-06"` y `"visibleYearly": true`
+para repetirlas cada año. Una fecha inválida detiene la carga del sitio.
+
 Objetos y flujos se crean antes que las páginas, así que `pages.json` puede usar `object-list`,
 `object-detail` y `workflow-embed` apuntando a ellos.
 

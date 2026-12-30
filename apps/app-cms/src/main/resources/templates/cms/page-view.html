@@ -685,6 +685,7 @@
         body:not(.edit-mode) .zone-header,
         body:not(.edit-mode) .card-edit-bar,
         body:not(.edit-mode) .empty-zone-placeholder,
+        body:not(.edit-mode) .bt-out-of-window,
         body:not(.edit-mode) .edit-only {
             display: none !important;
         }
@@ -1107,9 +1108,9 @@
 
                 <section th:each="sec : ${renderedSections}"
                          class="bt-section relative w-full transition-all duration-200"
-                         th:classappend="${sec.config.fullWidth ? sec.config.background.textToneClass() : 'px-4 sm:px-6 lg:px-8 py-4'}"
+                         th:classappend="${(sec.config.fullWidth ? sec.config.background.textToneClass() : 'px-4 sm:px-6 lg:px-8 py-4') + (sec.outOfWindow() ? ' bt-out-of-window' : '')}"
                          th:style="${sec.config.fullWidth ? sec.config.background.inlineBackgroundStyle() : ''}"
-                         th:attr="data-section-id=${sec.config.id}, data-section-name=${sec.config.name}, data-width=${sec.config.width}, data-content-width=${sec.config.contentWidth}, data-columns=${sec.config.columns}, data-padding-y=${sec.config.paddingY}, data-gap=${sec.config.gap}, data-card-chrome=${sec.config.cardChrome}, data-bg=${sec.backgroundJson}">
+                         th:attr="data-section-id=${sec.config.id}, data-section-name=${sec.config.name}, data-width=${sec.config.width}, data-content-width=${sec.config.contentWidth}, data-columns=${sec.config.columns}, data-padding-y=${sec.config.paddingY}, data-gap=${sec.config.gap}, data-card-chrome=${sec.config.cardChrome}, data-visible-from=${sec.config.visibleFrom}, data-visible-until=${sec.config.visibleUntil}, data-visible-yearly=${sec.config.visibleYearly}, data-bg=${sec.backgroundJson}">
 
                     <!-- Overlay de imagen de fondo (cuando la sección es lado a lado) -->
                     <div th:if="${sec.config.fullWidth}"
@@ -1121,6 +1122,8 @@
                     <button th:if="${canEdit}" type="button" class="bt-section-tab edit-only"
                             aria-haspopup="dialog" aria-expanded="false" title="Opciones de la sección">
                         <span class="sec-label truncate" th:text="${sec.config.name}">Sección</span>
+                        <span th:unless="${#strings.isEmpty(sec.config.visibilityWindow().label())}" th:with="window=${sec.config.visibilityWindow().label()}"
+                              class="sec-window font-normal" th:text="${'· ' + window}">· Programado</span>
                         <span aria-hidden="true">⋯</span>
                     </button>
 
@@ -1180,7 +1183,7 @@
                                             ? 'bt-chrome-transparent'
                                             : (sec.config.cardChrome == 'transparent'
                                                 ? 'bt-chrome-transparent'
-                                                : 'bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md')}"
+                                                : 'bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md')} + ${block.outOfWindow() ? ' bt-out-of-window' : ''}"
                                          th:attr="data-id=${block.content.id}, data-title=${block.content.title}, data-category=${block.content.category != null ? block.content.category : ''}, data-type='content'">
                                         <div th:if="${canEdit}" class="card-edit-bar hidden items-center justify-between px-4 py-2 bg-slate-900 text-white rounded-t-xl text-xs">
                                             <div class="flex items-center gap-2 min-w-0">
@@ -1188,6 +1191,8 @@
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
                                                 </div>
                                                 <span class="font-semibold text-slate-200 truncate" th:text="${block.content.title}">Título</span>
+                                                <span th:unless="${#strings.isEmpty(block.content.visibilityWindow().label())}" th:with="window=${block.content.visibilityWindow().label()}"
+                                                      class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${window}">Programado</span>
                                                 <span th:if="${block.content.siteId == null}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/30 text-indigo-200 shrink-0">✨ Global</span>
                                                 <span th:if="${block.content.status != null and block.content.status.name() != 'PUBLISHED'}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${block.content.status.name() == 'DRAFT' ? 'Borrador' : block.content.status.name()}">Borrador</span>
                                             </div>
@@ -1721,6 +1726,25 @@
                     </div>
                 </div>
 
+                <!-- Fechas en el sitio (RULE-CONTENT-007) -->
+                <div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="ssm-visible-from" class="block font-semibold text-slate-700 mb-1">Visible desde</label>
+                            <input type="date" id="ssm-visible-from" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"/>
+                        </div>
+                        <div>
+                            <label for="ssm-visible-until" class="block font-semibold text-slate-700 mb-1">Visible hasta (incluido)</label>
+                            <input type="date" id="ssm-visible-until" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"/>
+                        </div>
+                    </div>
+                    <label class="mt-2 inline-flex items-center gap-2 text-slate-700">
+                        <input type="checkbox" id="ssm-visible-yearly" class="accent-indigo-600"/> Repetir cada año
+                    </label>
+                    <p id="ssm-visible-error" role="alert" class="hidden mt-1 text-red-600"></p>
+                    <p class="mt-1 text-[11px] text-slate-500">Sin fechas, la sección se ve siempre. Fuera de ellas, solo aparece en modo edición.</p>
+                </div>
+
                 <!-- Recetas rápidas de fondo -->
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Recetas rápidas de fondo</label>
@@ -2228,7 +2252,8 @@
             const overlayCss = hasOverlay ? `background-color: ${BtThemeColor.toCss(bg.overlayColor || '#0f172a')}; opacity: ${(Number(bg.overlayOpacity || 45) / 100).toFixed(2)};` : '';
 
             // Actualizar sección exterior
-            secEl.className = 'bt-section relative w-full transition-all duration-200 ' + (isFull ? toneClass : 'px-4 sm:px-6 lg:px-8 py-4');
+            secEl.className = 'bt-section relative w-full transition-all duration-200 ' + (isFull ? toneClass : 'px-4 sm:px-6 lg:px-8 py-4')
+                + (secEl.classList.contains('bt-out-of-window') ? ' bt-out-of-window' : '');
             secEl.setAttribute('style', isFull ? bgCss : '');
 
             // Asegurar overlay correcto
@@ -2301,6 +2326,26 @@
             updateEmptyPlaceholders();
         }
 
+        // Vigencia de la sección: sin valor, el atributo no existe
+        function setSectionWindow(secEl, win) {
+            const values = {
+                'data-visible-from': win.visibleFrom,
+                'data-visible-until': win.visibleUntil,
+                'data-visible-yearly': win.visibleYearly ? 'true' : ''
+            };
+            Object.entries(values).forEach(([name, value]) => {
+                if (value) secEl.setAttribute(name, value); else secEl.removeAttribute(name);
+            });
+        }
+
+        function getSectionWindow(secEl) {
+            return {
+                visibleFrom: secEl.getAttribute('data-visible-from') || undefined,
+                visibleUntil: secEl.getAttribute('data-visible-until') || undefined,
+                visibleYearly: secEl.getAttribute('data-visible-yearly') === 'true' || undefined
+            };
+        }
+
         function createSectionElement(cfg) {
             const id = cfg.id || ('sec-' + Date.now() + '-' + Math.floor(Math.random() * 1000));
             const cols = cfg.columns || '100';
@@ -2315,6 +2360,7 @@
             secEl.setAttribute('data-padding-y', cfg.paddingY || 'md');
             secEl.setAttribute('data-gap', cfg.gap || 'md');
             secEl.setAttribute('data-card-chrome', cfg.cardChrome || 'inherit');
+            setSectionWindow(secEl, cfg);
             secEl.setAttribute('data-bg', JSON.stringify(cfg.background || { type: 'transparent' }));
 
             let slotsHtml = '';
@@ -2527,6 +2573,10 @@
         const ssmContentWidth = document.getElementById('ssm-content-width');
         const ssmPaddingY = document.getElementById('ssm-padding-y');
         const ssmCardChrome = document.getElementById('ssm-card-chrome');
+        const ssmVisibleFrom = document.getElementById('ssm-visible-from');
+        const ssmVisibleUntil = document.getElementById('ssm-visible-until');
+        const ssmVisibleYearly = document.getElementById('ssm-visible-yearly');
+        const ssmVisibleError = document.getElementById('ssm-visible-error');
         const ssmBgType = document.getElementById('ssm-bg-type');
         const ssmBgColor = document.getElementById('ssm-bg-color');
         const ssmBgColorHex = document.getElementById('ssm-bg-color-hex');
@@ -2563,11 +2613,17 @@
 
         function applySsmToActiveSection() {
             if (!activeStyleSection) return;
+            ssmVisibleError.classList.add('hidden');
             activeStyleSection.setAttribute('data-section-name', (ssmName.value || '').trim() || 'Sección');
             activeStyleSection.setAttribute('data-width', ssmWidth.value);
             activeStyleSection.setAttribute('data-content-width', ssmContentWidth.value);
             activeStyleSection.setAttribute('data-padding-y', ssmPaddingY.value);
             activeStyleSection.setAttribute('data-card-chrome', ssmCardChrome.value);
+            setSectionWindow(activeStyleSection, {
+                visibleFrom: ssmVisibleFrom.value,
+                visibleUntil: ssmVisibleUntil.value,
+                visibleYearly: ssmVisibleYearly.checked
+            });
             const bg = {
                 type: ssmBgType.value,
                 color: BtThemeColor.get(ssmBgColor),
@@ -2594,6 +2650,7 @@
                 contentWidth: secEl.getAttribute('data-content-width') || 'boxed',
                 paddingY: secEl.getAttribute('data-padding-y') || 'md',
                 cardChrome: secEl.getAttribute('data-card-chrome') || 'inherit',
+                window: getSectionWindow(secEl),
                 bg: secEl.getAttribute('data-bg') || '{}'
             };
             let bg = {};
@@ -2604,6 +2661,10 @@
             ssmContentWidth.value = activeStyleSnapshot.contentWidth;
             ssmPaddingY.value = activeStyleSnapshot.paddingY;
             ssmCardChrome.value = activeStyleSnapshot.cardChrome;
+            ssmVisibleFrom.value = activeStyleSnapshot.window.visibleFrom || '';
+            ssmVisibleUntil.value = activeStyleSnapshot.window.visibleUntil || '';
+            ssmVisibleYearly.checked = !!activeStyleSnapshot.window.visibleYearly;
+            ssmVisibleError.classList.add('hidden');
             ssmBgType.value = bg.type || 'transparent';
             BtThemeColor.set(ssmBgColor, bg.color || 'white');
             BtThemeColor.set(ssmGradFrom, bg.gradientFrom || 'deep');
@@ -2628,6 +2689,7 @@
                 activeStyleSection.setAttribute('data-content-width', activeStyleSnapshot.contentWidth);
                 activeStyleSection.setAttribute('data-padding-y', activeStyleSnapshot.paddingY);
                 activeStyleSection.setAttribute('data-card-chrome', activeStyleSnapshot.cardChrome);
+                setSectionWindow(activeStyleSection, activeStyleSnapshot.window);
                 activeStyleSection.setAttribute('data-bg', activeStyleSnapshot.bg);
                 applySectionVisuals(activeStyleSection);
             }
@@ -2680,7 +2742,7 @@
             });
         });
 
-        [ssmName, ssmWidth, ssmContentWidth, ssmPaddingY, ssmCardChrome, ssmBgColor, ssmGradFrom, ssmGradVia, ssmGradTo, ssmGradDir, ssmGradSpeed, ssmBgImage, ssmOverlayColor, ssmOverlayOpacity, ssmTextTone].forEach(el => {
+        [ssmName, ssmWidth, ssmContentWidth, ssmPaddingY, ssmCardChrome, ssmVisibleFrom, ssmVisibleUntil, ssmVisibleYearly, ssmBgColor, ssmGradFrom, ssmGradVia, ssmGradTo, ssmGradDir, ssmGradSpeed, ssmBgImage, ssmOverlayColor, ssmOverlayOpacity, ssmTextTone].forEach(el => {
             if (!el) return;
             el.addEventListener('input', () => {
                 if (el === ssmBgColor && ssmBgColorHex) ssmBgColorHex.textContent = ssmBgColor.value;
@@ -2695,7 +2757,24 @@
         const ssmApply = document.getElementById('ssm-apply');
         if (ssmClose) ssmClose.addEventListener('click', () => closeSectionStyleModal(true));
         if (ssmCancel) ssmCancel.addEventListener('click', () => closeSectionStyleModal(true));
+        // Mismas reglas que VisibilityWindow.validated, para avisar antes de guardar
+        function sectionWindowError() {
+            const from = ssmVisibleFrom.value, until = ssmVisibleUntil.value;
+            if (from && until && until < from) return 'La fecha final no puede ser anterior a la inicial.';
+            if (!ssmVisibleYearly.checked) return '';
+            if (!from || !until) return 'Para repetir cada año, indica las dos fechas.';
+            const nextYear = (parseInt(from.slice(0, 4), 10) + 1) + from.slice(4);
+            return until >= nextYear ? 'Una temporada que se repite debe durar menos de un año.' : '';
+        }
+
         if (ssmApply) ssmApply.addEventListener('click', () => {
+            const windowError = sectionWindowError();
+            ssmVisibleError.textContent = windowError;
+            ssmVisibleError.classList.toggle('hidden', !windowError);
+            if (windowError) {
+                ssmVisibleFrom.focus();
+                return;
+            }
             applySsmToActiveSection();
             closeSectionStyleModal(false);
             showToast('Estilo de sección aplicado — pulsa "Guardar Distribución" para publicar', 'success');
@@ -3076,6 +3155,7 @@
                             paddingY: secEl.getAttribute('data-padding-y') || 'md',
                             gap: secEl.getAttribute('data-gap') || 'md',
                             cardChrome: secEl.getAttribute('data-card-chrome') || 'inherit',
+                            ...getSectionWindow(secEl),
                             background: bg,
                             slots: slots
                         });

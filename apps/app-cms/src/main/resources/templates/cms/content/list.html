@@ -43,6 +43,16 @@
     <div th:if="${errorMessage}" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
          th:text="${errorMessage}"></div>
 
+    <div th:unless="${#lists.isEmpty(returningSoon)}" class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+        <p class="font-medium">Pronto vuelven estos contenidos de temporada. Revisa sus precios y fechas:</p>
+        <ul class="mt-1 space-y-1">
+            <li th:each="c : ${returningSoon}">
+                <a th:href="@{/admin/cms/content/{id}/edit(id=${c.id})}" class="font-medium hover:underline" th:text="${c.title}">Título</a>
+                <span class="text-xs" th:text="${c.visibilityWindow().label()}">Programado · desde 1 dic 2027</span>
+            </li>
+        </ul>
+    </div>
+
     <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <table class="min-w-full divide-y divide-gray-200" th:if="${!contents.isEmpty()}">
             <thead class="bg-gray-50">
@@ -80,6 +90,8 @@
                                                content.status?.name() == 'ARCHIVED' ? 'bg-gray-100 text-gray-500' :
                                                'bg-blue-50 text-blue-700'}"
                               class="text-xs font-medium px-2 py-0.5 rounded-full"></span>
+                        <p th:unless="${#strings.isEmpty(content.visibilityWindow().label())}" th:with="window=${content.visibilityWindow().label()}"
+                           class="mt-1 text-xs text-gray-500" th:text="${window}">Programado · desde 1 dic 2027</p>
                     </td>
                     <td class="px-4 py-3 text-sm text-gray-500" th:text="'v' + ${content.contentVersion}"></td>
                     <td class="px-4 py-3 text-sm text-gray-500"

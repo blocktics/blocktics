@@ -64,6 +64,11 @@ public class CmsPageViewController {
             Content content,
             RenderedWidgetBlock widget
     ) {
+        /** Contenido fuera de sus fechas: quien edita lo conserva, pero solo lo ve en modo edición. */
+        public boolean outOfWindow() {
+            return content != null && !content.visibilityWindow().visibleToday();
+        }
+
         public boolean hasWidget() {
             return "widget".equals(type) && widget != null;
         }
@@ -86,6 +91,12 @@ public class CmsPageViewController {
     ) {
         public boolean isEmpty() {
             return slots == null || slots.stream().allMatch(s -> s.blocks() == null || s.blocks().isEmpty());
+        }
+
+        /** La sección, o todo lo que contiene, está fuera de sus fechas. */
+        public boolean outOfWindow() {
+            return !config.visibilityWindow().visibleToday()
+                || (!isEmpty() && slots.stream().flatMap(s -> s.blocks().stream()).allMatch(RenderedSectionBlock::outOfWindow));
         }
     }
 
@@ -332,7 +343,7 @@ public class CmsPageViewController {
 
         List<Content> siteContents = contentRepository.findBySiteIdAndInstanceIdAndStatusAndArchivedFalseOrderByOrderIndexAsc(
             site.getId(), site.getInstanceId(), Content.ContentStatus.PUBLISHED
-        );
+        ).stream().filter(Content::isShownToVisitors).toList();
         boolean isPrivateArea = routeVisibility == RouteVisibility.PRIVATE_ONLY;
         String basePath = resolveBasePath(siteCode, routeVisibility, !isPrivateArea);
 
@@ -382,8 +393,10 @@ public class CmsPageViewController {
             if (contentOpt.isPresent()) {
                 Content content = contentOpt.get();
                 // RULE-CONTENT-006: un borrador solo lo previsualiza quien puede editarlo
-                if (content.getStatus() == Content.ContentStatus.PUBLISHED
-                        || (content.getStatus() == Content.ContentStatus.DRAFT && canPreviewContents(site))) {
+                // RULE-CONTENT-007: lo mismo para un contenido fuera de sus fechas
+                boolean previewable = content.getStatus() == Content.ContentStatus.DRAFT
+                        || content.getStatus() == Content.ContentStatus.PUBLISHED;
+                if (content.isShownToVisitors() || (previewable && canPreviewContents(site))) {
                     return renderStandaloneContent(content, site, siteCode, routeVisibility, model);
                 }
             }
@@ -667,7 +680,8 @@ public class CmsPageViewController {
                         }
                     }
                     for (Content c : fetchedContents) {
-                        if (!Boolean.TRUE.equals(c.getArchived()) && (isDraft || canEdit || c.getStatus() == Content.ContentStatus.PUBLISHED)) {
+                        if (!Boolean.TRUE.equals(c.getArchived()) && (isDraft || canEdit || c.getStatus() == Content.ContentStatus.PUBLISHED)
+                                && (canEdit || c.visibilityWindow().visibleToday())) {
                             contentMap.put(c.getId(), c);
                         }
                     }
@@ -676,6 +690,9 @@ public class CmsPageViewController {
                 // Renderizar secciones dinámicas (nativas o convertidas automáticamente desde zonas legadas)
                 List<PageLayoutDto.LayoutSectionDto> resolvedSecs = parsedLayoutDto.resolvedSections();
                 for (PageLayoutDto.LayoutSectionDto sec : resolvedSecs) {
+                    // RULE-CONTENT-007: quien edita recibe la sección para no perderla al guardar la página
+                    if (!canEdit && !sec.visibilityWindow().visibleToday()) continue;
+                    boolean contentHidden = false;
                     List<RenderedSlot> renderedSlots = new ArrayList<>();
                     int colCount = sec.columnCount();
                     for (int sIdx = 0; sIdx < colCount; sIdx++) {
@@ -716,13 +733,17 @@ public class CmsPageViewController {
                                     Content c = contentMap.get(item.getId());
                                     allResolvedContents.add(c);
                                     blocks.add(new RenderedSectionBlock("content", c, null));
+                                } else if (item.getId() != null) {
+                                    contentHidden = true;
                                 }
                             }
                         }
                         renderedSlots.add(new RenderedSlot(sIdx, sec.slotColSpanClass(sIdx), blocks));
                     }
                     String bgJson = objectMapper.writeValueAsString(sec.getBackground());
-                    renderedSections.add(new RenderedSection(sec, bgJson, renderedSlots));
+                    RenderedSection rendered = new RenderedSection(sec, bgJson, renderedSlots);
+                    // Si todo su contenido está oculto, el visitante no debe ver una franja vacía
+                    if (canEdit || !contentHidden || !rendered.isEmpty()) renderedSections.add(rendered);
                 }
 
                 // Mantener atributos legados de zonas para retrocompatibilidad
@@ -777,6 +798,9 @@ public class CmsPageViewController {
             fallbackContents = contentRepository.findByPageIdAndArchivedFalseOrderByOrderIndexAsc(page.getId());
         } else {
             fallbackContents = contentRepository.findByPageIdAndStatusAndArchivedFalseOrderByOrderIndexAsc(page.getId(), Content.ContentStatus.PUBLISHED);
+        }
+        if (!canEdit) {
+            fallbackContents = fallbackContents.stream().filter(c -> c.visibilityWindow().visibleToday()).toList();
         }
 
         if (!hasLayoutZones && !fallbackContents.isEmpty() && canEdit) {

@@ -90,7 +90,10 @@ public final class CmsInitializerSpecs {
             String structureCode,
             String templateCode,
             Map<String, Object> data,
-            Map<String, ContentTranslationSpec> translations   // por idioma: { "en": { title, excerpt, body, data } }
+            Map<String, ContentTranslationSpec> translations,  // por idioma: { "en": { title, excerpt, body, data } }
+            String visibleFrom,     // vigencia: "2027-12-01" (RULE-CONTENT-007)
+            String visibleUntil,
+            Boolean visibleYearly
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -136,7 +139,10 @@ public final class CmsInitializerSpecs {
             String gap,             // "sm" | "md" | "lg"
             String cardChrome,      // "inherit" | "transparent" | "card"
             SectionBackgroundSpec background,
-            List<List<ZoneItemSpec>> slots
+            List<List<ZoneItemSpec>> slots,
+            String visibleFrom,     // vigencia: "2027-12-01" (RULE-CONTENT-007)
+            String visibleUntil,
+            Boolean visibleYearly
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

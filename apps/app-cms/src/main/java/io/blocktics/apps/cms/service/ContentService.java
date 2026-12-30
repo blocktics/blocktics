@@ -7,6 +7,7 @@ import io.blocktics.apps.cms.domain.ContentStructure;
 import io.blocktics.apps.cms.domain.ContentTemplate;
 import io.blocktics.apps.cms.domain.ContentVersion;
 import io.blocktics.apps.cms.domain.Page;
+import io.blocktics.apps.cms.domain.VisibilityWindow;
 import io.blocktics.apps.cms.dto.ContentDto;
 import io.blocktics.apps.cms.repository.ContentRepository;
 import io.blocktics.apps.cms.repository.ContentStructureRepository;
@@ -147,6 +148,7 @@ public class ContentService {
         content.setSeoTitle(dto.getSeoTitle());
         content.setSeoDescription(dto.getSeoDescription());
         content.setSeoKeywords(dto.getSeoKeywords());
+        content.applyVisibility(validWindow(dto));
         content.setArchived(false);
         content.setContentVersion(1);
 
@@ -182,6 +184,7 @@ public class ContentService {
 
     public Optional<ContentDto> update(UUID id, ContentDto dto) {
         UUID instanceId = currentInstanceId();
+        VisibilityWindow window = validWindow(dto);
         return contentRepository.findByIdAndInstanceId(id, instanceId).map(content -> {
             UUID authorId = null;
             try {
@@ -207,6 +210,7 @@ public class ContentService {
             content.setSeoTitle(dto.getSeoTitle());
             content.setSeoDescription(dto.getSeoDescription());
             content.setSeoKeywords(dto.getSeoKeywords());
+            content.applyVisibility(window);
             content.setContentVersion(content.getContentVersion() + 1);
 
             if (dto.getStatus() != null) {
@@ -270,6 +274,10 @@ public class ContentService {
         contentRepository.deleteById(id);
         log.info("Contenido eliminado: {}", id);
         return true;
+    }
+
+    private static VisibilityWindow validWindow(ContentDto dto) {
+        return VisibilityWindow.validated(dto.getVisibleFrom(), dto.getVisibleUntil(), Boolean.TRUE.equals(dto.getVisibleYearly()));
     }
 
     private void applyStructureAndTemplate(Content content, ContentDto dto, UUID instanceId) {

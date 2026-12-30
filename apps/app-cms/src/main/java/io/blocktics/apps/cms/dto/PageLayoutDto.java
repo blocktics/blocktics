@@ -3,6 +3,8 @@ package io.blocktics.apps.cms.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import io.blocktics.apps.cms.domain.VisibilityWindow;
+
 import java.util.*;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -214,6 +216,9 @@ public class PageLayoutDto {
         private String paddingY = "md";          // "none" | "sm" | "md" | "lg" | "xl"
         private String gap = "md";               // "sm" | "md" | "lg"
         private String cardChrome = "inherit";   // "inherit" | "transparent" | "card"
+        private String visibleFrom;              // vigencia (RULE-CONTENT-007): "2027-12-01"; nulo = sin límite
+        private String visibleUntil;
+        private Boolean visibleYearly;
         private SectionBackgroundDto background = new SectionBackgroundDto();
         private List<List<LayoutItemDto>> slots = new ArrayList<>();
 
@@ -223,6 +228,20 @@ public class PageLayoutDto {
 
         public int columnCount() {
             return columnWidths(getColumns()).size();
+        }
+
+        /** @throws IllegalArgumentException si las fechas no son válidas */
+        public VisibilityWindow validatedWindow() {
+            return VisibilityWindow.parse(visibleFrom, visibleUntil, Boolean.TRUE.equals(visibleYearly));
+        }
+
+        /** Con fechas ilegibles la sección se muestra: un dato malo no debe vaciar la página. */
+        public VisibilityWindow visibilityWindow() {
+            try {
+                return validatedWindow();
+            } catch (IllegalArgumentException e) {
+                return VisibilityWindow.ALWAYS;
+            }
         }
 
         public void ensureSlots() {
@@ -392,6 +411,15 @@ public class PageLayoutDto {
         public void setCardChrome(String cardChrome) {
             this.cardChrome = cardChrome;
         }
+
+        public String getVisibleFrom() { return visibleFrom; }
+        public void setVisibleFrom(String visibleFrom) { this.visibleFrom = visibleFrom; }
+
+        public String getVisibleUntil() { return visibleUntil; }
+        public void setVisibleUntil(String visibleUntil) { this.visibleUntil = visibleUntil; }
+
+        public Boolean getVisibleYearly() { return visibleYearly; }
+        public void setVisibleYearly(Boolean visibleYearly) { this.visibleYearly = visibleYearly; }
 
         public SectionBackgroundDto getBackground() {
             if (background == null) {

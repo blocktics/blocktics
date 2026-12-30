@@ -52,6 +52,18 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
   para contenidos en `DRAFT`. Iniciar sesión no basta, y un rol global solo vale para los sitios de su instancia
 - Estado: activa
 
+**RULE-CONTENT-007 — Fechas de visibilidad (temporadas)**
+- Source: `VisibilityWindow`, `Content`, `PageLayoutDto.LayoutSectionDto`, `CmsPageViewController`, `CmsContentWidgetProvider`
+- Rule: Un contenido o una sección puede tener `visibleFrom` y `visibleUntil`. Los dos días están incluidos, en hora de
+  `America/Bogota`. Sin fechas, siempre es visible
+- Rule: Las fechas no reemplazan el estado: un contenido se muestra si está `PUBLISHED` **y** dentro de sus fechas
+- Rule: Con `visibleYearly` la temporada vuelve cada año desde `visibleFrom`. Exige las dos fechas, dura menos de un año
+  y puede cruzar el fin de año
+- Rule: Fuera de sus fechas, la página propia del contenido responde 404. Una sección cuyo contenido está todo oculto no se dibuja
+- Rule: Quien edita la página recibe lo que está fuera de fecha, visible solo en modo edición, para no perderlo al guardar
+- Rule: La lista de contenidos avisa 30 días antes de que vuelva un contenido que se repite: precios y textos no cambian solos
+- Estado: activa
+
 ---
 
 ## Slugs de páginas

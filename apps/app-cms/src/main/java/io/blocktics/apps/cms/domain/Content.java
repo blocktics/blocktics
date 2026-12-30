@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -76,6 +77,16 @@ public class Content extends BaseEntity {
     @Column(name = "scheduled_publish_at")
     private LocalDateTime scheduledPublishAt;
 
+    /** Vigencia en el sitio (RULE-CONTENT-007): días incluidos; sin fechas, siempre visible. */
+    @Column(name = "visible_from")
+    private LocalDate visibleFrom;
+
+    @Column(name = "visible_until")
+    private LocalDate visibleUntil;
+
+    @Column(name = "visible_yearly", nullable = false)
+    private boolean visibleYearly;
+
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
@@ -135,6 +146,21 @@ public class Content extends BaseEntity {
     }
 
     // ── Business methods ─────────────────────────────────────────────────────
+
+    public VisibilityWindow visibilityWindow() {
+        return new VisibilityWindow(visibleFrom, visibleUntil, visibleYearly);
+    }
+
+    public void applyVisibility(VisibilityWindow window) {
+        this.visibleFrom = window.from();
+        this.visibleUntil = window.until();
+        this.visibleYearly = window.yearly();
+    }
+
+    /** Publicado y dentro de sus fechas: lo que ve un visitante. */
+    public boolean isShownToVisitors() {
+        return status == ContentStatus.PUBLISHED && visibilityWindow().visibleToday();
+    }
 
     public void publish() {
         this.status = ContentStatus.PUBLISHED;

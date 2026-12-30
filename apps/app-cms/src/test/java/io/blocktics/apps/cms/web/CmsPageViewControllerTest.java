@@ -454,4 +454,83 @@ class CmsPageViewControllerTest {
 
         assertThat(mav.getViewName()).isEqualTo("redirect:/");
     }
+
+    // ── RULE-CONTENT-007: fechas de visibilidad ─────────────────────────────
+
+    private static final java.time.LocalDate TODAY = io.blocktics.apps.cms.domain.VisibilityWindow.today();
+
+    private List<CmsPageViewController.RenderedSection> sectionsSeen(String layoutJson) {
+        testPage.setLayoutData(layoutJson);
+        when(siteRepository.findByCodeAndStatus("testsite", Site.SiteStatus.ACTIVE)).thenReturn(List.of(testSite));
+        when(pageRepository.findBySiteIdAndInstanceIdAndSlug(siteId, instanceId, "inicio")).thenReturn(Optional.of(testPage));
+        org.mockito.Mockito.lenient().when(contentRepository.findBySiteIdAndInstanceIdAndIdInAndArchivedFalse(eq(siteId), eq(instanceId), any()))
+            .thenReturn(List.of(testContent));
+        ModelAndView mav = controller.viewPage("testsite", "inicio", new ExtendedModelMap());
+        @SuppressWarnings("unchecked")
+        var sections = (List<CmsPageViewController.RenderedSection>) mav.getModel().get("renderedSections");
+        return sections;
+    }
+
+    private String sectionWith(String window) {
+        return "{\"sections\":[{\"id\":\"temporada\"" + window + ",\"slots\":[[{\"type\":\"content\",\"id\":\"" + testContent.getId() + "\"}]]}]}";
+    }
+
+    private void asEditor(Runnable check) {
+        var platformAPI = org.mockito.Mockito.mock(io.blocktics.platform.api.PlatformAPI.class);
+        when(platformAPI.currentTenant()).thenReturn(new io.blocktics.platform.api.TenantContext(instanceId, "test", null));
+        controller.setPlatformAPI(platformAPI);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("admin", null,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
+        try {
+            check.run();
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void visitor_seesContentOnlyInsideItsDates() {
+        testContent.applyVisibility(new io.blocktics.apps.cms.domain.VisibilityWindow(TODAY, TODAY, false));
+        assertThat(sectionsSeen(sectionWith(""))).hasSize(1);
+
+        testContent.applyVisibility(new io.blocktics.apps.cms.domain.VisibilityWindow(null, TODAY.minusDays(1), false));
+        assertThat(sectionsSeen(sectionWith(""))).as("sin franja vacía").isEmpty();
+    }
+
+    @Test
+    void visitor_doesNotSeeSectionOutsideItsDates() {
+        assertThat(sectionsSeen(sectionWith(",\"visibleFrom\":\"" + TODAY.plusDays(1) + "\""))).isEmpty();
+        assertThat(sectionsSeen(sectionWith(",\"visibleFrom\":\"" + TODAY + "\""))).hasSize(1);
+        assertThat(sectionsSeen(sectionWith(",\"visibleFrom\":\"mal\""))).as("un dato malo no vacía la página").hasSize(1);
+    }
+
+    @Test
+    void visitor_stillSeesDecorativeSectionWithoutBlocks() {
+        assertThat(sectionsSeen("{\"sections\":[{\"id\":\"banda\",\"slots\":[[]]}]}")).hasSize(1);
+    }
+
+    @Test
+    void editor_receivesHiddenSectionsMarked_soSavingKeepsThem() {
+        asEditor(() -> {
+            var section = sectionsSeen(sectionWith(",\"visibleUntil\":\"" + TODAY.minusDays(1) + "\"")).getFirst();
+            assertThat(section.outOfWindow()).isTrue();
+            assertThat(section.isEmpty()).isFalse();
+
+            testContent.applyVisibility(new io.blocktics.apps.cms.domain.VisibilityWindow(TODAY.plusDays(5), null, false));
+            assertThat(sectionsSeen(sectionWith("")).getFirst().outOfWindow()).as("todo su contenido está oculto").isTrue();
+        });
+    }
+
+    @Test
+    void standaloneContent_outsideItsDates_returns404() {
+        testContent.applyVisibility(new io.blocktics.apps.cms.domain.VisibilityWindow(TODAY.plusDays(1), null, false));
+        when(siteRepository.findByCodeAndStatus("testsite", Site.SiteStatus.ACTIVE)).thenReturn(List.of(testSite));
+        when(pageRepository.findBySiteIdAndInstanceIdAndSlug(siteId, instanceId, "banner-principal")).thenReturn(Optional.empty());
+        when(contentRepository.findBySiteIdAndInstanceIdAndSlugAndArchivedFalse(siteId, instanceId, "banner-principal"))
+            .thenReturn(Optional.of(testContent));
+
+        ModelAndView mav = controller.viewPage("testsite", "banner-principal", new ExtendedModelMap());
+        assertThat(mav.getStatus()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+    }
 }

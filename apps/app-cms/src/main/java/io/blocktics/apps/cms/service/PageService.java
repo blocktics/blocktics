@@ -245,6 +245,14 @@ public class PageService {
         } catch (Exception e) {
             throw new IllegalArgumentException("Formato JSON de diseño inválido: " + e.getMessage());
         }
+        for (PageLayoutDto.LayoutSectionDto section : layoutDto.getSections()) {
+            if (section == null) continue;
+            try {
+                section.validatedWindow();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Sección «" + section.getName() + "»: " + e.getMessage(), e);
+            }
+        }
 
         UUID instanceId = currentInstanceId();
         return pageRepository.findByIdAndInstanceId(id, instanceId).map(page -> {

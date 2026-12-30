@@ -57,7 +57,7 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
         List<Map<String, Object>> items = new ArrayList<>();
         if (candidates != null) {
             for (Content c : candidates) {
-                if (Boolean.TRUE.equals(c.getArchived()) || c.getStatus() != Content.ContentStatus.PUBLISHED) {
+                if (Boolean.TRUE.equals(c.getArchived()) || !c.isShownToVisitors()) {
                     continue;
                 }
                 if (!categoryFilter.isEmpty() && (c.getCategory() == null || !categoryFilter.equalsIgnoreCase(c.getCategory().trim()))) {

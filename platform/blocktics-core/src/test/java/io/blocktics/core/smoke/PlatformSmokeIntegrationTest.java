@@ -660,8 +660,8 @@ class PlatformSmokeIntegrationTest {
         Integer latest = jdbcTemplate.queryForObject(
             "SELECT max(CAST(version AS integer)) FROM blocktics_schema_history WHERE success = true", Integer.class);
         assertThat(failed).isZero();
-        // La última migración aplicada no puede ser anterior a V52 (passkeys, ADR-0062).
-        assertThat(latest).isGreaterThanOrEqualTo(52);
+        // La última migración aplicada no puede ser anterior a V53 (vigencia de contenidos, RULE-CONTENT-007).
+        assertThat(latest).isGreaterThanOrEqualTo(53);
     }
 
     @Test
