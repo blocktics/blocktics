@@ -1,5 +1,6 @@
 package io.blocktics.core.smoke;
 
+import org.springframework.mock.web.MockMultipartFile;
 import io.blocktics.auth.domain.Instance;
 import io.blocktics.auth.domain.User;
 import io.blocktics.auth.repository.InstanceRepository;
@@ -72,6 +73,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -966,6 +969,44 @@ class PlatformSmokeIntegrationTest {
             assertThat(pluginRuntime.isModuleLoaded(SmokeHotRestPlugin.ID)).isFalse();
             assertRejectedWithoutAuth(publicPing);
         } finally {
+            FileSystemUtils.deleteRecursively(jarDir);
+        }
+    }
+
+    /** RULE-PLUGIN-001 a 003 desde el panel: subir, revisar, activar, retirar. */
+    @Test
+    void uploadedModuleRunsOnlyAfterConfirmation() throws Exception {
+        String ping = "/api/v1/smoke-hot/public/ping";
+        Path jarDir = Files.createTempDirectory("bt-smoke-jar");
+        try {
+            byte[] jar = Files.readAllBytes(createPluginJar(jarDir, SmokeHotRestPlugin.ID, "rest",
+                SmokeHotRestPlugin.Config.class, List.of()));
+            MockMultipartFile file = new MockMultipartFile("file", "smoke.jar", "application/java-archive", jar);
+            mockMvc.perform(multipart("/admin/lifecycle/upload").file(file).with(csrf())
+                    .with(user("admin-prueba").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+
+            MockHttpSession session = loginAdmin();
+            String review = mockMvc.perform(multipart("/admin/lifecycle/upload").file(file).with(csrf()).session(session))
+                .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+            assertThat(review).startsWith("/admin/lifecycle/review/");
+            assertThat(widgetHtml(review, session)).contains("Módulo nuevo", "SHA-256", "Activar");
+            assertThat(pluginRuntime.isModuleLoaded(SmokeHotRestPlugin.ID)).isFalse();
+            assertRejectedWithoutAuth(ping);
+
+            mockMvc.perform(post(review + "/activate").with(csrf()).session(session))
+                .andExpect(redirectedUrl("/admin/lifecycle"))
+                .andExpect(flash().attributeExists("successMessage"))
+                .andExpect(flash().attributeCount(1));
+            mockMvc.perform(get(ping)).andExpect(status().isOk());
+            assertThat(widgetHtml("/admin/lifecycle", session)).contains("Módulos del servidor", "smoke.jar");
+
+            mockMvc.perform(post("/admin/lifecycle/modules/disable").param("moduleId", SmokeHotRestPlugin.ID)
+                .with(csrf()).session(session)).andExpect(redirectedUrl("/admin/lifecycle"));
+            assertRejectedWithoutAuth(ping);
+            assertThat(widgetHtml("/admin/lifecycle", session)).contains("Retirados", "smoke.jar");
+        } finally {
+            pluginRuntime.unloadModule(SmokeHotRestPlugin.ID);
             FileSystemUtils.deleteRecursively(jarDir);
         }
     }

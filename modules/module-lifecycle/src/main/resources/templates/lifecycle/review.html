@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head><title>Revisar módulo — BlockTics</title></head>
+<body>
+<th:block layout:fragment="content">
+<div class="max-w-3xl">
+
+    <a th:href="@{/admin/lifecycle}" class="text-sm text-gray-600 hover:text-gray-800 font-medium">← Apps</a>
+    <h1 class="text-2xl font-bold text-gray-900 mt-2" th:text="${review.name()}"></h1>
+    <p class="text-sm text-gray-500 mt-1" th:if="${!#strings.isEmpty(review.description())}" th:text="${review.description()}"></p>
+
+    <div th:if="${!review.activatable()}" role="alert"
+         class="mt-5 p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+        <p class="font-semibold">No se puede activar</p>
+        <ul class="mt-1 space-y-1"><li th:each="p : ${review.problems()}" th:text="${p}"></li></ul>
+    </div>
+    <div th:if="${!#lists.isEmpty(review.warnings())}"
+         class="mt-5 p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-700">
+        <ul class="space-y-1"><li th:each="w : ${review.warnings()}" th:text="${w}"></li></ul>
+    </div>
+
+    <div class="mt-5 bg-white border border-gray-200 rounded-xl divide-y divide-gray-100 text-sm">
+        <section class="p-5">
+            <h2 class="font-semibold text-gray-900">Qué cambia</h2>
+            <p class="mt-1 text-gray-600" th:if="${review.installedVersion() == null}">
+                Módulo nuevo<th:block th:if="${review.version() != null}">, versión <b th:text="${review.version()}"></b></th:block>.</p>
+            <p class="mt-1 text-gray-600" th:if="${review.installedVersion() != null}">
+                Reemplaza la versión <b th:text="${review.installedVersion()}"></b>
+                por la <b th:text="${review.version() ?: 'del archivo'}"></b>.</p>
+            <p class="mt-1 text-gray-600" th:if="${!#lists.isEmpty(review.restarts())}">
+                Se reinician unos segundos: <span class="font-mono text-xs" th:text="${#strings.listJoin(review.restarts(), ', ')}"></span>.</p>
+        </section>
+
+        <section class="p-5">
+            <h2 class="font-semibold text-gray-900">Permisos que declara</h2>
+            <p class="mt-1 text-gray-600" th:if="${#lists.isEmpty(review.permissions())}">Ninguno.</p>
+            <ul class="mt-2 flex items-center gap-2 flex-wrap" th:if="${!#lists.isEmpty(review.permissions())}">
+                <li th:each="p : ${review.permissions()}" th:text="${p}"
+                    class="text-xs font-mono bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full"></li>
+            </ul>
+        </section>
+
+        <section class="p-5" th:if="${!#lists.isEmpty(review.requires()) or !#lists.isEmpty(review.infraRequirements())}">
+            <h2 class="font-semibold text-gray-900">Qué necesita</h2>
+            <ul class="mt-2 space-y-1 text-gray-600">
+                <li th:each="r : ${review.requires()}" th:with="falta=${#lists.contains(review.missing(), r)}">
+                    <span class="font-mono text-xs" th:text="${r}"></span>
+                    <span th:text="${falta ? '— no está activo' : '— listo'}"
+                          th:classappend="${falta ? 'text-red-700' : 'text-green-700'}"></span>
+                </li>
+                <li th:each="i : ${review.infraRequirements()}"><span th:text="${i}"></span> — compruébalo en tu servidor</li>
+            </ul>
+        </section>
+
+        <section class="p-5 text-xs text-gray-500 space-y-1">
+            <p><span th:text="${review.form()}"></span> · <span class="font-mono" th:text="${review.typeCode()}"></span>
+                <th:block th:if="${!#strings.isEmpty(review.vendor())}"> · Declara ser de <span th:text="${review.vendor()}"></span></th:block></p>
+            <p><span class="font-mono" th:text="${review.fileName()}"></span> · <span th:text="${review.sizeLabel()}"></span></p>
+            <p class="font-mono break-all" th:text="'SHA-256 ' + ${review.sha256()}"></p>
+        </section>
+    </div>
+
+    <div class="mt-5 p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-700" th:if="${review.activatable()}">
+        Un JAR se ejecuta con acceso a todo el servidor, sin importar los permisos que declare.
+        Actívalo solo si confías en quien lo hizo.
+    </div>
+
+    <div class="mt-5 flex items-center gap-3">
+        <form th:if="${review.activatable()}" th:action="@{/admin/lifecycle/review/{t}/activate(t=${review.token()})}" method="post"
+              onsubmit="this.querySelector('button').disabled = true">
+            <button type="submit" class="text-sm font-medium px-4 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+                    th:text="${review.installedVersion() == null ? 'Activar' : 'Actualizar'}"></button>
+        </form>
+        <form th:action="@{/admin/lifecycle/review/{t}/discard(t=${review.token()})}" method="post">
+            <button type="submit" class="text-sm text-gray-600 hover:text-gray-800 font-medium">Descartar</button>
+        </form>
+    </div>
+</div>
+</th:block>
+</body>
+</html>

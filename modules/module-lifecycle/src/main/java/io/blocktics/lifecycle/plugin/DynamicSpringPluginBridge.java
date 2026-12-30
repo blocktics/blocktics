@@ -77,10 +77,17 @@ public class DynamicSpringPluginBridge {
 
         // 1. PlatformApp beans → AppRegistry + rutas públicas declaradas
         List<String> appNames = new ArrayList<>();
+        registeredAppNamesByOwner.put(ownerId, appNames);
         DynamicRouteRegistry routeRegistry = routeRegistryProvider.getIfAvailable();
         for (PlatformApp app : childContext.getBeansOfType(PlatformApp.class, false, false).values()) {
-            appRegistry.registerApp(app);
-            appNames.add(app.descriptor().name());
+            // Si el nombre ya es de otra app no se anota: al descargar el módulo se borraría la original.
+            if (!appRegistry.isInstalled(app.descriptor().name())) {
+                appRegistry.registerApp(app);
+                appNames.add(app.descriptor().name());
+            } else {
+                log.warn("El módulo '{}' trae la app '{}', que ya existe: se conserva la actual",
+                    ownerId, app.descriptor().name());
+            }
             if (routeRegistry != null && app.routes() != null) {
                 for (RouteDefinition route : app.routes()) {
                     if (route != null && route.isPublic() && route.prefix() != null && !route.prefix().isBlank()) {
@@ -91,9 +98,6 @@ public class DynamicSpringPluginBridge {
                     }
                 }
             }
-        }
-        if (!appNames.isEmpty()) {
-            registeredAppNamesByOwner.put(ownerId, appNames);
         }
 
         // 2. PageWidgetProvider beans → PageWidgetCatalog (Page Builder)
@@ -115,10 +119,7 @@ public class DynamicSpringPluginBridge {
         // 4. @RestController / @Controller beans → RequestMappingHandlerMapping
         RequestMappingHandlerMapping handlerMapping = handlerMappingProvider.getIfAvailable();
         if (handlerMapping != null) {
-            List<RequestMappingInfo> mappings = registerControllers(ownerId, childContext, handlerMapping);
-            if (!mappings.isEmpty()) {
-                registeredMappingsByOwner.put(ownerId, mappings);
-            }
+            registerControllers(ownerId, childContext, handlerMapping);
         }
     }
 
@@ -171,11 +172,13 @@ public class DynamicSpringPluginBridge {
         }
     }
 
-    private List<RequestMappingInfo> registerControllers(
+    private void registerControllers(
             String ownerId,
             ConfigurableApplicationContext childContext,
             RequestMappingHandlerMapping handlerMapping) {
+        // Se anota antes de registrar: si una ruta choca con otra, las ya registradas también se retiran.
         List<RequestMappingInfo> registered = new ArrayList<>();
+        registeredMappingsByOwner.put(ownerId, registered);
         Map<String, Object> controllers = new java.util.LinkedHashMap<>();
         controllers.putAll(childContext.getBeansWithAnnotation(RestController.class));
         controllers.putAll(childContext.getBeansWithAnnotation(Controller.class));
@@ -204,7 +207,6 @@ public class DynamicSpringPluginBridge {
         if (!registered.isEmpty()) {
             log.info("Registrados {} endpoints dinámicos para el módulo '{}'", registered.size(), ownerId);
         }
-        return registered;
     }
 
     private RequestMappingInfo buildMappingInfo(RequestMapping annotation,

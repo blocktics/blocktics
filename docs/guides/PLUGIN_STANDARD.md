@@ -180,4 +180,21 @@ tasks.jar {
 - **Assets y Client Extensions:** siempre fuera del JAR (`src/static/` si se escriben a mano; `deploy/static/extensions/` si salen de un build).
 - **Orden automático en hot-deploy (`deploy/plugins/enabled/`):** `PluginStorageService` carga automáticamente por capa (`api → service → connector → objects → rest → widget-web → admin-web → site-initializer`).
 
+---
 
+## 9. Formas de entrega
+
+Quien administra ve tres formas; todas llevan el mismo `plugin.json` y se suben igual desde `/admin/lifecycle`:
+
+| Forma | Cuándo | `moduleType` |
+|---|---|---|
+| **Aplicación** (un JAR) | Un dominio pequeño con pantallas, datos y widgets juntos | sin declarar |
+| **Componente** (un JAR) | Un widget, un conector o un sitio inicial | `widget-web`, `connector`, `site-initializer` |
+| **Suite** (varios JAR) | Un dominio grande, por capas (§8). Se suben en orden: primero `-api`, luego `-service` y después el resto | `api`, `service`, `rest`, `admin-web`, `objects` |
+
+Para que una actualización sea segura:
+
+- El `id` no cambia entre versiones; la versión sí, en `plugin.json` y en `Plugin-Version`.
+- Declara en `requires` todo lo que uses, también el `-service` si no te basta el `-api`. Admite rango: `ciudad-api@>=1.2.0`.
+- Las migraciones deben ser compatibles con la versión anterior: si la nueva no arranca, vuelve la anterior con la base ya
+  migrada (RULE-PLUGIN-002).

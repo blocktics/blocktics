@@ -227,7 +227,7 @@ Layout admin:                   platform/blocktics-core/src/main/resources/templ
 Templates por app:              apps/app-<name>/src/main/resources/templates/<name>/
   Widgets (sin layout:decorate):  .../templates/<name>/widgets/
 Static por app:                 apps/app-<name>/src/main/resources/static/<name>/
-Plugins hot-deploy:             plugins/enabled/  plugins/disabled/  plugins/pending/
+Plugins hot-deploy:             plugins/enabled/  disabled/  pending/  previous/ (RULE-PLUGIN-001 a 003)
 Migraciones Flyway:             infrastructure/infra-persistence/src/main/resources/db/migration/
 Smoke test (contexto completo): platform/blocktics-core/src/test/java/io/blocktics/core/smoke/
 Docker:                         infrastructure/docker/core/ (imagen) y infrastructure/docker/compose/

@@ -15,7 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 /**
  * Panel administrativo del BlockTics Marketplace ({@code /admin/marketplace}).
  * Permite explorar componentes instalables bajo demanda, descargarlos desde registries
- * confiables con verificación SHA-256 y removerlos limpiamente del filesystem.
+ * confiables con verificación SHA-256 y retirarlos.
  */
 @Controller
 @RequestMapping("/admin/marketplace")
@@ -48,10 +48,7 @@ public class MarketplaceAdminController {
     @PostMapping("/install")
     public String install(@RequestParam String entryId, RedirectAttributes redirectAttrs) {
         try {
-            var app = marketplaceService.installFromCatalog(entryId);
-            redirectAttrs.addFlashAttribute("successMessage",
-                "Componente '" + app.descriptor().displayName() + "' v" + app.descriptor().version() +
-                " descargado e instalado correctamente.");
+            return "redirect:/admin/lifecycle/review/" + marketplaceService.stageFromCatalog(entryId).token();
         } catch (PluginLoadException | IllegalArgumentException e) {
             log.warn("No se pudo instalar componente '{}': {}", entryId, e.getMessage());
             redirectAttrs.addFlashAttribute("errorMessage", e.getMessage());
@@ -65,14 +62,9 @@ public class MarketplaceAdminController {
     @PostMapping("/uninstall")
     public String uninstall(@RequestParam String entryId, RedirectAttributes redirectAttrs) {
         try {
-            boolean removed = marketplaceService.uninstallFromCatalog(entryId);
-            if (removed) {
-                redirectAttrs.addFlashAttribute("successMessage",
-                    "Componente '" + entryId + "' desinstalado y removido del filesystem.");
-            } else {
-                redirectAttrs.addFlashAttribute("successMessage",
-                    "Componente '" + entryId + "' descargado de memoria.");
-            }
+            marketplaceService.uninstallFromCatalog(entryId);
+            redirectAttrs.addFlashAttribute("successMessage",
+                "Componente '" + entryId + "' retirado. Sus datos se conservan y puedes volver a activarlo.");
         } catch (Exception e) {
             log.error("Error desinstalando componente '{}': {}", entryId, e.getMessage());
             redirectAttrs.addFlashAttribute("errorMessage", "Error al desinstalar: " + e.getMessage());

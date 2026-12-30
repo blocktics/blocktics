@@ -3,9 +3,10 @@ package io.blocktics.lifecycle.marketplace;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import io.blocktics.lifecycle.plugin.InstalledPlugin;
 import io.blocktics.lifecycle.plugin.PluginLoadException;
+import io.blocktics.lifecycle.plugin.PluginReview;
 import io.blocktics.lifecycle.plugin.PluginStorageService;
-import io.blocktics.platform.app.PlatformApp;
 import io.blocktics.platform.plugin.SemverRange;
 import io.blocktics.registry.AppRegistry;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,8 +38,7 @@ import java.util.Optional;
  * - Lee el catálogo de componentes instalables ({@code catalog.json}).
  * - Evalúa compatibilidad con {@code blocktics-core} y estado instalado/disponible.
  * - Descarga JARs únicamente desde registries en allowlist (prevención SSRF),
- *   verifica checksum SHA-256 y tamaño máximo, instala en caliente y remueve
- *   físicamente el JAR al desinstalar.
+ *   verifica checksum SHA-256 y tamaño máximo, y lo deja en revisión como si se hubiera subido a mano.
  */
 @Service
 public class MarketplaceService {
@@ -101,9 +102,10 @@ public class MarketplaceService {
     }
 
     /**
-     * Descarga, verifica integridad (SHA-256 + allowlist + SemVer + dependencias) e instala un plugin.
+     * Descarga un componente, verifica su integridad (allowlist + SHA-256) y lo deja pendiente de confirmar.
+     * Requisitos y compatibilidad del JAR los comprueba la revisión.
      */
-    public PlatformApp installFromCatalog(String entryId) throws IOException, PluginLoadException {
+    public PluginReview stageFromCatalog(String entryId) throws IOException, PluginLoadException {
         MarketplaceCatalogEntry entry = findById(entryId)
             .orElseThrow(() -> new IllegalArgumentException("Componente no encontrado en el catálogo: " + entryId));
 
@@ -118,8 +120,6 @@ public class MarketplaceService {
                 "El componente '" + entry.name() + "' está listado como hoja de ruta y aún no tiene artefacto JAR publicado.");
         }
 
-        validateDependenciesInstalled(entry);
-
         byte[] jarBytes = downloadArtifactBytes(entry.downloadUrl());
         verifySha256(jarBytes, entry.sha256(), entry.id());
 
@@ -127,23 +127,21 @@ public class MarketplaceService {
             ? entry.fileName()
             : entry.appName() + "-" + entry.version() + ".jar";
 
-        log.info("Instalando componente '{}' v{} desde Marketplace ({} bytes, SHA-256 verificado)",
+        log.info("Componente '{}' v{} descargado del Marketplace ({} bytes, SHA-256 verificado)",
             entry.id(), entry.version(), jarBytes.length);
-        return pluginStorageService.installFromBytes(fileName, jarBytes);
+        return pluginStorageService.stage(fileName, new ByteArrayInputStream(jarBytes));
     }
 
     /**
-     * Descarga el plugin de memoria y elimina físicamente el JAR del filesystem.
+     * Descarga el componente de memoria y retira su JAR; queda en {@code disabled/} por si se quiere recuperar.
      */
-    public boolean uninstallFromCatalog(String entryId) throws IOException {
+    public void uninstallFromCatalog(String entryId) throws IOException {
         MarketplaceCatalogEntry entry = findById(entryId)
             .orElseThrow(() -> new IllegalArgumentException("Componente no encontrado en el catálogo: " + entryId));
 
-        String fileName = (entry.fileName() != null && entry.fileName().endsWith(".jar"))
-            ? entry.fileName()
-            : entry.appName() + "-" + entry.version() + ".jar";
-
-        return pluginStorageService.removePlugin(entry.appName(), fileName);
+        InstalledPlugin module = findModule(entry).orElseThrow(() ->
+            new IllegalStateException("'" + entry.name() + "' viene incluido en BlockTics: no se puede retirar"));
+        pluginStorageService.disable(module.id());
     }
 
     // --- helpers ---
@@ -262,16 +260,8 @@ public class MarketplaceService {
         }
     }
 
-    private void validateDependenciesInstalled(MarketplaceCatalogEntry entry) throws PluginLoadException {
-        for (String req : entry.requires()) {
-            boolean present = appRegistry.isInstalled(req)
-                || appRegistry.getInstalledApps().stream()
-                    .anyMatch(a -> java.util.Arrays.asList(a.descriptor().provides()).contains(req));
-            if (!present) {
-                throw new PluginLoadException(
-                    "El componente '" + entry.name() + "' requiere instalar primero la dependencia '" + req + "'");
-            }
-        }
+    private Optional<InstalledPlugin> findModule(MarketplaceCatalogEntry entry) {
+        return pluginStorageService.find(entry.appName()).or(() -> pluginStorageService.find(entry.id()));
     }
 
     private boolean matchesQuery(MarketplaceCatalogEntry e, String q) {
@@ -286,7 +276,7 @@ public class MarketplaceService {
     }
 
     private CatalogItemView toView(MarketplaceCatalogEntry entry) {
-        boolean installed = appRegistry.isInstalled(entry.appName());
+        boolean installed = appRegistry.isInstalled(entry.appName()) || findModule(entry).isPresent();
         boolean compatible = SemverRange.matches(properties.getCoreVersion(), entry.coreVersionRange());
         return new CatalogItemView(entry, installed, compatible, entry.hasDownloadArtifact());
     }

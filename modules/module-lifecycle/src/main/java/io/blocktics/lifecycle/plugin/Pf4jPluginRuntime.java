@@ -29,10 +29,15 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -68,6 +73,7 @@ public class Pf4jPluginRuntime implements PluginRuntime {
     private final JsonMapper manifestMapper;
 
     private final Map<String, ActiveModule> activeModules = new ConcurrentHashMap<>();
+    private final AtomicLong loadSequence = new AtomicLong();
 
     @Autowired
     public Pf4jPluginRuntime(
@@ -125,16 +131,7 @@ public class Pf4jPluginRuntime implements PluginRuntime {
             }
         }
 
-        String pf4jPluginId = pluginManager.loadPlugin(jarPath);
-        if (pf4jPluginId == null) {
-            throw new IllegalStateException("PF4J no pudo cargar el JAR '" + jarName + "' (revise Plugin-Id/Plugin-Version en MANIFEST.MF)");
-        }
-
-        PluginState state = pluginManager.startPlugin(pf4jPluginId);
-        if (state != PluginState.STARTED) {
-            pluginManager.unloadPlugin(pf4jPluginId);
-            throw new IllegalStateException("El módulo PF4J '" + pf4jPluginId + "' no alcanzó estado STARTED (estado=" + state + ")");
-        }
+        String pf4jPluginId = startInPf4j(jarPath, jarName);
 
         PluginWrapper wrapper = pluginManager.getPlugin(pf4jPluginId);
         String moduleId = requestedId != null ? requestedId : pf4jPluginId;
@@ -144,7 +141,13 @@ public class Pf4jPluginRuntime implements PluginRuntime {
         PluginModuleType moduleType = manifest != null
             ? manifest.resolvedModuleType()
             : PluginModuleType.LEGACY_APP;
-        List<String> requires = manifest != null ? manifest.requires() : List.of();
+        // Las de MANIFEST.MF también cuentan: PF4J descarga con el módulo a quien las declare.
+        Set<String> requires = new LinkedHashSet<>(manifest != null ? manifest.requires() : List.of());
+        wrapper.getDescriptor().getDependencies().stream()
+            .filter(d -> !d.isOptional())
+            .map(d -> d.getPluginId())
+            .filter(id -> requires.stream().noneMatch(r -> requirementId(r).equals(id)))
+            .forEach(requires::add);
 
         AnnotationConfigApplicationContext childContext = null;
         List<String> exportedBeanNames = new ArrayList<>();
@@ -160,10 +163,15 @@ public class Pf4jPluginRuntime implements PluginRuntime {
         } catch (RuntimeException e) {
             cleanupOnFailure(moduleId, pf4jPluginId, childContext, exportedBeanNames);
             throw e;
+        } catch (LinkageError e) {
+            // Clases que faltan o compiladas para otra versión de Java: no es una RuntimeException.
+            cleanupOnFailure(moduleId, pf4jPluginId, childContext, exportedBeanNames);
+            throw new IllegalStateException("El módulo '" + jarName + "' usa clases que este core no tiene: " + e, e);
         }
 
-        LoadedPluginModule descriptor = new LoadedPluginModule(moduleId, version, moduleType, jarPath, requires);
-        activeModules.put(moduleId, new ActiveModule(descriptor, pf4jPluginId, childContext, exportedBeanNames));
+        LoadedPluginModule descriptor = new LoadedPluginModule(moduleId, version, moduleType, jarPath, List.copyOf(requires));
+        activeModules.put(moduleId, new ActiveModule(descriptor, pf4jPluginId, childContext, exportedBeanNames,
+            loadSequence.incrementAndGet()));
         log.info("Módulo hot-deploy '{}' ({}) v{} iniciado correctamente vía PF4J", moduleId, moduleType.code(), version);
         return descriptor;
     }
@@ -221,15 +229,122 @@ public class Pf4jPluginRuntime implements PluginRuntime {
 
     @Override
     public List<LoadedPluginModule> listLoadedModules() {
-        return activeModules.values().stream()
+        return inLoadOrder(activeModules.values());
+    }
+
+    /** Módulos que dejarían de funcionar sin este: lo declaran como requisito o usan uno de sus servicios. */
+    List<LoadedPluginModule> dependentsOf(String moduleId) {
+        ActiveModule target = activeModules.get(moduleId);
+        if (target == null) {
+            return List.of();
+        }
+        return inLoadOrder(activeModules.values().stream().filter(m -> m != target && needs(m, target)).toList());
+    }
+
+    /**
+     * Módulos que hay que reiniciar al cambiar este, en su orden de carga. Incluye, además de los dependientes
+     * (y los de ellos), a quien comparte un {@code -api} con él: puede consumir su servicio sin declararlo.
+     */
+    List<LoadedPluginModule> affectedBy(String moduleId) {
+        ActiveModule target = activeModules.get(moduleId);
+        if (target == null) {
+            return List.of();
+        }
+        Set<ActiveModule> affected = new LinkedHashSet<>();
+        List<ActiveModule> queue = new ArrayList<>(List.of(target));
+        while (!queue.isEmpty()) {
+            ActiveModule current = queue.removeFirst();
+            for (ActiveModule other : activeModules.values()) {
+                if (other != target && !affected.contains(other)
+                        && (needs(other, current) || sharesApi(other, current))) {
+                    affected.add(other);
+                    queue.add(other);
+                }
+            }
+        }
+        return inLoadOrder(affected);
+    }
+
+    /** Requisitos sin cumplir en este momento, tal como están escritos en el manifiesto. */
+    List<String> missingRequirements(Collection<String> requirements) {
+        return requirements.stream().filter(req -> !isSatisfied(req)).toList();
+    }
+
+    static String requirementId(String requirement) {
+        int at = requirement.indexOf('@');
+        String id = (at < 0 ? requirement : requirement.substring(0, at)).trim();
+        return id.endsWith("?") ? id.substring(0, id.length() - 1) : id;
+    }
+
+    private static List<LoadedPluginModule> inLoadOrder(Collection<ActiveModule> modules) {
+        return modules.stream()
+            .sorted(Comparator.comparingLong(ActiveModule::sequence))
             .map(ActiveModule::descriptor)
             .toList();
     }
 
+    private static boolean needs(ActiveModule module, ActiveModule target) {
+        if (module.descriptor().requires().stream().anyMatch(r -> requirementId(r).equals(target.descriptor().id()))) {
+            return true;
+        }
+        if (module.childContext() == null) {
+            return false;
+        }
+        DefaultListableBeanFactory beans = module.childContext().getDefaultListableBeanFactory();
+        return target.exportedBeanNames().stream().anyMatch(name -> beans.getDependentBeans(name).length > 0);
+    }
+
+    private boolean sharesApi(ActiveModule module, ActiveModule target) {
+        if (target.exportedBeanNames().isEmpty()) {
+            return false;
+        }
+        List<String> targetApis = target.descriptor().requires().stream().map(Pf4jPluginRuntime::requirementId)
+            .filter(id -> activeModules.containsKey(id)
+                && activeModules.get(id).descriptor().moduleType() == PluginModuleType.API)
+            .toList();
+        return module.descriptor().requires().stream().map(Pf4jPluginRuntime::requirementId)
+            .anyMatch(targetApis::contains);
+    }
+
+    private boolean isSatisfied(String requirement) {
+        String id = requirementId(requirement);
+        ActiveModule active = activeModules.get(id);
+        if (active != null) {
+            int at = requirement.indexOf('@');
+            return at < 0 || SemverRange.matches(active.descriptor().version(), requirement.substring(at + 1));
+        }
+        return appRegistry.isInstalled(id)
+            || appRegistry.getInstalledApps().stream()
+                .anyMatch(a -> Arrays.asList(a.descriptor().provides()).contains(id));
+    }
+
+    private String startInPf4j(Path jarPath, String jarName) {
+        try {
+            String id = pluginManager.loadPlugin(jarPath);
+            if (id == null) {
+                throw new IllegalStateException("PF4J no pudo cargar el JAR '" + jarName
+                    + "' (revise Plugin-Id/Plugin-Version en MANIFEST.MF)");
+            }
+            PluginState state = pluginManager.startPlugin(id);
+            if (state != PluginState.STARTED) {
+                throw new IllegalStateException("El módulo PF4J '" + id + "' no alcanzó estado STARTED (estado=" + state + ")");
+            }
+            return id;
+        } catch (RuntimeException | LinkageError e) {
+            // PF4J puede dejarlo registrado a medias (p. ej. si le falta una dependencia) y bloquear otro intento.
+            for (PluginWrapper wrapper : List.copyOf(pluginManager.getPlugins())) {
+                if (jarPath.equals(wrapper.getPluginPath())) {
+                    try { pluginManager.unloadPlugin(wrapper.getPluginId()); } catch (RuntimeException ignored) {}
+                }
+            }
+            throw e instanceof RuntimeException re ? re : new IllegalStateException(e.toString(), e);
+        }
+    }
+
     @PreDestroy
     void shutdown() {
-        for (String id : List.copyOf(activeModules.keySet())) {
-            unloadModule(id);
+        for (LoadedPluginModule module : listLoadedModules().reversed()) {
+            unloadModule(module.id());
         }
         if (pluginsSharedContext.isActive()) {
             pluginsSharedContext.close();
@@ -338,16 +453,9 @@ public class Pf4jPluginRuntime implements PluginRuntime {
                 " pero la versión activa es " + coreVersion);
         }
 
-        for (String req : manifest.requires()) {
-            String reqId = req.contains("@") ? req.substring(0, req.indexOf('@')).trim() : req.trim();
-            boolean satisfied = activeModules.containsKey(reqId)
-                || appRegistry.isInstalled(reqId)
-                || appRegistry.getInstalledApps().stream()
-                    .anyMatch(a -> Arrays.asList(a.descriptor().provides()).contains(reqId));
-            if (!satisfied) {
-                throw new IllegalStateException(
-                    "El módulo '" + jarName + "' requiere la dependencia '" + req + "', que no está cargada");
-            }
+        for (String req : missingRequirements(manifest.requires())) {
+            throw new IllegalStateException(
+                "El módulo '" + jarName + "' requiere la dependencia '" + req + "', que no está cargada");
         }
     }
 
@@ -375,6 +483,7 @@ public class Pf4jPluginRuntime implements PluginRuntime {
         LoadedPluginModule descriptor,
         String pf4jPluginId,
         AnnotationConfigApplicationContext childContext,
-        List<String> exportedBeanNames
+        List<String> exportedBeanNames,
+        long sequence
     ) {}
 }

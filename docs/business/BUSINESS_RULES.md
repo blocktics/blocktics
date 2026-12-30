@@ -289,6 +289,37 @@ Reglas de contenido (RULE-CONTENT-*): ver [docs/apps/cms/RULES.md](../apps/cms/R
 
 ---
 
+## Módulos en caliente
+
+**RULE-PLUGIN-001 — Revisar antes de activar**
+- Source: `PluginStorageService`, `AppLifecycleAdminController`
+- Rule: Subir un JAR (o descargarlo del Marketplace) no ejecuta nada de él. Queda en `plugins/pending/` y el panel muestra
+  versión, permisos que declara, requisitos, módulos que se reiniciarán y SHA-256. Solo se carga al confirmar
+- Rule: No se puede activar si no es compatible con el core o con Spring Boot, si le falta un requisito, si su `id` es el de
+  una app incluida en BlockTics o si otro módulo usa el mismo nombre de archivo
+- Rule: Subir, activar, retirar y escanear es solo para SUPER_ADMIN: un JAR tiene acceso a todo el servidor y los permisos
+  que declara son informativos
+- Rule: Un JAR sin confirmar se borra después de un día, al subir el siguiente
+- Estado: activa
+
+**RULE-PLUGIN-002 — Si la actualización falla, sigue la versión anterior**
+- Source: `PluginStorageService.activate`, `Pf4jPluginRuntime.affectedBy`
+- Rule: Al actualizar se reinician los módulos que dependen del que cambia y los que comparten un `-api` con él
+- Rule: Si algo no arranca, se recuperan el JAR y los módulos anteriores. Los cambios que la versión nueva ya hizo en la
+  base de datos no se deshacen
+- Rule: En `enabled/` queda un solo JAR por módulo; la versión reemplazada se guarda en `plugins/previous/{id}/`. Si alguien
+  copia dos a mano, se carga la más alta
+- Estado: activa
+
+**RULE-PLUGIN-003 — Retirar un módulo**
+- Source: `PluginStorageService.disable`, `AppLifecycleManager.uninstall`
+- Rule: Retirar descarga el módulo de todas las instancias y mueve su JAR a `plugins/disabled/`: no vuelve al reiniciar, sus
+  datos se conservan y se puede volver a activar. No se permite mientras otro módulo lo use
+- Rule: «Desinstalar» una app solo afecta a la instancia actual; no descarga el módulo del servidor
+- Estado: activa
+
+---
+
 ## Auditoría de seguridad
 
 **RULE-AUDIT-001 — Eventos auditables**

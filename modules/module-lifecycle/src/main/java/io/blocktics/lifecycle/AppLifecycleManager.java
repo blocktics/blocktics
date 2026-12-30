@@ -1,7 +1,6 @@
 package io.blocktics.lifecycle;
 
 import io.blocktics.lifecycle.domain.AppInstallation;
-import io.blocktics.lifecycle.plugin.PluginLoader;
 import io.blocktics.lifecycle.repository.AppInstallationRepository;
 import io.blocktics.platform.app.PlatformApp;
 import io.blocktics.registry.AppRegistry;
@@ -25,16 +24,13 @@ public class AppLifecycleManager {
     private final AppInstallationRepository installationRepository;
     private final AppRegistry appRegistry;
     private final DataSource dataSource;
-    private final PluginLoader pluginLoader;
 
     public AppLifecycleManager(AppInstallationRepository installationRepository,
                                 AppRegistry appRegistry,
-                                DataSource dataSource,
-                                PluginLoader pluginLoader) {
+                                DataSource dataSource) {
         this.installationRepository = installationRepository;
         this.appRegistry = appRegistry;
         this.dataSource = dataSource;
-        this.pluginLoader = pluginLoader;
     }
 
     /**
@@ -116,10 +112,9 @@ public class AppLifecycleManager {
      * Desinstala una app para un tenant:
      *   - Llama app.onDisable() si estaba habilitada.
      *   - Marca la instalacion como DISABLED en DB (soft-delete).
-     *   - Si es un plugin externo (no bundled), lo descarga de memoria via PluginLoader.
-     *   - Desregistra del AppRegistry solo si es plugin externo.
      *
-     * Las apps bundled no se eliminan del registry porque son beans de Spring del core.
+     * No descarga el módulo: el código es de todo el servidor y otra instancia puede estar usándolo.
+     * Para retirarlo está {@code PluginStorageService.disable}.
      */
     public void uninstall(String appName, UUID instanceId) {
         AppInstallation installation = findInstallation(appName, instanceId);
@@ -147,12 +142,6 @@ public class AppLifecycleManager {
 
         installation.uninstall();
         installationRepository.save(installation);
-
-        // Si es plugin externo, descargar de memoria
-        if (pluginLoader.isLoaded(appName)) {
-            pluginLoader.unloadPlugin(appName);
-            log.info("Plugin externo '{}' descargado tras uninstall en instancia {}", appName, instanceId);
-        }
 
         log.info("App '{}' desinstalada (soft) en instancia {}", appName, instanceId);
     }

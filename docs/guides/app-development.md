@@ -543,7 +543,7 @@ El build raíz ya escribe en cada JAR la marca `Spring-Boot-Version`, sin la que
 ```bash
 ./gradlew :apps:app-blog:jar
 cp apps/app-blog/build/libs/app-blog-*.jar plugins/enabled/
-# O súbelo desde el panel: /admin/lifecycle → "Subir App (.jar)"
+# O súbelo desde el panel: /admin/lifecycle → "Subir App (.jar)", revisa lo que pide y confirma
 ```
 
 ---

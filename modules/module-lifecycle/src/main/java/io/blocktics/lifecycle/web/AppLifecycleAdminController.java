@@ -2,14 +2,13 @@ package io.blocktics.lifecycle.web;
 
 import io.blocktics.lifecycle.AppLifecycleManager;
 import io.blocktics.lifecycle.domain.AppInstallation;
+import io.blocktics.lifecycle.plugin.InstalledPlugin;
 import io.blocktics.lifecycle.plugin.PluginLoadException;
 import io.blocktics.lifecycle.plugin.PluginStorageService;
 import io.blocktics.platform.api.PlatformAPI;
-import io.blocktics.platform.plugin.PluginRuntime;
 import io.blocktics.registry.AppRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,8 +16,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.InputStream;
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -29,27 +31,28 @@ public class AppLifecycleAdminController {
 
     private static final Logger log = LoggerFactory.getLogger(AppLifecycleAdminController.class);
 
+    private static final String LIST = "redirect:/admin/lifecycle";
+    private static final String REVIEW = "redirect:/admin/lifecycle/review/";
+
     private final AppLifecycleManager lifecycleManager;
     private final AppRegistry appRegistry;
     private final PlatformAPI platformAPI;
     private final PluginStorageService pluginStorageService;
-    private final PluginRuntime pluginRuntime;
 
-    @Autowired
     public AppLifecycleAdminController(AppLifecycleManager lifecycleManager,
                                         AppRegistry appRegistry,
                                         PlatformAPI platformAPI,
-                                        PluginStorageService pluginStorageService,
-                                        @Autowired(required = false) PluginRuntime pluginRuntime) {
+                                        PluginStorageService pluginStorageService) {
         this.lifecycleManager = lifecycleManager;
         this.appRegistry = appRegistry;
         this.platformAPI = platformAPI;
         this.pluginStorageService = pluginStorageService;
-        this.pluginRuntime = pluginRuntime;
     }
 
     @GetMapping
     public String list(Model model) {
+        model.addAttribute("modules", pluginStorageService.listInstalled());
+        model.addAttribute("disabledModules", pluginStorageService.listDisabled());
         UUID instanceId;
         try {
             instanceId = platformAPI.currentTenant().instanceId();
@@ -81,7 +84,6 @@ public class AppLifecycleAdminController {
             .collect(Collectors.toList());
 
         model.addAttribute("rows", rows);
-        model.addAttribute("loadedModules", pluginRuntime != null ? pluginRuntime.listLoadedModules() : List.of());
         model.addAttribute("instanceId", instanceId);
         return "lifecycle/list";
     }
@@ -140,60 +142,131 @@ public class AppLifecycleAdminController {
     }
 
     /**
-     * Recibe un JAR via multipart, lo guarda en pending/ y lo activa inmediatamente.
-     * Solo SUPER_ADMIN puede subir plugins.
+     * Recibe un JAR y lleva a su revisión. Nada de él se ejecuta hasta confirmar (RULE-PLUGIN-001).
      */
     @PostMapping("/upload")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public String uploadPlugin(@RequestParam("file") MultipartFile file,
-                               RedirectAttributes redirectAttrs) {
-        String originalName = file.getOriginalFilename();
-        if (originalName == null || !originalName.endsWith(".jar")) {
-            redirectAttrs.addFlashAttribute("errorMessage", "Solo se permiten archivos .jar");
-            return "redirect:/admin/lifecycle";
-        }
+    public String uploadPlugin(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttrs) {
         if (file.isEmpty()) {
-            redirectAttrs.addFlashAttribute("errorMessage", "El archivo esta vacio");
-            return "redirect:/admin/lifecycle";
+            redirectAttrs.addFlashAttribute("errorMessage", "El archivo está vacío");
+            return LIST;
         }
-        try {
-            byte[] bytes = file.getBytes();
-            pluginStorageService.saveToPending(originalName, bytes);
-            String activated = pluginStorageService.activateAnyFromPending(originalName);
-            redirectAttrs.addFlashAttribute("successMessage",
-                "Módulo '" + activated + "' cargado correctamente en caliente.");
-        } catch (PluginLoadException e) {
-            log.error("Error cargando plugin '{}': {}", originalName, e.getMessage());
-            redirectAttrs.addFlashAttribute("errorMessage", "Error al cargar el plugin: " + e.getMessage());
+        try (InputStream content = file.getInputStream()) {
+            return REVIEW + pluginStorageService.stage(file.getOriginalFilename(), content).token();
         } catch (Exception e) {
-            log.error("Error subiendo plugin '{}': {}", originalName, e.getMessage());
-            redirectAttrs.addFlashAttribute("errorMessage", "Error inesperado: " + e.getMessage());
+            return failed("subir el JAR", e, redirectAttrs);
         }
-        return "redirect:/admin/lifecycle";
+    }
+
+    @GetMapping("/review/{token}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String review(@PathVariable String token, Model model, RedirectAttributes redirectAttrs) {
+        try {
+            model.addAttribute("review", pluginStorageService.review(token));
+            return "lifecycle/review";
+        } catch (IllegalArgumentException e) {
+            return failed("abrir la revisión", e, redirectAttrs);
+        }
+    }
+
+    @PostMapping("/review/{token}/activate")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String activate(@PathVariable String token, Principal principal, RedirectAttributes redirectAttrs) {
+        Set<String> appsBefore = appNames();
+        InstalledPlugin module;
+        try {
+            module = pluginStorageService.activate(token);
+        } catch (Exception e) {
+            return failed("activar el módulo", e, redirectAttrs);
+        }
+        log.info("'{}' activó el módulo '{}' v{}", principal.getName(), module.id(), module.version());
+        String message = "Módulo '" + module.id() + "' v" + module.version() + " activado.";
+        try {
+            // Solo las que aparecen por primera vez: al actualizar se respeta si estaban deshabilitadas.
+            UUID instanceId = platformAPI.currentTenant().instanceId();
+            for (String app : appNames()) {
+                if (!appsBefore.contains(app) && lifecycleManager.findInstallationOpt(app, instanceId).isEmpty()) {
+                    lifecycleManager.install(app, instanceId, Map.of());
+                    lifecycleManager.enable(app, instanceId);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Módulo '{}' cargado, pero su app no se habilitó: {}", module.id(), e.getMessage());
+            redirectAttrs.addFlashAttribute("errorMessage",
+                "El módulo está cargado, pero su app no se pudo habilitar en esta instancia: " + e.getMessage());
+        }
+        redirectAttrs.addFlashAttribute("successMessage", message);
+        return LIST;
+    }
+
+    @PostMapping("/review/{token}/discard")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String discard(@PathVariable String token, RedirectAttributes redirectAttrs) {
+        try {
+            pluginStorageService.discard(token);
+            redirectAttrs.addFlashAttribute("successMessage", "JAR descartado. No se cambió nada.");
+        } catch (Exception e) {
+            return failed("descartar el JAR", e, redirectAttrs);
+        }
+        return LIST;
+    }
+
+    @PostMapping("/modules/disable")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String disableModule(@RequestParam String moduleId, Principal principal, RedirectAttributes redirectAttrs) {
+        try {
+            pluginStorageService.disable(moduleId);
+            log.info("'{}' retiró el módulo '{}'", principal.getName(), moduleId);
+            redirectAttrs.addFlashAttribute("successMessage",
+                "Módulo '" + moduleId + "' retirado. Sus datos se conservan y puedes volver a activarlo.");
+        } catch (Exception e) {
+            return failed("retirar el módulo", e, redirectAttrs);
+        }
+        return LIST;
+    }
+
+    @PostMapping("/modules/restore")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public String restoreModule(@RequestParam String fileName, RedirectAttributes redirectAttrs) {
+        try {
+            return REVIEW + pluginStorageService.stageDisabled(fileName).token();
+        } catch (Exception e) {
+            return failed("recuperar el módulo", e, redirectAttrs);
+        }
     }
 
     /**
-     * Escanea el directorio de plugins habilitados (plugins/enabled/) y carga o recarga
-     * los JARs en caliente sin reiniciar el servidor. Ejecuta código nuevo: solo SUPER_ADMIN, como la subida.
+     * Vuelve a cargar lo que haya en plugins/enabled/ sin reiniciar el servidor. Ejecuta código nuevo:
+     * solo SUPER_ADMIN, como la subida.
      */
     @PostMapping("/scan")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public String scanPlugins(RedirectAttributes redirectAttrs) {
         try {
-            var loaded = pluginStorageService.scanAndLoadEnabled(true);
-            if (!loaded.isEmpty()) {
-                redirectAttrs.addFlashAttribute("successMessage",
-                    "Escaneo completado. Se sincronizaron " + loaded.size() + " plugin(s): " +
-                    loaded.stream().map(a -> a.descriptor().name()).collect(Collectors.joining(", ")));
-            } else {
-                redirectAttrs.addFlashAttribute("successMessage",
-                    "Escaneo completado. No se encontraron nuevos plugins en plugins/enabled/");
+            var result = pluginStorageService.scanAndLoadEnabled(true);
+            redirectAttrs.addFlashAttribute("successMessage", result.loaded().isEmpty()
+                ? "No hay módulos cargados desde plugins/enabled/."
+                : "Módulos cargados (" + result.loaded().size() + "): " + String.join(", ", result.loaded()));
+            if (!result.failed().isEmpty()) {
+                redirectAttrs.addFlashAttribute("errorMessage", "Sin cargar — " + String.join(" · ", result.failed()));
             }
         } catch (Exception e) {
-            log.error("Error al escanear directorio de plugins: {}", e.getMessage());
-            redirectAttrs.addFlashAttribute("errorMessage", "Error al escanear plugins: " + e.getMessage());
+            return failed("escanear los módulos", e, redirectAttrs);
         }
-        return "redirect:/admin/lifecycle";
+        return LIST;
+    }
+
+    private Set<String> appNames() {
+        return appRegistry.getInstalledApps().stream().map(a -> a.descriptor().name()).collect(Collectors.toSet());
+    }
+
+    private String failed(String action, Exception e, RedirectAttributes redirectAttrs) {
+        boolean expected = e instanceof PluginLoadException || e instanceof IllegalArgumentException
+            || e instanceof IllegalStateException;
+        log.error("No se pudo {}: {}", action, e.getMessage(), expected ? null : e);
+        redirectAttrs.addFlashAttribute("errorMessage", expected ? e.getMessage()
+            : "No se pudo " + action + ". Revisa que el servidor pueda escribir en la carpeta de plugins.");
+        return LIST;
     }
 
     public record AppRow(

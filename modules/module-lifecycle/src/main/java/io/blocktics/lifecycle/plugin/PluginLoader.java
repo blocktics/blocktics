@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,6 +62,12 @@ public class PluginLoader {
 
     /** Mapa de nombre_tecnico → nombre de bean en Spring, para poder eliminar el bean */
     private final Map<String, String> activeBeanNames = new ConcurrentHashMap<>();
+
+    /** Plugins activos por nombre técnico, con el archivo del que salieron. */
+    private final Map<String, LoadedPlugin> activePlugins = new ConcurrentHashMap<>();
+
+    /** @param key {@code id} de plugin.json o, si no lo trae, su clase principal: identifica al plugin entre versiones */
+    record LoadedPlugin(String key, String appName, String version, Path jarPath, List<String> requires) {}
 
     public PluginLoader(AppRegistry appRegistry,
                         ConfigurableApplicationContext applicationContext) {
@@ -133,7 +141,7 @@ public class PluginLoader {
             app = (PlatformApp) pluginClass.getDeclaredConstructor().newInstance();
         } catch (PluginLoadException e) {
             throw e;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             try { pluginClassLoader.close(); } catch (IOException ignored) {}
             throw new PluginLoadException(
                 "Error al instanciar la clase '" + pluginClassName + "' del plugin '" + jarName + "'", e);
@@ -152,6 +160,11 @@ public class PluginLoader {
             }
         }
 
+        if (appRegistry.isInstalled(appName)) {
+            try { pluginClassLoader.close(); } catch (IOException ignored) {}
+            throw new PluginLoadException("Ya existe otra app con el nombre '" + appName + "'");
+        }
+
         // 5. Registrar como Spring bean
         String beanName = "plugin_" + appName;
         ConfigurableListableBeanFactory beanFactory =
@@ -165,6 +178,10 @@ public class PluginLoader {
         // 7. Guardar referencias para poder hacer unload
         activeClassLoaders.put(appName, pluginClassLoader);
         activeBeanNames.put(appName, beanName);
+        activePlugins.put(appName, new LoadedPlugin(
+            pluginManifest.map(PluginManifest::id).filter(id -> !id.isBlank()).orElse(pluginClassName),
+            appName, app.descriptor().version(), jarPath,
+            pluginManifest.map(PluginManifest::requires).orElse(List.of())));
 
         log.info("Plugin '{}' v{} cargado exitosamente desde {}", appName, app.descriptor().version(), jarPath);
         return app;
@@ -172,9 +189,7 @@ public class PluginLoader {
 
     /**
      * Descarga un plugin activo: lo elimina del AppRegistry y cierra su classloader.
-     * No elimina el bean de Spring (DefaultListableBeanFactory no soporta destroySingleton
-     * de forma segura en produccion sin contexto completo); el bean queda inactivo
-     * porque AppRegistry ya no lo expone.
+     * Retira también su bean: si se quedara, volver a cargar el plugin fallaría por nombre repetido.
      *
      * @param appName nombre tecnico de la app (descriptor().name())
      */
@@ -197,7 +212,11 @@ public class PluginLoader {
             log.warn("No se encontro classloader activo para el plugin '{}'", appName);
         }
 
-        activeBeanNames.remove(appName);
+        activePlugins.remove(appName);
+        String beanName = activeBeanNames.remove(appName);
+        if (beanName != null && applicationContext.getBeanFactory() instanceof DefaultListableBeanFactory beans) {
+            beans.destroySingleton(beanName);
+        }
         log.info("Plugin '{}' descargado", appName);
     }
 
@@ -206,6 +225,10 @@ public class PluginLoader {
      */
     public boolean isLoaded(String appName) {
         return activeClassLoaders.containsKey(appName);
+    }
+
+    List<LoadedPlugin> listLoaded() {
+        return List.copyOf(activePlugins.values());
     }
 
     /**
@@ -245,7 +268,7 @@ public class PluginLoader {
 
     // --- helpers ---
 
-    private String readPluginClassName(Path jarPath) throws PluginLoadException {
+    String readPluginClassName(Path jarPath) throws PluginLoadException {
         try (JarFile jar = new JarFile(jarPath.toFile())) {
             Manifest manifest = jar.getManifest();
             if (manifest == null) {

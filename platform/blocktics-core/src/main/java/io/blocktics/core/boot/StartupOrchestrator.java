@@ -78,7 +78,8 @@ public class StartupOrchestrator {
 
         try {
             var loadedPlugins = pluginStorageService.scanAndLoadEnabled();
-            log.info("[BOOT] Plugins cargados desde disco: {}", loadedPlugins.size());
+            log.info("[BOOT] Plugins cargados desde disco: {}", loadedPlugins.loaded().size());
+            loadedPlugins.failed().forEach(f -> tracker.recordWarning("Plugin sin cargar: " + f));
         } catch (Exception e) {
             degraded = true;
             tracker.recordWarning("Error escaneando plugins habilitados: " + e.getMessage());
