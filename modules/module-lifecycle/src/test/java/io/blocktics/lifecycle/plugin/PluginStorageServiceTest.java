@@ -10,6 +10,9 @@ import io.blocktics.registry.AppRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.exceptions.TemplateInputException;
 import org.junit.jupiter.api.io.TempDir;
 import org.pf4j.DefaultPluginManager;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,6 +30,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.TreeMap;
+import javax.tools.ToolProvider;
 import java.util.List;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
@@ -220,6 +227,57 @@ class PluginStorageServiceTest {
         assertThat(apps.isInstalled("cms")).isTrue();
     }
 
+    @Test
+    void appBringsItsOwnViewsAndUpdatesThem() throws Exception {
+        TemplateEngine engine = new TemplateEngine();
+        engine.setTemplateResolver(new PluginTemplateResolver(providerOf(runtime), true));
+
+        PluginReview review = stage(jar("notes", "1.0.0").type("app").config(ServiceV1.class).view("notes/list", "uno"));
+        assertThat(review.form()).isEqualTo("Aplicación");
+        storage.activate(review.token());
+        assertThat(engine.process("notes/list", new Context())).isEqualTo("uno");
+
+        activate(jar("notes", "1.1.0").type("app").config(ServiceV1.class).view("notes/list", "dos"));
+        assertThat(engine.process("notes/list", new Context())).isEqualTo("dos");
+
+        storage.disable("notes");
+        assertThatThrownBy(() -> engine.process("notes/list", new Context())).isInstanceOf(TemplateInputException.class);
+    }
+
+    @Test
+    void moduleCannotReplaceACoreView() throws Exception {
+        TemplateEngine engine = new TemplateEngine();
+        engine.setTemplateResolver(new PluginTemplateResolver(providerOf(runtime), true));
+        activate(jar("intruder", "1.0.0").type("app").config(ServiceV1.class).view("lifecycle/list", "suplantada"));
+        assertThatThrownBy(() -> engine.process("lifecycle/list", new Context())).isInstanceOf(TemplateInputException.class);
+    }
+
+    @Test
+    void suiteSharesItsServicesWhateverItsPackage() throws Exception {
+        Map<String, byte[]> classes = compile(Map.of(
+            "acme.api.Greeter", "package acme.api; public interface Greeter { String greet(); }",
+            "acme.service.Config", """
+                package acme.service;
+                import org.springframework.context.annotation.*;
+                @Configuration public class Config {
+                    public static class Impl implements acme.api.Greeter { public String greet() { return "hola"; } }
+                    @Bean public acme.api.Greeter greeter() { return new Impl(); }
+                }""",
+            "acme.web.Config", """
+                package acme.web;
+                import org.springframework.context.annotation.*;
+                @Configuration public class Config {
+                    @Bean public String greeting(acme.api.Greeter greeter) { return greeter.greet(); }
+                }"""));
+        activate(jar("acme-api", "1.0.0").type("api").classes(classes, "acme/api/"));
+        activate(jar("acme-service", "1.0.0").type("service").requires("acme-api").dependsOn("acme-api")
+            .config("acme.service.Config").classes(classes, "acme/service/"));
+        activate(jar("acme-web", "1.0.0").type("admin-web").requires("acme-api").dependsOn("acme-api")
+            .config("acme.web.Config").classes(classes, "acme/web/"));
+        assertThat(runtime.isModuleLoaded("acme-web")).isTrue();
+        assertThat(runtime.dependentsOf("acme-service")).extracting(m -> m.id()).containsExactly("acme-web");
+    }
+
     // ── Módulos de ejemplo ──
 
     /** Está en {@code io.blocktics.*}: por eso se comparte entre módulos. */
@@ -299,6 +357,26 @@ class PluginStorageServiceTest {
 
     // ── Apoyo ──
 
+    /** Compila fuera del classpath de la prueba: así cada clase solo existe dentro de su JAR. */
+    private Map<String, byte[]> compile(Map<String, String> sources) throws IOException {
+        Path src = Files.createDirectories(dir.resolve("compile/src"));
+        Path out = Files.createDirectories(dir.resolve("compile/out"));
+        List<String> args = new ArrayList<>(List.of("-d", out.toString(), "-cp", System.getProperty("java.class.path")));
+        for (var source : sources.entrySet()) {
+            Path file = src.resolve(source.getKey().replace('.', '/') + ".java");
+            Files.createDirectories(file.getParent());
+            args.add(Files.writeString(file, source.getValue()).toString());
+        }
+        assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new))).isZero();
+        Map<String, byte[]> classes = new TreeMap<>();
+        try (Stream<Path> files = Files.walk(out)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                classes.put(out.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
+            }
+        }
+        return classes;
+    }
+
     private static JarSpec jar(String id, String version) {
         return new JarSpec(id, version);
     }
@@ -346,6 +424,10 @@ class PluginStorageServiceTest {
         private String boot = SpringBootVersion.getVersion();
         private String config;
         private String app;
+        private String dependsOn;
+        private Map<String, byte[]> classes = Map.of();
+        private String view;
+        private String html;
         private List<String> requires = List.of();
         private List<String> permissions = List.of();
 
@@ -363,6 +445,14 @@ class PluginStorageServiceTest {
         JarSpec requires(String... value) { requires = List.of(value); return this; }
         JarSpec permissions(String... value) { permissions = List.of(value); return this; }
 
+        JarSpec dependsOn(String value) { dependsOn = value; return this; }
+        JarSpec classes(Map<String, byte[]> all, String folder) {
+            classes = all.entrySet().stream().filter(e -> e.getKey().startsWith(folder))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            return this;
+        }
+        JarSpec view(String name, String content) { view = name; html = content; return this; }
+
         String fileName() { return id + "-" + version + ".jar"; }
 
         byte[] bytes() throws IOException {
@@ -375,6 +465,9 @@ class PluginStorageServiceTest {
             } else {
                 main.putValue("Plugin-Id", id);
                 main.putValue("Plugin-Version", version);
+                if (dependsOn != null) {
+                    main.putValue("Plugin-Dependencies", dependsOn);
+                }
             }
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (JarOutputStream out = new JarOutputStream(bytes, manifest)) {
@@ -387,6 +480,16 @@ class PluginStorageServiceTest {
                         config == null ? "" : ",\"configClass\":\"" + config + "\"")
                     .getBytes(StandardCharsets.UTF_8));
                 out.closeEntry();
+                for (var entry : classes.entrySet()) {
+                    out.putNextEntry(new JarEntry(entry.getKey()));
+                    out.write(entry.getValue());
+                    out.closeEntry();
+                }
+                if (view != null) {
+                    out.putNextEntry(new JarEntry("templates/" + view + ".html"));
+                    out.write(html.getBytes(StandardCharsets.UTF_8));
+                    out.closeEntry();
+                }
             }
             return bytes.toByteArray();
         }

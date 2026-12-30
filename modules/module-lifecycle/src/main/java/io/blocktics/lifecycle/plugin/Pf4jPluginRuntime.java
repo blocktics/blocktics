@@ -10,6 +10,7 @@ import io.blocktics.platform.plugin.SemverRange;
 import io.blocktics.registry.AppRegistry;
 import jakarta.annotation.PreDestroy;
 import org.pf4j.DefaultPluginManager;
+import org.pf4j.PluginClassLoader;
 import org.pf4j.PluginManager;
 import org.pf4j.PluginState;
 import org.pf4j.PluginWrapper;
@@ -34,6 +35,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -155,7 +157,7 @@ public class Pf4jPluginRuntime implements PluginRuntime {
             childContext = bootstrapChildContext(wrapper, manifest, jarPath);
             if (childContext != null) {
                 if (moduleType == PluginModuleType.SERVICE || moduleType == PluginModuleType.CONNECTOR
-                        || moduleType == PluginModuleType.LEGACY_APP) {
+                        || moduleType == PluginModuleType.APP || moduleType == PluginModuleType.LEGACY_APP) {
                     exportedBeanNames.addAll(exportServiceBeansToSharedContext(moduleId, childContext));
                 }
                 springBridge.registerFromContext(moduleId, childContext);
@@ -263,6 +265,16 @@ public class Pf4jPluginRuntime implements PluginRuntime {
             }
         }
         return inLoadOrder(affected);
+    }
+
+    /** Cargadores de clases de los módulos activos, en su orden de carga. */
+    List<ClassLoader> moduleClassLoaders() {
+        return inLoadOrder(activeModules.values()).stream()
+            .map(m -> activeModules.get(m.id()))
+            .filter(Objects::nonNull)
+            .map(m -> pluginManager.getPluginClassLoader(m.pf4jPluginId()))
+            .filter(Objects::nonNull)
+            .toList();
     }
 
     /** Requisitos sin cumplir en este momento, tal como están escritos en el manifiesto. */
@@ -393,9 +405,10 @@ public class Pf4jPluginRuntime implements PluginRuntime {
                 continue;
             }
             Object bean = childContext.getBean(beanName);
-            boolean implementsBlockticsInterface = Arrays.stream(AopUtils.getTargetClass(bean).getInterfaces())
-                .anyMatch(iface -> iface.getName().startsWith("io.blocktics."));
-            if (implementsBlockticsInterface) {
+            Class<?> beanClass = AopUtils.getTargetClass(bean);
+            boolean implementsContract = Arrays.stream(beanClass.getInterfaces())
+                .anyMatch(iface -> iface.getName().startsWith("io.blocktics.") || comesFromAnotherModule(iface, beanClass));
+            if (implementsContract) {
                 String sharedName = "plugin_" + moduleId + "_" + beanName;
                 if (!sharedFactory.containsSingleton(sharedName)) {
                     sharedFactory.registerSingleton(sharedName, bean);
@@ -404,6 +417,11 @@ public class Pf4jPluginRuntime implements PluginRuntime {
             }
         }
         return exported;
+    }
+
+    /** La interfaz está en el {@code -api} del que depende el módulo: es un contrato, use el paquete que use. */
+    private static boolean comesFromAnotherModule(Class<?> iface, Class<?> beanClass) {
+        return iface.getClassLoader() instanceof PluginClassLoader && iface.getClassLoader() != beanClass.getClassLoader();
     }
 
     private void removeExportedBeans(List<String> exportedBeanNames) {

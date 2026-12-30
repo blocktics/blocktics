@@ -420,7 +420,7 @@ public class PluginStorageService {
     /** Forma de entrega (PLUGIN_STANDARD §9): agrupa los tipos técnicos en lo que ve quien administra. */
     private static String formOf(PluginModuleType type) {
         return switch (type) {
-            case LEGACY_APP -> "Aplicación";
+            case APP, LEGACY_APP -> "Aplicación";
             case WIDGET_WEB, CONNECTOR, SITE_INITIALIZER -> "Componente";
             case API, SERVICE, REST, ADMIN_WEB, OBJECTS -> "Parte de una suite";
         };
@@ -679,7 +679,7 @@ public class PluginStorageService {
                     case WIDGET_WEB -> 60;
                     case ADMIN_WEB -> 70;
                     case SITE_INITIALIZER -> 80;
-                    case LEGACY_APP -> 90;
+                    case APP, LEGACY_APP -> 90;
                 };
             }
         } catch (Exception ignored) {

@@ -188,9 +188,18 @@ Quien administra ve tres formas; todas llevan el mismo `plugin.json` y se suben 
 
 | Forma | Cuándo | `moduleType` |
 |---|---|---|
-| **Aplicación** (un JAR) | Un dominio pequeño con pantallas, datos y widgets juntos | sin declarar |
+| **Aplicación** (un JAR) | Un dominio pequeño con pantallas, datos y widgets juntos | `app` |
 | **Componente** (un JAR) | Un widget, un conector o un sitio inicial | `widget-web`, `connector`, `site-initializer` |
 | **Suite** (varios JAR) | Un dominio grande, por capas (§8). Se suben en orden: primero `-api`, luego `-service` y después el resto | `api`, `service`, `rest`, `admin-web`, `objects` |
+
+Para empezar, `bash scripts/crear-plugin.sh aplicacion|componente|suite <nombre>` crea en tu workspace un plugin de cada
+forma que ya compila ([plantillas](https://github.com/blocktics/blocktics-sdk/tree/main/workspace-template/plantillas)). Un
+JAR sin `moduleType` se sigue tratando como aplicación.
+
+- **Vistas:** van en `templates/<id>/` dentro del JAR y el controlador devuelve su nombre, como en el core; pueden usar
+  `layout/admin`. Si coincide con una vista del core, se usa la del core.
+- **Servicios entre módulos:** se comparten los beans que implementan una interfaz de `io.blocktics.*` o del `-api` del que
+  depende el módulo, use el paquete que use. Solo los comparten `app`, `service` y `connector`.
 
 Para que una actualización sea segura:
 
