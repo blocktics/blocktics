@@ -244,10 +244,18 @@
                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
                            placeholder="Separadas por coma"/>
                 </div>
+                <div>
+                    <label for="seo-image" class="block text-sm font-medium text-gray-700 mb-1">Imagen al compartir</label>
+                    <input type="text" id="seo-image" data-bt-media
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                           placeholder="/cms/media/..."/>
+                    <p class="text-[11px] text-gray-400 mt-1">Se ve al enviar el enlace por WhatsApp o redes. Ideal: 1200 × 630, JPG o PNG. Vacía, se usa el logo.</p>
+                </div>
+                <script th:src="@{/cms/bt-media-picker.js}"></script>
                 <script>
                     (function () {
                         const hidden = document.getElementById('seoData');
-                        const fields = { title: 'seo-title', description: 'seo-description', keywords: 'seo-keywords' };
+                        const fields = { title: 'seo-title', description: 'seo-description', keywords: 'seo-keywords', image: 'seo-image' };
                         let data = {};
                         try { const parsed = JSON.parse(hidden.value || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed; } catch (e) { data = {}; }
                         const count = (id) => { const c = document.getElementById(id + '-count'); if (c) c.textContent = document.getElementById(id).value.length; };

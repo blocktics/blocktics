@@ -646,6 +646,56 @@ class PlatformSmokeIntegrationTest {
         }
     }
 
+    /** RULE-SEO-001 a 004: un robot sin sesión encuentra las páginas públicas y su dirección principal. */
+    @Test
+    void searchEnginesFindPublicPagesAndTheirMainAddress() throws Exception {
+        UUID instance = newInstance("buscadores");
+        try {
+            UUID org = insert("organizations (instance_id, name, code) VALUES (?, 'Org', 'org-buscadores')", instance);
+            UUID site = insert("sites (instance_id, organization_id, name, code, locale, supported_locales, config) VALUES "
+                + "(?, ?, 'Tienda & Co', 'smoke-seo', 'es', 'es,en', '{\"isDefault\": true}'::jsonb)", instance, org);
+            UUID author = userWithRole(instance, "autor-buscadores", "EDITOR");
+            publishedPage(instance, site, null, "Inicio", "inicio", true);
+            publishedPage(instance, site, null, "Interna", "interna", false);
+            UUID about = publishedPage(instance, site, null, "Nosotros", "nosotros", true);
+            jdbcTemplate.update("UPDATE pages SET seo_data = ? WHERE id = ?",
+                "{\"title\":\"Quiénes \\\"somos\\\"\",\"image\":\"/cms/media/x.png\"}", about);
+            insert("contents (instance_id, site_id, title, slug, body, status, author_id, seo_title) "
+                + "VALUES (?, ?, 'Guia', 'guia', '<p>Texto</p>', 'PUBLISHED', ?, 'Guía para buscadores')", instance, site, author);
+
+            assertThat(mockMvc.perform(get("/robots.txt")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Disallow: /admin", "Sitemap: http://localhost/sitemap.xml");
+            var sitemap = mockMvc.perform(get("/sitemap.xml")).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(sitemap.getContentType()).startsWith("application/xml");
+            assertThat(sitemap.getContentAsString())
+                .contains("<loc>http://localhost/</loc>", "/public/smoke-seo/nosotros</loc>", "/public/smoke-seo/guia</loc>")
+                .doesNotContain("interna", "/public/smoke-seo/inicio");
+
+            for (String route : List.of("/", "/public/smoke-seo", "/public/smoke-seo/inicio", "/p/smoke-seo")) {
+                assertThat(completePage(route)).as(route)
+                    .containsOnlyOnce("<link rel=\"canonical\" href=\"http://localhost/\"/>")
+                    .contains("property=\"og:site_name\" content=\"Tienda &amp; Co\"");
+            }
+            String url = "http://localhost/public/smoke-seo/nosotros";
+            assertThat(completePage("/public/smoke-seo/nosotros?lang=en"))
+                .contains("rel=\"canonical\" href=\"" + url + "?lang=en\"", "hreflang=\"es\" href=\"" + url + "\"",
+                    "hreflang=\"x-default\" href=\"" + url + "\"", "content=\"Quiénes &quot;somos&quot;\"",
+                    "property=\"og:image\" content=\"http://localhost/cms/media/x.png\"");
+            assertThat(completePage("/public/smoke-seo/guia"))
+                .contains("<title>Guía para buscadores</title>", "property=\"og:type\" content=\"article\"");
+            assertThat(mockMvc.perform(get("/private/smoke-seo/interna").session(login("autor-buscadores")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .doesNotContain("rel=\"canonical\"", "og:url");
+        } finally {
+            jdbcTemplate.update("DELETE FROM contents WHERE instance_id = ?", instance);
+            jdbcTemplate.update("DELETE FROM pages WHERE instance_id = ?", instance);
+            jdbcTemplate.update("DELETE FROM sites WHERE instance_id = ?", instance);
+            jdbcTemplate.update("DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE instance_id = ?)", instance);
+            jdbcTemplate.update("DELETE FROM users WHERE instance_id = ?", instance);
+            jdbcTemplate.update("DELETE FROM organizations WHERE instance_id = ?", instance);
+        }
+    }
+
     private void siteMember(UUID instance, String username, UUID site, UUID role) {
         UUID user = userWithRole(instance, username, "VIEWER");
         jdbcTemplate.update("INSERT INTO user_site_roles (instance_id, user_id, site_id, role_id) VALUES (?, ?, ?, ?)",

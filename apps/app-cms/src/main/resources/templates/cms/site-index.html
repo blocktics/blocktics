@@ -8,6 +8,7 @@
     <title th:text="${site.name + ' — Portal Oficial'}">Sitio</title>
     <meta name="description" th:if="${site.description != null and !#strings.isEmpty(site.description)}"
           th:content="${site.description}">
+    <th:block th:replace="~{cms/fragments/seo-head :: tags(${seo}, ${site.name}, ${site.description}, ${site.name})}"></th:block>
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

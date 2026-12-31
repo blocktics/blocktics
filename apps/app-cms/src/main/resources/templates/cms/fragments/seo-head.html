@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Etiquetas para buscadores y redes (RULE-SEO-001 y RULE-SEO-002). `seo` es un SeoHead. -->
+<th:block th:fragment="tags(seo, title, description, siteName)" th:if="${seo != null}">
+    <link rel="canonical" th:href="${seo.canonicalUrl}"/>
+    <link rel="alternate" th:each="entry : ${seo.alternates}" th:hreflang="${entry.key}" th:href="${entry.value}"/>
+    <link rel="alternate" th:unless="${seo.alternates.isEmpty()}" hreflang="x-default" th:href="${seo.defaultUrl}"/>
+    <meta property="og:type" th:content="${seo.type}"/>
+    <meta property="og:url" th:content="${seo.canonicalUrl}"/>
+    <meta property="og:site_name" th:content="${siteName}"/>
+    <meta property="og:title" th:content="${title}"/>
+    <meta property="og:description" th:unless="${#strings.isEmpty(description)}" th:content="${description}"/>
+    <meta property="og:image" th:if="${seo.imageUrl != null}" th:content="${seo.imageUrl}"/>
+    <meta name="twitter:card" th:content="${seo.imageUrl != null ? 'summary_large_image' : 'summary'}"/>
+</th:block>
+</body>
+</html>

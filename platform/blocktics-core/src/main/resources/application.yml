@@ -106,6 +106,10 @@ jwt:
     client-secret: ${JWT_INTROSPECTION_CLIENT_SECRET:}
 
 blocktics:
+  # RULE-SEO-001: dirección pública del portal (https://www.ejemplo.com) para canonical, Open Graph y sitemap.
+  # Vacío = el dominio con el que se entra
+  public-url: ${BLOCKTICS_PUBLIC_URL:}
+
   brand:
     # RULE-PAGE-005: destino de «Impulsado por BlockTics» en el pie de los sitios. Vacío = texto sin enlace
     url: ${BLOCKTICS_BRAND_URL:https://www.blocktics.org}

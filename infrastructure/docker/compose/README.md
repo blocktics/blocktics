@@ -197,6 +197,15 @@ Hay un ejemplo completo en [nginx/nginx.conf](nginx/nginx.conf).
 - **Puerto 8081:** `docker-compose.production.yml` y `docker-compose.staging.yml` lo publican solo en `127.0.0.1`. Si el proxy está en otro equipo o en
   otro contenedor, cambia `BLOCKTICS_BIND_ADDRESS` y limita el puerto con el firewall a ese proxy.
 
+### Buscadores y redes
+
+El core publica `/robots.txt`, `/sitemap.xml` y las etiquetas canonical y Open Graph con el dominio con el que se entra. Si
+el portal responde en varios (con y sin `www`, por ejemplo), define cuál es el principal:
+
+```bash
+BLOCKTICS_PUBLIC_URL=https://www.tu-dominio.com
+```
+
 ### Passkeys (opcional)
 
 Permiten entrar al panel con huella, rostro o PIN (RULE-AUTH-009). Para activarlas, define el dominio del panel en el

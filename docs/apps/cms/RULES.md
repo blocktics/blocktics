@@ -114,6 +114,42 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 
 ---
 
+## Buscadores y redes
+
+**RULE-SEO-001 — Una dirección principal por página**
+- Source: `CmsSeoService`, `fragments/seo-head.html`
+- Rule: Cada página o contenido público declara su `canonical`: `/` para la portada del sitio principal, `/public/{sitio}` para
+  la de otro sitio y `/public/{sitio}/{slug}` para lo demás. Así `/`, `/p/…` y `/public/…` cuentan como la misma página
+- Rule: En sitios con varios idiomas, el idioma del sitio usa la dirección limpia y los demás `?lang=`. Todos se declaran con
+  `hreflang`, más `x-default`
+- Rule: Páginas privadas, borradores y contenidos fuera de sus fechas no llevan estas etiquetas
+- Config: `blocktics.public-url` (`BLOCKTICS_PUBLIC_URL`). Vacío = el dominio de la petición. Un valor inválido impide arrancar
+- Estado: activa
+
+**RULE-SEO-002 — Vista previa al compartir (Open Graph)**
+- Source: `CmsSeoService`, `PageSeo`, `fragments/seo-head.html`
+- Rule: Título y descripción son los de buscadores; si faltan, los de la página o el contenido
+- Rule: La imagen es `seo_data.image` en páginas y la imagen destacada en contenidos; si falta, el logo. Los SVG no se usan
+  porque las redes no los muestran
+- Estado: activa
+
+**RULE-SEO-003 — Mapa del sitio**
+- Source: `CmsSeoService.sitemap`, `CmsSeoController` (`/sitemap.xml`)
+- Rule: Lista lo que ve un visitante sin sesión: páginas públicas publicadas y contenidos publicados dentro de sus fechas
+- Rule: De los contenidos solo aparecen los de estructura `contenido-basico` (la predeterminada). Los de otra estructura se
+  tratan como bloques (portada, tarjeta, banner) y no aparecen, aunque tengan dirección propia
+- Rule: Incluye el sitio principal y los demás de su instancia. Los de otras instancias no: son de otro cliente
+- Rule: Máximo 50 000 direcciones
+- Estado: activa
+
+**RULE-SEO-004 — `robots.txt`**
+- Source: `CmsSeoController` (`/robots.txt`)
+- Rule: Pide no rastrear el panel, la API, el acceso, `/setup` ni las páginas privadas, y anuncia el mapa del sitio. No es una
+  medida de seguridad: el acceso lo controlan los permisos
+- Estado: activa
+
+---
+
 ## Stubs pendientes
 
 | RULE-ID | Comportamiento actual | Acción en Fase 5 |

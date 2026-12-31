@@ -83,6 +83,7 @@ services:
       # Exigir MFA en el login por API igual que en el panel. false para integraciones que no pueden enviar el código
       BLOCKTICS_MFA_ENFORCE_API: ${BLOCKTICS_MFA_ENFORCE_API:-true}
       # Passkeys (ADR-0062): dominio del panel, sin https://. Vacío: apagado
+      BLOCKTICS_PUBLIC_URL: ${BLOCKTICS_PUBLIC_URL:-}
       BLOCKTICS_PASSKEYS_RP_ID: ${BLOCKTICS_PASSKEYS_RP_ID:-}
       BLOCKTICS_PASSKEYS_ORIGINS: ${BLOCKTICS_PASSKEYS_ORIGINS:-}
       # Proxies con IP pública delante del tuyo (p. ej. una CDN): rangos CIDR separados por comas

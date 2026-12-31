@@ -6,11 +6,14 @@ import io.blocktics.apps.cms.domain.Content;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.Site;
 import io.blocktics.apps.cms.dto.PageLayoutDto;
+import io.blocktics.apps.cms.dto.PageSeo;
+import io.blocktics.apps.cms.dto.SeoHead;
 import io.blocktics.apps.cms.dto.SiteThemeConfig;
 import io.blocktics.apps.cms.repository.ContentRepository;
 import io.blocktics.apps.cms.repository.PageRepository;
 import io.blocktics.apps.cms.repository.SiteRepository;
 import io.blocktics.apps.cms.service.CmsDisplayTemplateService;
+import io.blocktics.apps.cms.service.CmsSeoService;
 import io.blocktics.apps.cms.service.ContentRenderService;
 import io.blocktics.apps.cms.widget.NavigationTreeService;
 import io.blocktics.apps.cms.widget.PageWidgetCatalog;
@@ -195,6 +198,18 @@ public class CmsPageViewController {
     @Autowired(required = false)
     void setNavigationMenuService(io.blocktics.apps.cms.service.CmsNavigationMenuService service) { this.navigationMenuService = service; }
 
+    private CmsSeoService seoService;
+
+    @Autowired(required = false)
+    void setSeoService(CmsSeoService seoService) { this.seoService = seoService; }
+
+    private void addSeo(Model model, java.util.function.Function<jakarta.servlet.http.HttpServletRequest, SeoHead> head) {
+        if (seoService != null && org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attrs) {
+            model.addAttribute("seo", head.apply(attrs.getRequest()));
+        }
+    }
+
     // ── Raíz del portal: / → Página principal del sitio por defecto ──────────
 
     @GetMapping("/")
@@ -212,24 +227,7 @@ public class CmsPageViewController {
     }
 
     private Optional<Site> resolveDefaultActiveSite() {
-        List<Site> activeSites = siteRepository.findAll().stream()
-                .filter(s -> s.getStatus() == Site.SiteStatus.ACTIVE)
-                .toList();
-        if (activeSites.isEmpty()) {
-            return Optional.empty();
-        }
-        return activeSites.stream()
-                .filter(s -> isDefaultSite(s))
-                .findFirst()
-                .or(() -> Optional.of(activeSites.get(0)));
-    }
-
-    private boolean isDefaultSite(Site site) {
-        if (site == null || site.getConfig() == null) {
-            return false;
-        }
-        Object flag = site.getConfig().get("isDefault");
-        return Boolean.TRUE.equals(flag) || "true".equalsIgnoreCase(String.valueOf(flag));
+        return CmsSeoService.defaultSite(siteRepository.findAll());
     }
 
     // ── Rutas Públicas: /public/{siteCode}[/{slug}] ──────────────────────────
@@ -313,41 +311,11 @@ public class CmsPageViewController {
         }
         Site site = siteOpt.get();
 
-        // 1. Priorizar página principal configurada explícitamente en site.config["homePageSlug"]
-        Optional<Page> pageOpt = Optional.empty();
-        if (site.getConfig() != null && site.getConfig().get("homePageSlug") != null) {
-            String configuredSlug = site.getConfig().get("homePageSlug").toString().trim();
-            if (!configuredSlug.isEmpty()) {
-                Optional<Page> configured = pageRepository.findBySiteIdAndInstanceIdAndSlug(site.getId(), site.getInstanceId(), configuredSlug);
-                if (configured.isPresent() && matchesRouteVisibility(configured.get(), site, routeVisibility, isAuthenticated)) {
-                    pageOpt = configured;
-                }
-            }
-        }
-
-        // 2. Buscar páginas de inicio por slugs comunes dentro del conjunto correspondiente
-        List<String> homeSlugs = List.of("inicio", "home", "index", "principal", "portada", "main");
-        if (pageOpt.isEmpty()) {
-            for (String homeSlug : homeSlugs) {
-                Optional<Page> candidate = pageRepository.findBySiteIdAndInstanceIdAndSlug(site.getId(), site.getInstanceId(), homeSlug);
-                if (candidate.isPresent() && matchesRouteVisibility(candidate.get(), site, routeVisibility, isAuthenticated)) {
-                    pageOpt = candidate;
-                    break;
-                }
-            }
-        }
-
         List<Page> publishedPages = resolveNavPages(site, routeVisibility, isAuthenticated);
-
-        if (pageOpt.isEmpty() && !publishedPages.isEmpty()) {
-            if (publishedPages.size() == 1) {
-                pageOpt = Optional.of(publishedPages.get(0));
-            } else {
-                pageOpt = publishedPages.stream()
-                    .filter(p -> p.getParentPage() == null)
-                    .min(Comparator.comparingInt(Page::getOrderIndex));
-            }
-        }
+        Optional<Page> pageOpt = CmsSeoService.homePage(site,
+            slug -> pageRepository.findBySiteIdAndInstanceIdAndSlug(site.getId(), site.getInstanceId(), slug)
+                .filter(p -> matchesRouteVisibility(p, site, routeVisibility, isAuthenticated)),
+            publishedPages);
 
         if (pageOpt.isPresent()) {
             return renderPage(pageOpt.get(), site, siteCode, edit, routeVisibility, model);
@@ -366,6 +334,7 @@ public class CmsPageViewController {
         model.addAttribute("pageBasePath", basePath);
         model.addAttribute("isPrivateArea", isPrivateArea);
         model.addAttribute("pageTitle", site.getName());
+        if (!isPrivateArea) addSeo(model, request -> seoService.forSiteIndex(site, request));
         model.addAttribute("isAuthenticated", isAuthenticated);
         return new ModelAndView("cms/site-index", model.asMap());
     }
@@ -474,7 +443,7 @@ public class CmsPageViewController {
             item.put("current", s.getId().equals(site.getId()));
             item.put("logoUrl", t.logoUrl());
             item.put("color", t.primaryColor());
-            item.put("main", isDefaultSite(s));
+            item.put("main", CmsSeoService.isDefault(s));
             sites.add(item);
         }
         sites.sort(java.util.Comparator.comparing((Map<String, Object> m) -> !Boolean.TRUE.equals(m.get("main")))
@@ -884,7 +853,14 @@ public class CmsPageViewController {
         model.addAttribute("pageTitle", effectiveTitle);
         model.addAttribute("pageDescription", effectiveDescription);
         model.addAttribute("siteDescription", SiteThemeConfig.siteDescription(site, activeLocale));
-        model.addAttribute("pageSeo", io.blocktics.apps.cms.dto.PageSeo.parse(effectiveSeoData));
+        PageSeo pageSeo = PageSeo.parse(effectiveSeoData);
+        model.addAttribute("pageSeo", pageSeo);
+        if (!isPrivatePage && page.getStatus() == Page.PageStatus.PUBLISHED) {
+            String locale = activeLocale;
+            // Una traducción sin imagen propia usa la de la página
+            PageSeo shared = pageSeo.image().isEmpty() ? PageSeo.parse(page.getSeoData()) : pageSeo;
+            addSeo(model, request -> seoService.forPage(site, page, sitePages, shared, locale, request));
+        }
         model.addAttribute("activeLocale", activeLocale);
         model.addAttribute("supportedLocales", site.supportedLocaleList());
         model.addAttribute("alternateLocaleUrls", alternateLocaleUrls);
@@ -1118,6 +1094,15 @@ public class CmsPageViewController {
         model.addAttribute("pageBasePath", pageBasePath);
         model.addAttribute("pageTitle", title);
         model.addAttribute("pageDescription", excerpt);
+        // Los campos SEO del contenido están en el idioma del sitio: con traducción se usan su título y su resumen
+        model.addAttribute("pageSeo", PageSeo.of(
+            translatedTitle ? "" : content.getSeoTitle(),
+            translatedExcerpt ? "" : content.getSeoDescription(),
+            translation != null ? "" : content.getSeoKeywords()));
+        if (content.isShownToVisitors()) {
+            String locale = activeLocale;
+            addSeo(model, request -> seoService.forContent(site, content, locale, request));
+        }
         model.addAttribute("siteDescription", SiteThemeConfig.siteDescription(site, activeLocale));
         model.addAttribute("isDraft", isDraft);
 
