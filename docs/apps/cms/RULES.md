@@ -112,6 +112,14 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 - Config: `blocktics.brand.url` (`BLOCKTICS_BRAND_URL`). Vacío = texto sin enlace
 - Estado: activa
 
+**RULE-PAGE-006 — Etiqueta `generator`**
+- Source: `SiteGenerator`, `page-view.html`, `site-index.html`
+- Rule: Las páginas de los sitios declaran `<meta name="generator" content="BlockTics (https://www.blocktics.org)">`, como hacen
+  Drupal, WordPress o TYPO3. Permite reconocer los sitios hechos con BlockTics aunque el pie sea propio
+- Rule: Nunca incluye la versión: facilitaría buscar sitios con un fallo conocido
+- Config: `blocktics.brand.generator` (`BLOCKTICS_BRAND_GENERATOR`). `false` = sin etiqueta
+- Estado: activa
+
 ---
 
 ## Buscadores y redes

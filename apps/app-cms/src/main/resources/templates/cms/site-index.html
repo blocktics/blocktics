@@ -5,6 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="generator" th:if="${@siteGenerator.content() != null}" th:content="${@siteGenerator.content()}">
     <title th:text="${site.name + ' — Portal Oficial'}">Sitio</title>
     <meta name="description" th:if="${site.description != null and !#strings.isEmpty(site.description)}"
           th:content="${site.description}">

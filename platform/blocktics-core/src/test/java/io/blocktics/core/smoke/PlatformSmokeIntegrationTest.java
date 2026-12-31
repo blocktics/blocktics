@@ -560,7 +560,8 @@ class PlatformSmokeIntegrationTest {
                 jdbcTemplate.update("UPDATE sites SET config = jsonb_build_object('theme', jsonb_build_object('footerLayout', ?::text)) "
                     + "WHERE id = ?", layout, site);
                 assertThat(completePage("/public/smoke-paginas/hija")).as(layout)
-                    .containsOnlyOnce("href=\"https://www.blocktics.org\" target=\"_blank\" rel=\"noopener nofollow\"");
+                    .containsOnlyOnce("href=\"https://www.blocktics.org\" target=\"_blank\" rel=\"noopener nofollow\"")
+                    .containsOnlyOnce("<meta name=\"generator\" content=\"BlockTics (https://www.blocktics.org)\">");
             }
             assertThat(completePage("/public/smoke-paginas/hija-de-reservada"))
                 .as("un visitante anónimo no ve la página privada").doesNotContain("Madre reservada");
