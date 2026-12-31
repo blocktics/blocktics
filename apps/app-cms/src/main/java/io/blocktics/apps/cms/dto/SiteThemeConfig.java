@@ -36,10 +36,11 @@ public record SiteThemeConfig(
         String headerCtaLabel,
         String headerCtaUrl,
         // Cabecera y Navegación
-        String headerLayout,    // classic | centered | split-cta | sidebar-left
+        String headerLayout,    // classic | centered | split-cta | floating | sidebar-left
         String headerStyle,     // glass | solid | dark | brand
         boolean headerSticky,
         String headerHeight,    // compact | normal | tall
+        String headerScroll,    // full | compact | logo: qué queda al bajar; solo con floating y headerSticky
         // Cuerpo y Contenedor
         String containerWidth,  // narrow | boxed | wide | full
         String sectionSpacing,  // compact | normal | spacious
@@ -70,9 +71,10 @@ public record SiteThemeConfig(
             Map.entry("bgType", List.of("solid", "gradient-fixed", "gradient-animated", "cyber-grid")),
             Map.entry("bgGradientDirection", List.of("135deg", "90deg", "180deg", "radial")),
             Map.entry("bgGradientSpeed", List.of("slow", "normal", "fast")),
-            Map.entry("headerLayout", List.of("classic", "centered", "split-cta", "sidebar-left")),
+            Map.entry("headerLayout", List.of("classic", "centered", "split-cta", "floating", "sidebar-left")),
             Map.entry("headerStyle", List.of("glass", "solid", "dark", "brand")),
             Map.entry("headerHeight", List.of("compact", "normal", "tall")),
+            Map.entry("headerScroll", List.of("full", "compact", "logo")),
             Map.entry("containerWidth", List.of("narrow", "boxed", "wide", "full")),
             Map.entry("sectionSpacing", List.of("compact", "normal", "spacious")),
             Map.entry("cardStyle", List.of("elevated", "bordered", "glass", "spotlight", "flat")),
@@ -126,7 +128,7 @@ public record SiteThemeConfig(
                     "cyber-grid", "#08090a", "#121414", "#0c1921", "135deg", "slow",
                     "Space Grotesk", "Inter",
                     "", true, "", "",
-                    "split-cta", "glass", true, "normal",
+                    "split-cta", "glass", true, "normal", "compact",
                     "wide", "normal", "spotlight", "md",
                     "columns-3", "dark",
                     "",
@@ -150,7 +152,7 @@ public record SiteThemeConfig(
                 "solid", soft, surface, tintHex(accent, 0.88), "135deg", "slow",
                 headingFont, bodyFont,
                 "", true, "", "",
-                headerLayout, headerStyle, true, "normal",
+                headerLayout, headerStyle, true, "normal", "compact",
                 "boxed", "normal", "elevated", "xl",
                 footerLayout, footerTone,
                 "",
@@ -243,6 +245,7 @@ public record SiteThemeConfig(
         map.put("headerStyle", headerStyle);
         map.put("headerSticky", headerSticky);
         map.put("headerHeight", headerHeight);
+        map.put("headerScroll", headerScroll);
         map.put("containerWidth", containerWidth);
         map.put("sectionSpacing", sectionSpacing);
         map.put("cardStyle", cardStyle);
@@ -290,6 +293,22 @@ public record SiteThemeConfig(
         if (surfaceColor != null && !surfaceColor.isBlank()) overrides.put("surfaceColor", surfaceColor);
         if (headerStyle != null && !headerStyle.isBlank()) overrides.put("headerStyle", headerStyle);
         return fromMap(overrides);
+    }
+
+    /**
+     * Tema enviado por el Personalizador, que no incluye {@code primaryDark} ni {@code primarySoft}: si el color
+     * primario no cambió, conserva los del sitio en lugar de recalcularlos.
+     */
+    public static SiteThemeConfig fromCustomizer(Map<?, ?> payload, Object currentTheme) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        payload.forEach((k, v) -> merged.put(String.valueOf(k), v));
+        if (currentTheme instanceof Map<?, ?> current
+                && asString(merged.get("primaryColor"), "").equalsIgnoreCase(asString(current.get("primaryColor"), "-"))) {
+            for (String key : List.of("primaryDark", "primarySoft")) {
+                if (current.get(key) != null) merged.putIfAbsent(key, current.get(key));
+            }
+        }
+        return fromMap(merged);
     }
 
     public static SiteThemeConfig fromSite(Site site) {
@@ -388,10 +407,11 @@ public record SiteThemeConfig(
                 asBoolean(m.get("showSiteNameWithLogo"), base.showSiteNameWithLogo()),
                 asString(m.get("headerCtaLabel"), base.headerCtaLabel()),
                 sanitizeUrl(asString(m.get("headerCtaUrl"), base.headerCtaUrl())),
-                oneOf(asString(m.get("headerLayout"), base.headerLayout()), List.of("classic", "centered", "split-cta", "sidebar-left"), base.headerLayout()),
+                oneOf(asString(m.get("headerLayout"), base.headerLayout()), ALLOWED_VALUES.get("headerLayout"), base.headerLayout()),
                 oneOf(asString(m.get("headerStyle"), base.headerStyle()), List.of("glass", "solid", "dark", "brand"), base.headerStyle()),
                 asBoolean(m.get("headerSticky"), base.headerSticky()),
                 oneOf(asString(m.get("headerHeight"), base.headerHeight()), List.of("compact", "normal", "tall"), base.headerHeight()),
+                oneOf(asString(m.get("headerScroll"), base.headerScroll()), ALLOWED_VALUES.get("headerScroll"), base.headerScroll()),
                 oneOf(asString(m.get("containerWidth"), base.containerWidth()), List.of("narrow", "boxed", "wide", "full"), base.containerWidth()),
                 oneOf(asString(m.get("sectionSpacing"), base.sectionSpacing()), List.of("compact", "normal", "spacious"), base.sectionSpacing()),
                 oneOf(asString(m.get("cardStyle"), base.cardStyle()), List.of("elevated", "bordered", "glass", "spotlight", "flat"), base.cardStyle()),

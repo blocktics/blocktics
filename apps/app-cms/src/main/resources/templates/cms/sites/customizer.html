@@ -218,27 +218,70 @@
                     Encabezado
                 </summary>
                 <div class="p-4 space-y-3">
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Botón destacado (texto)</label>
-                            <input type="text" id="f-headerCtaLabel" th:value="${siteTheme.headerCtaLabel}" placeholder="Agendar cita"
-                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                    <input type="hidden" id="f-headerLayout" th:value="${siteTheme.headerLayout}"/>
+                    <input type="hidden" id="f-headerScroll" th:value="${siteTheme.headerScroll}"/>
+                    <input type="hidden" id="f-headerSticky" th:value="${siteTheme.headerSticky}"/>
+                    <fieldset>
+                        <legend class="block text-[11px] font-semibold text-slate-600 mb-1">Forma</legend>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="relative block cursor-pointer">
+                                <input type="radio" name="headerLayout" value="split-cta" th:checked="${siteTheme.headerLayout == 'split-cta'}" class="peer sr-only"/>
+                                <span class="block h-full p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 peer-checked:border-indigo-500 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700">
+                                    <svg viewBox="0 0 120 58" class="w-full rounded bg-slate-200" aria-hidden="true"><rect width="120" height="16" fill="#fff"/><rect x="6" y="5" width="12" height="6" rx="2" fill="#4f46e5"/><rect x="42" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="55" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="68" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="99" y="4.5" width="15" height="7" rx="3" fill="#4f46e5"/><rect x="8" y="28" width="60" height="5" rx="2" fill="#94a3b8"/><rect x="8" y="37" width="42" height="4" rx="2" fill="#cbd5e1"/></svg>
+                                    <span class="block mt-1.5 px-0.5 text-[11px] leading-tight font-semibold text-slate-700">Barra completa, menú al centro</span>
+                                </span>
+                            </label>
+                            <label class="relative block cursor-pointer">
+                                <input type="radio" name="headerLayout" value="classic" th:checked="${siteTheme.headerLayout == 'classic'}" class="peer sr-only"/>
+                                <span class="block h-full p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 peer-checked:border-indigo-500 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700">
+                                    <svg viewBox="0 0 120 58" class="w-full rounded bg-slate-200" aria-hidden="true"><rect width="120" height="16" fill="#fff"/><rect x="6" y="5" width="12" height="6" rx="2" fill="#4f46e5"/><rect x="60" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="73" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="86" y="6.5" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="99" y="4.5" width="15" height="7" rx="3" fill="#4f46e5"/><rect x="8" y="28" width="60" height="5" rx="2" fill="#94a3b8"/><rect x="8" y="37" width="42" height="4" rx="2" fill="#cbd5e1"/></svg>
+                                    <span class="block mt-1.5 px-0.5 text-[11px] leading-tight font-semibold text-slate-700">Barra completa, menú a la derecha</span>
+                                </span>
+                            </label>
+                            <label class="relative block cursor-pointer">
+                                <input type="radio" name="headerLayout" value="floating" th:checked="${siteTheme.headerLayout == 'floating'}" class="peer sr-only"/>
+                                <span class="block h-full p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 peer-checked:border-indigo-500 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700">
+                                    <svg viewBox="0 0 120 58" class="w-full rounded bg-slate-200" aria-hidden="true"><rect x="8" y="5" width="104" height="15" rx="7.5" fill="#fff"/><rect x="15" y="9.5" width="12" height="6" rx="2" fill="#4f46e5"/><rect x="42" y="11" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="55" y="11" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="68" y="11" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="92" y="9" width="15" height="7" rx="3" fill="#4f46e5"/><rect x="8" y="28" width="60" height="5" rx="2" fill="#94a3b8"/><rect x="8" y="37" width="42" height="4" rx="2" fill="#cbd5e1"/></svg>
+                                    <span class="block mt-1.5 px-0.5 text-[11px] leading-tight font-semibold text-slate-700">Flotante</span>
+                                </span>
+                            </label>
+                            <label class="relative block cursor-pointer">
+                                <input type="radio" name="headerLayout" value="centered" th:checked="${siteTheme.headerLayout == 'centered'}" class="peer sr-only"/>
+                                <span class="block h-full p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 peer-checked:border-indigo-500 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700">
+                                    <svg viewBox="0 0 120 58" class="w-full rounded bg-slate-200" aria-hidden="true"><rect width="120" height="23" fill="#fff"/><rect x="54" y="4" width="12" height="6" rx="2" fill="#4f46e5"/><rect x="42" y="15" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="55" y="15" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="68" y="15" width="9" height="3" rx="1.5" fill="#64748b"/><rect x="8" y="31" width="60" height="5" rx="2" fill="#94a3b8"/><rect x="8" y="40" width="42" height="4" rx="2" fill="#cbd5e1"/></svg>
+                                    <span class="block mt-1.5 px-0.5 text-[11px] leading-tight font-semibold text-slate-700">Logo arriba, menú debajo</span>
+                                </span>
+                            </label>
+                            <label class="relative block cursor-pointer">
+                                <input type="radio" name="headerLayout" value="sidebar-left" th:checked="${siteTheme.headerLayout == 'sidebar-left'}" class="peer sr-only"/>
+                                <span class="block h-full p-1.5 rounded-lg border border-slate-200 hover:border-indigo-400 peer-checked:border-indigo-500 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:bg-indigo-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700">
+                                    <svg viewBox="0 0 120 58" class="w-full rounded bg-slate-200" aria-hidden="true"><rect width="32" height="58" fill="#fff"/><rect x="6" y="6" width="12" height="6" rx="2" fill="#4f46e5"/><rect x="6" y="19" width="18" height="3" rx="1.5" fill="#64748b"/><rect x="6" y="27" width="18" height="3" rx="1.5" fill="#64748b"/><rect x="6" y="35" width="18" height="3" rx="1.5" fill="#64748b"/><rect x="42" y="10" width="60" height="5" rx="2" fill="#94a3b8"/><rect x="42" y="19" width="42" height="4" rx="2" fill="#cbd5e1"/></svg>
+                                    <span class="block mt-1.5 px-0.5 text-[11px] leading-tight font-semibold text-slate-700">Menú lateral</span>
+                                </span>
+                            </label>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Enlace del botón</label>
-                            <input type="text" id="f-headerCtaUrl" th:value="${siteTheme.headerCtaUrl}" placeholder="/public/sitio/contacto"
-                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                    </fieldset>
+                    <fieldset id="header-scroll-box">
+                        <legend class="block text-[11px] font-semibold text-slate-600 mb-1">Al bajar por la página</legend>
+                        <div class="border border-slate-200 rounded-lg divide-y divide-slate-100 overflow-hidden">
+                            <label class="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50 has-[:checked]:bg-indigo-50">
+                                <input type="radio" name="headerOnScroll" value="full" class="mt-0.5 border-slate-300 text-indigo-600"/>
+                                <span class="text-xs text-slate-800"><span class="font-semibold">Se queda igual</span><span class="block text-[11px] text-slate-500">Siempre a la vista, con el mismo tamaño.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50 has-[:checked]:bg-indigo-50" data-only-floating>
+                                <input type="radio" name="headerOnScroll" value="compact" class="mt-0.5 border-slate-300 text-indigo-600"/>
+                                <span class="text-xs text-slate-800"><span class="font-semibold">Se compacta</span><span class="block text-[11px] text-slate-500">Más baja, con el menú a la vista.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50 has-[:checked]:bg-indigo-50" data-only-floating>
+                                <input type="radio" name="headerOnScroll" value="logo" class="mt-0.5 border-slate-300 text-indigo-600"/>
+                                <span class="text-xs text-slate-800"><span class="font-semibold">Solo el logo</span><span class="block text-[11px] text-slate-500">El menú vuelve al subir o al pasar el cursor. En móvil queda el botón de menú.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50 has-[:checked]:bg-indigo-50">
+                                <input type="radio" name="headerOnScroll" value="away" class="mt-0.5 border-slate-300 text-indigo-600"/>
+                                <span class="text-xs text-slate-800"><span class="font-semibold">Se va con la página</span><span class="block text-[11px] text-slate-500">Para verla hay que volver arriba.</span></span>
+                            </label>
                         </div>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Distribución de Cabecera</label>
-                        <select id="f-headerLayout" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-                            <option value="classic" th:selected="${siteTheme.headerLayout == 'classic'}">Clásica (Logo izq. · Menú der.)</option>
-                            <option value="split-cta" th:selected="${siteTheme.headerLayout == 'split-cta'}">Split SaaS (Logo izq. · Menú centro · CTA der.)</option>
-                            <option value="centered" th:selected="${siteTheme.headerLayout == 'centered'}">Editorial Centrada (Logo arriba · Menú centro)</option>
-                            <option value="sidebar-left" th:selected="${siteTheme.headerLayout == 'sidebar-left'}">Navegación Lateral Fija (Izquierda)</option>
-                        </select>
-                    </div>
+                    </fieldset>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Estilo</label>
@@ -258,10 +301,18 @@
                             </select>
                         </div>
                     </div>
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-700">
-                        <input type="checkbox" id="f-headerSticky" th:checked="${siteTheme.headerSticky}" class="rounded border-slate-300 text-indigo-600"/>
-                        <span>Cabecera fija al hacer scroll (Sticky)</span>
-                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Botón destacado (texto)</label>
+                            <input type="text" id="f-headerCtaLabel" th:value="${siteTheme.headerCtaLabel}" placeholder="Agendar cita"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Enlace del botón</label>
+                            <input type="text" id="f-headerCtaUrl" th:value="${siteTheme.headerCtaUrl}" placeholder="/public/sitio/contacto"
+                                   class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                        </div>
+                    </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Botón secundario (texto)</label>
@@ -480,6 +531,7 @@
                 if (btn.dataset.dcard) document.getElementById('f-darkCardColor').value = btn.dataset.dcard;
                 if (btn.dataset.dtext) document.getElementById('f-darkTextColor').value = btn.dataset.dtext;
                 syncBackgroundUi();
+                syncHeaderUi();
                 saveAndReload();
             });
         });
@@ -554,6 +606,39 @@
             });
         });
 
+        // Encabezado: «Al bajar» reúne headerSticky y headerScroll. Compactarse o dejar solo el logo es propio de la forma flotante
+        const headerLayoutInput = document.getElementById('f-headerLayout');
+        const headerStickyInput = document.getElementById('f-headerSticky');
+        const headerScrollInput = document.getElementById('f-headerScroll');
+        let showScrollEffect = false;
+
+        function syncHeaderUi() {
+            const floating = headerLayoutInput.value === 'floating';
+            const onScroll = headerStickyInput.value !== 'true' ? 'away' : (floating ? headerScrollInput.value : 'full');
+            document.querySelectorAll('input[name="headerLayout"]').forEach(r => { r.checked = r.value === headerLayoutInput.value; });
+            document.querySelectorAll('input[name="headerOnScroll"]').forEach(r => { r.checked = r.value === onScroll; });
+            document.querySelectorAll('[data-only-floating]').forEach(el => { el.classList.toggle('hidden', !floating); });
+            document.getElementById('header-scroll-box').classList.toggle('hidden', headerLayoutInput.value === 'sidebar-left');
+        }
+
+        document.querySelectorAll('input[name="headerLayout"]').forEach(r => {
+            r.addEventListener('change', () => { headerLayoutInput.value = r.value; syncHeaderUi(); });
+        });
+        document.querySelectorAll('input[name="headerOnScroll"]').forEach(r => {
+            r.addEventListener('change', () => {
+                headerStickyInput.value = String(r.value !== 'away');
+                if (r.value !== 'away' && headerLayoutInput.value === 'floating') headerScrollInput.value = r.value;
+                showScrollEffect = true;
+            });
+        });
+        // Tras elegir qué pasa al bajar, la vista previa baja un poco para mostrarlo
+        previewFrame.addEventListener('load', () => {
+            if (!showScrollEffect) return;
+            showScrollEffect = false;
+            setTimeout(() => previewFrame.contentWindow.scrollTo({ top: 420, behavior: 'smooth' }), 400);
+        });
+        syncHeaderUi();
+
         // Auto-preview al cambiar cualquier control del panel izquierdo
         document.querySelectorAll('aside input, aside select').forEach(el => {
             el.addEventListener('change', scheduleAutoPreview);
@@ -580,7 +665,8 @@
                 headerLayout: document.getElementById('f-headerLayout').value,
                 headerStyle: document.getElementById('f-headerStyle').value,
                 headerHeight: document.getElementById('f-headerHeight').value,
-                headerSticky: document.getElementById('f-headerSticky').checked,
+                headerSticky: document.getElementById('f-headerSticky').value === 'true',
+                headerScroll: document.getElementById('f-headerScroll').value,
                 headerSecondaryCtaLabel: document.getElementById('f-headerSecondaryCtaLabel').value,
                 headerSecondaryCtaUrl: document.getElementById('f-headerSecondaryCtaUrl').value,
                 showLocaleSwitcher: document.getElementById('f-showLocaleSwitcher').checked,

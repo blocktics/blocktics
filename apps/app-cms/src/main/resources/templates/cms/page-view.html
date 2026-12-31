@@ -102,6 +102,34 @@
         /* Navegación que no cabe: se colapsa en el menú desplegable (ver bt-nav-fit en el pie del documento) */
         .bt-site-header.bt-nav-collapsed .bt-header-nav { visibility: hidden; position: absolute; pointer-events: none; }
         .bt-site-header.bt-nav-collapsed .bt-nav-menu { display: block !important; }
+        /*
+         * Cabecera flotante (theme.headerLayout = floating): al bajar, la cápsula se compacta o deja solo el logo
+         * (theme.headerScroll), pero el espacio que ocupa la cabecera no cambia, para que la página no salte.
+         * Los enlaces a secciones dejan sitio a la cápsula.
+         */
+        .bt-header-floating { padding: 0.75rem 1rem; pointer-events: none; }
+        .bt-header-bar { --bt-bar-h: 4rem; min-height: var(--bt-bar-h); max-width: min(74rem, 100%); border-radius: 9999px; pointer-events: auto;
+            box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.18); transition: min-height 0.25s, margin-bottom 0.25s, max-width 0.3s, box-shadow 0.25s; }
+        .bt-header-bar[data-height="compact"] { --bt-bar-h: 3.5rem; }
+        .bt-header-bar[data-height="tall"] { --bt-bar-h: 5rem; }
+        .bt-header-floating.bt-header-scrolled .bt-header-bar { min-height: calc(var(--bt-bar-h) - 0.625rem); margin-bottom: 0.625rem;
+            box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.28); }
+        html:has(.bt-header-floating.sticky) :target { scroll-margin-top: 6.5rem; }
+        /* Solo el logo: el menú vuelve al subir, con el cursor o con el teclado. Sin cursor queda además el botón de menú */
+        .bt-header-logo .bt-header-bar { max-width: var(--bt-logo-w, 12rem); }
+        .bt-header-logo :is(.bt-header-nav, .bt-header-actions > :not(.bt-nav-menu)) { opacity: 0; position: absolute; pointer-events: none; }
+        @media (hover: none) { .bt-header-logo .bt-nav-menu { display: block !important; } }
+        /* Al volver, los enlaces esperan a que la cápsula se abra: así un clic en el logo no cae en otro enlace */
+        .bt-header-reopened :is(.bt-header-nav, .bt-header-actions > :not(.bt-nav-menu)) { animation: btHeaderIn 0.4s; }
+        @keyframes btHeaderIn { 0%, 55% { opacity: 0; pointer-events: none; } 100% { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            .bt-header-bar { transition: none; }
+            .bt-header-reopened :is(.bt-header-nav, .bt-header-actions > *) { animation: none; }
+        }
+        /* Quien edita tiene su barra fija arriba: la cabecera queda debajo de ella, no tapada */
+        .bt-site-header.sticky { top: var(--control-bar-height, 0px); }
+        /* Submenú cerrado con Escape mientras el foco o el cursor siguen encima */
+        .bt-submenu-closed > .bt-submenu { visibility: hidden !important; opacity: 0 !important; }
         .bt-dropdown > summary { list-style: none; cursor: pointer; }
         .bt-dropdown > summary::-webkit-details-marker { display: none; }
         /*
@@ -873,11 +901,14 @@
 
     <!-- Encabezado / Barra de Navegación Dinámica según SiteThemeConfig (se oculta si la página ya usa el widget site-nav o modo sidebar-left) -->
     <header th:if="${!privateApp and !hasNavWidget and (siteTheme == null or siteTheme.headerLayout != 'sidebar-left')}"
+            th:with="headerFloating=${siteTheme != null and siteTheme.headerLayout == 'floating'},
+                     headerTone=${siteTheme != null and siteTheme.headerStyle == 'dark' ? 'bg-slate-950 text-white border-slate-800' :
+                                 (siteTheme != null and siteTheme.headerStyle == 'brand' ? 'bg-brand-600 text-white border-brand-700' :
+                                 (siteTheme != null and siteTheme.headerStyle == 'solid' ? 'bg-white text-slate-900 border-slate-200' :
+                                  'bg-white/85 backdrop-blur-md text-slate-900 border-slate-200/80'))}"
             th:classappend="${(siteTheme == null or siteTheme.headerSticky ? 'sticky top-0 z-40 ' : 'relative z-40 ') +
-                             (siteTheme != null and siteTheme.headerStyle == 'dark' ? 'bg-slate-950 text-white border-b border-slate-800' :
-                             (siteTheme != null and siteTheme.headerStyle == 'brand' ? 'bg-brand-600 text-white border-b border-brand-700' :
-                             (siteTheme != null and siteTheme.headerStyle == 'solid' ? 'bg-white text-slate-900 border-b border-slate-200' :
-                              'bg-white/85 backdrop-blur-md text-slate-900 border-b border-slate-200/80')))}"
+                             (headerFloating ? 'bt-header-floating' : 'border-b ' + headerTone)}"
+            th:attr="data-scroll=${headerFloating and siteTheme.headerSticky ? siteTheme.headerScroll : null}"
             class="bt-chrome bt-site-header transition-all duration-200">
 
         <!-- Variante CENTERED (Editorial / Boutique) -->
@@ -907,10 +938,12 @@
             </div>
         </div>
 
-        <!-- Variantes CLASSIC y SPLIT-CTA -->
+        <!-- Variantes CLASSIC, SPLIT-CTA y FLOATING (en esta última el color va en la cápsula, no en la cabecera) -->
         <div th:unless="${siteTheme != null and siteTheme.headerLayout == 'centered'}"
-             th:classappend="${(siteTheme != null ? siteTheme.containerMaxWidthClass() : 'max-w-6xl') + ' ' + (siteTheme != null ? siteTheme.headerHeightClass() : 'min-h-16 py-3')}"
-             class="mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+             th:attr="data-height=${headerFloating ? siteTheme.headerHeight : null}"
+             th:classappend="${headerFloating ? 'bt-header-bar border pl-5 pr-3 ' + headerTone :
+                              'px-4 sm:px-6 lg:px-8 ' + (siteTheme != null ? siteTheme.containerMaxWidthClass() + ' ' + siteTheme.headerHeightClass() : 'max-w-6xl min-h-16 py-3')}"
+             class="mx-auto flex items-center justify-between gap-4">
             <a th:href="${pageBasePath != null ? pageBasePath : '/public/' + siteCode}"
                class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight hover:opacity-90 transition-opacity shrink-0">
                 <img th:if="${siteTheme != null and !#strings.isEmpty(siteTheme.logoUrl)}"
@@ -938,7 +971,7 @@
                         </svg>
                     </a>
                     <div th:if="${node['hasChildren'] == true}"
-                         class="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 absolute left-0 top-full pt-2 w-56 z-50">
+                         class="bt-submenu invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-0 top-full pt-2 w-56 z-50">
                         <div class="bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200/90 p-1.5 space-y-0.5">
                             <a th:each="child : ${node['children']}"
                                th:href="${child['url']}"
@@ -950,7 +983,7 @@
                 </div>
             </nav>
 
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div class="bt-header-actions flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <details th:replace="~{cms/fragments/site-header :: localeSwitcher}"></details>
                 <button th:replace="~{cms/fragments/site-header :: schemeToggle}"></button>
                 <th:block th:replace="~{cms/fragments/site-header :: ctas}"></th:block>
@@ -3458,9 +3491,57 @@
             });
             // Si los enlaces no caben en la barra, pasan al menú desplegable
             var header = document.querySelector('.bt-site-header');
+            var refit = null;
+            // Cabecera flotante al bajar: se compacta (compact) o deja solo el logo (logo)
+            if (header && /^(compact|logo)$/.test(header.dataset.scroll || '')) {
+                var bar = header.querySelector('.bt-header-bar');
+                var logo = bar.querySelector('a');
+                var menu = bar.querySelector('.bt-nav-menu');
+                var mouse = window.matchMedia('(hover: hover)');
+                var last = window.scrollY, goingUp = false;
+                var onScroll = function () {
+                    var y = Math.max(0, window.scrollY);
+                    if (Math.abs(y - last) > 4) { goingUp = y < last; last = y; }
+                    header.classList.toggle('bt-header-scrolled', y > 24);
+                    if (header.dataset.scroll !== 'logo') return;
+                    var inUse = (mouse.matches && bar.matches(':hover')) || bar.querySelector(':focus-visible, details[open]');
+                    var only = y > 24 && !goingUp && !inUse;
+                    if (only === header.classList.contains('bt-header-logo')) return;
+                    if (only) {
+                        var withMenu = menu && (!mouse.matches || getComputedStyle(menu).display !== 'none');
+                        bar.style.setProperty('--bt-logo-w', (logo.offsetWidth + (withMenu ? 88 : 42)) + 'px');
+                    }
+                    header.classList.toggle('bt-header-logo', only);
+                    header.classList.toggle('bt-header-reopened', !only);
+                    if (!only && refit) setTimeout(refit, 350);
+                };
+                window.addEventListener('scroll', onScroll, { passive: true });
+                ['mouseenter', 'mouseleave', 'focusin'].forEach(function (type) { bar.addEventListener(type, onScroll); });
+                bar.addEventListener('focusout', function () { setTimeout(onScroll); });
+                bar.addEventListener('toggle', onScroll, true);
+                onScroll();
+            }
             var nav = header && header.querySelector('.bt-header-nav');
             if (!nav) return;
+            // Escape cierra el submenú abierto; vuelve a abrirse al salir y entrar de nuevo
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                nav.querySelectorAll('.group:hover, .group:focus-within').forEach(function (g) {
+                    var submenu = g.querySelector('.bt-submenu');
+                    if (!submenu) return;
+                    if (submenu.contains(document.activeElement)) g.querySelector('a').focus();
+                    g.classList.add('bt-submenu-closed');
+                });
+            });
+            nav.querySelectorAll('.group').forEach(function (g) {
+                var reopen = function () { g.classList.remove('bt-submenu-closed'); };
+                g.addEventListener('mouseleave', reopen);
+                g.addEventListener('focusout', function (e) { if (!g.contains(e.relatedTarget)) reopen(); });
+            });
             function fit() {
+                // Con solo el logo a la vista no hay qué medir: se mide al volver a abrirse
+                if (header.classList.contains('bt-header-logo')) { refit = fit; return; }
+                refit = null;
                 header.classList.remove('bt-nav-collapsed');
                 if (getComputedStyle(nav).display === 'none') return;
                 if (nav.scrollWidth > nav.clientWidth + 1) header.classList.add('bt-nav-collapsed');
