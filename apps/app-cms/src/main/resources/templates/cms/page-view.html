@@ -380,7 +380,7 @@
     <!-- SortableJS para drag & drop en vivo (solo para administradores) -->
     <script th:if="${canEdit}" src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <!-- Alpine.js para el panel lateral de administración y widgets interactivos (ej. menú móvil, modales Micro-App) -->
-    <script th:if="${(showAdminPanel == true) or (hasAnyWidgets == true) or (privateApp == true)}" defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script th:if="${(showAdminPanel == true) or (hasAnyWidgets == true) or (privateApp == true) or (canEdit == true)}" defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <!-- HTMX para flujos inline y Micro-Apps sobre Objetos Dinámicos (ADR-0055) -->
     <script th:if="${hasAnyWidgets == true}" src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script th:if="${hasAnyWidgets == true}">
@@ -498,6 +498,14 @@
             opacity: 0 !important;
             overflow: hidden !important;
             pointer-events: none !important;
+        }
+
+        /* Con el editor de contenidos abierto, la página se angosta para que se vea lo que se edita */
+        @media (min-width: 1024px) {
+            body.edit-mode.bt-content-editing #content-drawer {
+                width: 30rem !important;
+                opacity: 1 !important;
+            }
         }
 
         /* Expansión del canvas de la página al abrir el drawer para que quepan todas las columnas fluidamente */
@@ -688,7 +696,8 @@
         }
         /* En columnas angostas se recorta el título, no los botones */
         .card-edit-bar > :first-child { overflow: hidden; }
-        .card-edit-bar .btn-config-widget { white-space: nowrap; }
+        .card-edit-bar .btn-config-widget, .card-edit-bar .bt-content-action { white-space: nowrap; }
+        .content-item.bt-content-active { outline: 3px solid #4f46e5; outline-offset: 3px; border-radius: 0.875rem; }
         body.edit-mode .empty-zone-placeholder {
             display: block !important;
         }
@@ -1237,9 +1246,13 @@
                                 <span th:if="${block.content.siteId == null}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/30 text-indigo-200 shrink-0">✨ Global</span>
                                 <span th:if="${block.content.status != null and block.content.status.name() != 'PUBLISHED'}" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0" th:text="${block.content.status.name() == 'DRAFT' ? 'Borrador' : block.content.status.name()}">Borrador</span>
                             </div>
-                            <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta sección">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                            </button>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button th:if="${canWriteContents}" type="button" class="bt-content-action text-slate-200 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition-colors text-[11px] font-semibold" data-content-action="edit" title="Editar este contenido">✎ Editar</button>
+                                <button type="button" class="bt-content-action text-slate-200 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition-colors text-[11px] font-semibold" data-content-action="pick" title="Mostrar otro contenido aquí">⇄ Cambiar</button>
+                                <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta sección">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Contenido estructurado (plantilla visual propia, sin envoltorio editorial redundante) -->
@@ -1441,7 +1454,7 @@
                 <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg text-[11px] font-semibold">
                     <button type="button" id="drawer-tab-widgets"
                             class="px-2 py-1.5 rounded-md bg-white text-indigo-700 shadow-2xs transition-colors">
-                        Componentes (<span th:text="${availableWidgets != null ? availableWidgets.size() : 0}">6</span>)
+                        Componentes (<span th:text="${(availableWidgets != null ? availableWidgets.size() : 0) + 1}">6</span>)
                     </button>
                     <button type="button" id="drawer-tab-contents"
                             class="px-2 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition-colors">
@@ -1464,6 +1477,15 @@
 
             <!-- Paleta arrastrable de Componentes (Widgets ADT) agrupados por categoría -->
             <div id="drawer-widgets-palette" class="flex-1 overflow-y-auto p-3 space-y-3 bg-slate-50/50">
+                <div class="widget-category-group">
+                    <div class="widget-category-list">
+                        <div class="palette-card bg-white hover:bg-indigo-50/40 border border-indigo-300 hover:border-indigo-500 rounded-xl p-3 shadow-2xs transition-all cursor-grab"
+                             data-type="content" data-title="Visor de contenido" data-category="Contenido">
+                            <h4 class="text-xs font-bold text-slate-900">Visor de contenido</h4>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Arrástralo a la página, elige un contenido de la lista o crea uno nuevo, y edítalo ahí mismo.</p>
+                        </div>
+                    </div>
+                </div>
                 <details th:each="entry : ${availableWidgetsByCategory}" open class="widget-category-group group">
                     <summary class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer select-none list-none transition-colors shadow-2xs">
                         <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -1677,6 +1699,8 @@
             </div>
         </div>
     </div>
+
+    <th:block th:if="${canEdit}"><div th:replace="~{cms/fragments/inline-content-editor :: editor}"></div></th:block>
 
     <!-- Modal de Estilo, Fondo y Disposición de Sección (Edición en Vivo) -->
     <div th:if="${canEdit}" id="section-menu" role="dialog" aria-label="Opciones de la sección"
@@ -1955,6 +1979,8 @@
     <!-- ================================================================= -->
     <script th:if="${canEdit}" th:src="@{/cms/bt-theme-color.js}"></script>
     <script th:if="${canEdit}" th:src="@{/cms/bt-media-picker.js}"></script>
+    <script th:if="${canEdit}" th:src="@{/cms/content-dynamic-form.js}"></script>
+    <script th:if="${canEdit}" th:src="@{/cms/inline-content-editor.js}"></script>
     <script th:if="${canEdit}" th:inline="javascript">
     /*<![CDATA[*/
     document.addEventListener('DOMContentLoaded', function() {
@@ -1962,6 +1988,7 @@
         const csrfToken = /*[[${_csrf != null ? _csrf.token : ''}]]*/ '';
         const csrfHeader = /*[[${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}]]*/ 'X-CSRF-TOKEN';
         const initialEdit = /*[[${initialEditMode}]]*/ false;
+        const canWriteContents = /*[[${canWriteContents}]]*/ false;
         const widgetsCatalog = JSON.parse(/*[[${widgetsJson}]]*/ '[]');
         const displayTemplates = JSON.parse(/*[[${displayTemplatesJson}]]*/ '[]');
         const publishedObjects = JSON.parse(/*[[${publishedObjectsJson}]]*/ '[]');
@@ -3176,6 +3203,13 @@
                 return;
             }
 
+            const id = el.getAttribute('data-id');
+            if (!id) {
+                showEmptyViewer(el);
+                openContentAction('pick', el);
+                return;
+            }
+
             el.classList.add('content-item', 'bg-white', 'rounded-2xl', 'border', 'border-slate-200/80', 'shadow-xs', 'overflow-hidden', 'group');
 
             const img = escapeHtml(el.getAttribute('data-img') || '');
@@ -3183,19 +3217,7 @@
             const status = el.getAttribute('data-status') || 'PUBLISHED';
 
             el.innerHTML = `
-                <div class="card-edit-bar flex items-center justify-between px-4 py-2 bg-slate-900 text-white rounded-t-xl text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <div class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-white p-0.5" title="Arrastrar para mover">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
-                        </div>
-                        <span class="font-semibold text-slate-200 truncate">${title}</span>
-                        ${scope === 'global' ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/30 text-indigo-200 shrink-0">✨ Global</span>' : ''}
-                        ${status !== 'PUBLISHED' ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/30 text-amber-200 shrink-0">${status === 'DRAFT' ? 'Borrador' : escapeHtml(status)}</span>` : ''}
-                    </div>
-                    <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta zona">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
-                </div>
+                ${contentBarHtml({ id, title: el.getAttribute('data-title') || 'Bloque', status, global: scope === 'global' })}
                 ${img ? `<div class="w-full max-h-48 overflow-hidden bg-slate-100"><img src="${img}" class="w-full h-full object-cover"></div>` : ''}
                 <div class="p-6">
                     ${category ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-brand-50 text-brand-700 mb-3 inline-block">${category}</span>` : ''}
@@ -3209,7 +3231,100 @@
             `;
 
             attachRemoveListenerTo(el.querySelector('.btn-remove-content'));
+            openContentAction('draw', el);
         }
+
+        // Visor de contenido: elegir, crear y editar en la página (RULE-CONTENT-009, inline-content-editor.js)
+        const CONTENT_STATUS = { DRAFT: 'Borrador', REVIEW: 'En revisión', APPROVED: 'Aprobado', REJECTED: 'Rechazado', ARCHIVED: 'Archivado' };
+
+        function contentBarHtml(content) {
+            const action = (name, text, title) => `<button type="button" data-content-action="${name}" title="${title}" class="bt-content-action text-slate-200 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition-colors text-[11px] font-semibold">${text}</button>`;
+            const badge = (text, color) => `<span class="px-1.5 py-0.5 rounded text-[9px] font-semibold ${color} shrink-0">${escapeHtml(text)}</span>`;
+            return `
+                <div class="card-edit-bar flex items-center justify-between px-4 py-2 bg-slate-900 text-white rounded-t-xl text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-white p-0.5" title="Arrastrar para mover">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
+                        </div>
+                        <span class="font-semibold text-slate-200 truncate">${escapeHtml(content.title)}</span>
+                        ${content.windowLabel ? badge(content.windowLabel, 'bg-amber-500/30 text-amber-200') : ''}
+                        ${content.global ? badge('✨ Global', 'bg-indigo-500/30 text-indigo-200') : ''}
+                        ${content.status && content.status !== 'PUBLISHED' ? badge(CONTENT_STATUS[content.status] || content.status, 'bg-amber-500/30 text-amber-200') : ''}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        ${content.id && canWriteContents ? action('edit', '✎ Editar', 'Editar este contenido') : ''}
+                        ${content.id ? action('pick', '⇄ Cambiar', 'Mostrar otro contenido aquí') : ''}
+                        <button type="button" class="btn-remove-content text-slate-400 hover:text-red-400 p-1 rounded hover:bg-slate-800 transition-colors" title="Quitar de esta sección">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>`;
+        }
+
+        function showEmptyViewer(el) {
+            el.className = 'content-item bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden group';
+            el.innerHTML = `${contentBarHtml({ title: 'Visor de contenido' })}
+                <div class="p-6 text-center">
+                    <p class="text-sm text-slate-600 mb-3">Este visor todavía no tiene contenido.</p>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button type="button" data-content-action="pick" class="px-3 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Elegir contenido</button>
+                        ${canWriteContents ? '<button type="button" data-content-action="create" class="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg">Crear uno nuevo</button>' : ''}
+                    </div>
+                </div>`;
+            attachRemoveListenerTo(el.querySelector('.btn-remove-content'));
+        }
+
+        /** content.html llega saneado del servidor, igual que al cargar la página. */
+        function drawContent(el, content) {
+            const section = el.closest('.bt-section');
+            const chrome = section ? section.getAttribute('data-card-chrome') : '';
+            const transparent = chrome === 'transparent' || (content.structured && chrome !== 'card');
+            el.className = 'content-item overflow-hidden group transition-shadow '
+                + (transparent ? 'bt-chrome-transparent' : 'bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md')
+                + (content.outOfWindow ? ' bt-out-of-window' : '');
+            el.setAttribute('data-type', 'content');
+            el.setAttribute('data-id', content.id);
+            el.setAttribute('data-title', content.title || '');
+            el.setAttribute('data-category', content.category || '');
+            el.innerHTML = contentBarHtml(content) + (content.structured
+                ? `<div class="bt-structured-content">${content.html}</div>`
+                : `<div class="bt-content-body p-6 sm:p-8"><h2 class="bt-content-title text-2xl sm:text-3xl font-bold text-slate-900 mb-4">${escapeHtml(content.title)}</h2>
+                   <div class="prose prose-slate prose-lg max-w-none text-slate-800 leading-relaxed overflow-x-auto">${content.html}</div></div>`);
+            attachRemoveListenerTo(el.querySelector('.btn-remove-content'));
+        }
+
+        function openContentAction(action, card) {
+            document.querySelectorAll('.bt-content-active').forEach(el => el.classList.remove('bt-content-active'));
+            if (action === 'edit') {
+                card.classList.add('bt-content-active');
+                card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+            window.dispatchEvent(new CustomEvent('bt-content-' + action, { detail: { card, id: card.getAttribute('data-id') } }));
+        }
+
+        if (sectionsContainer) {
+            sectionsContainer.addEventListener('click', e => {
+                const btn = e.target.closest('[data-content-action]');
+                const card = btn && btn.closest('.content-item');
+                if (card) openContentAction(btn.getAttribute('data-content-action'), card);
+            });
+        }
+        window.addEventListener('bt-content-ready', e => {
+            const { card, content, message } = e.detail;
+            // El mismo contenido puede estar varias veces en la página
+            const cards = new Set(sectionsContainer.querySelectorAll('.content-item[data-id="' + CSS.escape(content.id) + '"]'));
+            if (card && card.isConnected) cards.add(card);
+            cards.forEach(el => drawContent(el, content));
+            const inDrawer = drawerPalette && drawerPalette.querySelector('.palette-card[data-id="' + CSS.escape(content.id) + '"]');
+            if (inDrawer) {
+                inDrawer.setAttribute('data-title', content.title || '');
+                inDrawer.setAttribute('data-status', content.status);
+                const heading = inDrawer.querySelector('h4');
+                if (heading) heading.textContent = content.title || '';
+            }
+            updateEmptyPlaceholders();
+            if (message) showToast(message, 'success');
+        });
 
         function attachRemoveListeners() {
             document.querySelectorAll('.btn-remove-content').forEach(btn => {
@@ -3298,6 +3413,12 @@
         // Guardar distribución completa de la página
         if (btnSaveLayout) {
             btnSaveLayout.addEventListener('click', async function() {
+                const emptyViewer = sectionsContainer && sectionsContainer.querySelector('.content-item[data-type="content"]:not([data-id])');
+                if (emptyViewer) {
+                    emptyViewer.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    showToast('Hay un visor sin contenido: elige uno o quítalo antes de guardar', 'error');
+                    return;
+                }
                 btnSaveLayout.disabled = true;
                 const originalHtml = btnSaveLayout.innerHTML;
                 btnSaveLayout.innerHTML = `
@@ -3409,6 +3530,7 @@
             return result;
         }
 
+        let toastTimer = 0;
         function showToast(msg, type = 'success') {
             let toast = document.getElementById('live-builder-toast');
             if (!toast) {
@@ -3420,9 +3542,9 @@
                 type === 'success' ? 'bg-slate-900 border border-emerald-500/50 text-emerald-300' : 'bg-red-600 text-white'
             }`;
             toast.textContent = msg;
-            setTimeout(() => {
-                if (toast) toast.remove();
-            }, 3500);
+            // Un aviso nuevo reutiliza el elemento: el temporizador del anterior no debe quitarlo antes de tiempo
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.remove(), 3500);
         }
 
         // Configurar estado inicial

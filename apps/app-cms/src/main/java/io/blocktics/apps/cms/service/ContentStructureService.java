@@ -4,6 +4,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import io.blocktics.apps.cms.domain.ContentStructure;
 import io.blocktics.apps.cms.domain.ContentTemplate;
+import io.blocktics.apps.cms.dto.ContentDto;
 import io.blocktics.apps.cms.repository.ContentRepository;
 import io.blocktics.apps.cms.repository.ContentStructureRepository;
 import io.blocktics.apps.cms.repository.ContentTemplateRepository;
@@ -542,6 +543,25 @@ public class ContentStructureService {
             .replaceAll("[^a-z0-9]+", "-")
             .replaceAll("^-+|-+$", "");
         return clean.isEmpty() ? "estructura-" + UUID.randomUUID().toString().substring(0, 6) : clean;
+    }
+
+    /**
+     * Prepara para editar un contenido anterior a las estructuras: le asigna «Contenido Básico» y pasa a sus campos el
+     * título, el resumen y el cuerpo. No guarda el contenido.
+     */
+    public ContentDto withStructure(ContentDto content) {
+        if (content.getStructureId() != null) return content;
+        DefaultStructurePair basic = ensureDefaultStructureAndTemplate();
+        content.setStructureId(basic.structure().getId());
+        content.setTemplateId(basic.template().getId());
+        if (content.getData() == null || content.getData().isEmpty()) {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("titulo", content.getTitle() != null ? content.getTitle() : "");
+            data.put("descripcion", content.getExcerpt() != null ? content.getExcerpt() : "");
+            data.put("contenido_html", content.getBody() != null ? content.getBody() : "");
+            content.setData(data);
+        }
+        return content;
     }
 
     public DefaultStructurePair ensureDefaultStructureAndTemplate() {

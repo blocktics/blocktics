@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Elegir, crear y editar contenidos sin salir de la página (RULE-CONTENT-009). Lógica: static/cms/inline-content-editor.js -->
+<div th:fragment="editor" x-data="inlineContentEditor($el.dataset)" x-cloak class="text-slate-800"
+     th:attr="data-site-id=${site.id}, data-locale=${activeLocale}, data-can-write=${canWriteContents}, data-can-publish=${canPublishContents}"
+     x-effect="document.body.classList.toggle('bt-content-editing', editing)"
+     @bt-content-pick.window="openPicker($event.detail.card)"
+     @bt-content-create.window="openCreate($event.detail.card)"
+     @bt-content-edit.window="openEdit($event.detail.card, $event.detail.id)"
+     @bt-content-draw.window="draw($event.detail.card, $event.detail.id)"
+     @keydown.escape.window.capture="closeWithEscape()"
+     @beforeunload.window="if (dirty) $event.preventDefault()">
+
+    <!-- Listado para elegir el contenido del visor -->
+    <div x-show="picking" role="dialog" aria-modal="true" aria-labelledby="ice-picker-title"
+         class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4" @click.self="picking = false">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl h-[80vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <h2 id="ice-picker-title" class="text-base font-bold">Elegir contenido</h2>
+                <div class="flex items-center gap-2">
+                    <button type="button" x-show="canWrite" @click="openCreate(card)"
+                            class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">+ Nuevo contenido</button>
+                    <button type="button" @click="picking = false" aria-label="Cerrar" class="p-1.5 text-slate-500 hover:text-slate-900">✕</button>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-b border-slate-100 grid sm:grid-cols-2 gap-2">
+                <input type="search" x-ref="search" x-model="query" aria-label="Buscar contenido" placeholder="Buscar por título, resumen o categoría"
+                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <select x-model="structureFilter" aria-label="Filtrar por estructura"
+                        class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                    <option value="">Todas las estructuras</option>
+                    <template x-for="name in structureNames" :key="name"><option :value="name" x-text="name"></option></template>
+                </select>
+            </div>
+            <div class="flex-1 overflow-y-auto p-3">
+                <p x-show="loading" class="py-10 text-center text-sm text-slate-500">Cargando…</p>
+                <p x-show="error" role="alert" class="m-2 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700" x-text="error"></p>
+                <p x-show="!loading && !error && !visibleItems.length" class="py-10 text-center text-sm text-slate-500">No hay contenidos que coincidan.</p>
+                <ul class="space-y-1.5">
+                    <template x-for="item in visibleItems" :key="item.id">
+                        <li>
+                            <button type="button" @click="pick(item)" :disabled="loading"
+                                    :aria-current="item.id === currentId ? 'true' : null"
+                                    :class="item.id === currentId ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:border-indigo-400 hover:bg-slate-50'"
+                                    class="w-full text-left px-4 py-3 rounded-xl border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <span class="flex items-center gap-2">
+                                    <span class="font-semibold text-sm truncate" x-text="item.title"></span>
+                                    <span x-show="item.id === currentId" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 text-white shrink-0">Actual</span>
+                                    <span x-show="item.status !== 'PUBLISHED'" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 shrink-0" x-text="statusLabel(item.status)"></span>
+                                    <span x-show="item.global" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-100 text-indigo-700 shrink-0">Global</span>
+                                </span>
+                                <span class="block mt-0.5 text-xs text-slate-500 truncate" x-text="[item.structure, item.category, item.excerpt].filter(Boolean).join(' · ')"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editor: panel lateral para seguir viendo la página -->
+    <aside x-show="editing" x-ref="panel" role="dialog" aria-labelledby="ice-editor-title"
+           class="[&_label_code]:hidden fixed inset-y-0 right-0 z-[65] w-full sm:w-[30rem] bg-white border-l border-slate-200 shadow-2xl flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h2 id="ice-editor-title" class="text-base font-bold truncate" x-text="id ? 'Editar contenido' : 'Nuevo contenido'"></h2>
+                <p x-show="structure" class="text-xs text-slate-500 truncate" x-text="structure ? structure.name : ''"></p>
+            </div>
+            <button type="button" @click="closeEditor()" aria-label="Cerrar editor" class="p-1.5 text-slate-500 hover:text-slate-900">✕</button>
+        </div>
+
+        <form class="flex-1 min-h-0 flex flex-col" @submit.prevent="save($event.submitter && $event.submitter.value === 'publish')"
+              @input="dirty = true" @change="dirty = true">
+            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+                <p x-show="loading" class="py-10 text-center text-sm text-slate-500">Cargando…</p>
+
+                <p x-show="pages.length > 1 || global" class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    <span x-show="global">Contenido global: se comparte entre todos los sitios.</span>
+                    <span x-show="pages.length > 1" x-text="'Aparece en ' + pages.length + ' páginas (' + pages.slice(0, 5).join(', ') + (pages.length > 5 ? '…' : '') + '). Los cambios se verán en todas.'"></span>
+                </p>
+
+                <!-- Nuevo: primero la estructura -->
+                <div x-show="!id && !loading">
+                    <label for="ice-structure" class="block text-sm font-medium text-gray-700 mb-1">Estructura</label>
+                    <select id="ice-structure" x-model="structureId" @change="chooseStructure()"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <option value="">— Elige una estructura —</option>
+                        <template x-for="s in structures" :key="s.id"><option :value="s.id" x-text="s.name"></option></template>
+                    </select>
+                    <p x-show="structure && structure.description" class="mt-1 text-xs text-slate-500" x-text="structure ? structure.description : ''"></p>
+                </div>
+
+                <div x-show="languages.length">
+                    <label for="ice-language" class="block text-sm font-medium text-gray-700 mb-1">Idioma</label>
+                    <select id="ice-language" @change.stop="changeLanguage($event.target)" @input.stop
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <template x-for="l in languages" :key="l.code"><option :value="l.code" :selected="l.code === locale" x-text="l.label"></option></template>
+                    </select>
+                    <p x-show="locale" class="mt-1 text-xs text-slate-500">Los campos vacíos o sin cambios muestran el texto del idioma del sitio.</p>
+                </div>
+
+                <template x-if="structure && !loading">
+                    <div class="space-y-5">
+                        <div>
+                            <label for="ice-title" class="block text-sm font-medium text-gray-700 mb-1">Título <span class="text-red-500">*</span></label>
+                            <input id="ice-title" type="text" required x-model="title" :maxlength="locale ? 255 : 500"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <th:block th:replace="~{cms/fragments/structure-fields :: fields}"></th:block>
+
+                        <details class="rounded-xl border border-slate-200 px-4 py-3">
+                            <summary class="cursor-pointer text-sm font-medium text-gray-700">Más opciones</summary>
+                            <div class="mt-3 space-y-4">
+                                <div x-show="!locale">
+                                    <label for="ice-template" class="block text-sm font-medium text-gray-700 mb-1">Plantilla de visualización</label>
+                                    <select id="ice-template" x-model="templateId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                                        <template x-for="t in structure.templates" :key="t.id"><option :value="t.id" :selected="t.id === templateId" x-text="t.name"></option></template>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="ice-excerpt" class="block text-sm font-medium text-gray-700 mb-1">Resumen</label>
+                                    <textarea id="ice-excerpt" rows="2" x-model="excerpt" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"></textarea>
+                                </div>
+                                <div x-show="!locale || !fields.some(f => f.name === 'categoria')">
+                                    <label for="ice-category" class="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
+                                    <input id="ice-category" type="text" x-model="category" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                </div>
+                                <a x-show="id" :href="'/admin/cms/content/' + id + '/edit'" target="_blank" class="inline-block text-xs font-semibold text-indigo-600 hover:underline">Fechas, SEO y etiquetas en el panel ↗</a>
+                            </div>
+                        </details>
+                    </div>
+                </template>
+            </div>
+
+            <div class="px-5 py-3 border-t border-slate-200 bg-slate-50">
+                <p x-show="error" role="alert" class="mb-2 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700" x-text="error"></p>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" @click="closeEditor()" class="mr-auto px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900">Cancelar</button>
+                    <button type="submit" value="save" :disabled="saving || loading || !structure"
+                            :class="publishable ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100' : 'bg-indigo-600 text-white hover:bg-indigo-700'"
+                            class="px-4 py-2 text-xs font-semibold rounded-lg disabled:opacity-50"
+                            x-text="saving ? 'Guardando…' : (id && status === 'PUBLISHED' ? 'Guardar' : 'Guardar sin publicar')"></button>
+                    <button type="submit" value="publish" x-show="publishable" :disabled="saving || loading || !structure"
+                            class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Guardar y publicar</button>
+                </div>
+            </div>
+        </form>
+    </aside>
+</div>
+</body>
+</html>

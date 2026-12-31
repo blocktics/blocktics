@@ -633,18 +633,7 @@ public class CmsAdminController {
             List<PageDto> sitePages = (content.getSiteId() != null)
                 ? pageService.findBySite(content.getSiteId())
                 : pageService.findByInstance(instanceId);
-            if (content.getStructureId() == null) {
-                ContentStructureService.DefaultStructurePair defaultPair = structureService.ensureDefaultStructureAndTemplate();
-                content.setStructureId(defaultPair.structure().getId());
-                content.setTemplateId(defaultPair.template().getId());
-                if (content.getData() == null || content.getData().isEmpty()) {
-                    Map<String, Object> migrated = new java.util.LinkedHashMap<>();
-                    migrated.put("titulo", content.getTitle() != null ? content.getTitle() : "");
-                    migrated.put("descripcion", content.getExcerpt() != null ? content.getExcerpt() : "");
-                    migrated.put("contenido_html", content.getBody() != null ? content.getBody() : "");
-                    content.setData(migrated);
-                }
-            }
+            structureService.withStructure(content);
             String initialDataJson = content.getData() != null ? structureService.toJson(content.getData()) : "{}";
             model.addAttribute("content", content);
             model.addAttribute("sites", resolveSites());

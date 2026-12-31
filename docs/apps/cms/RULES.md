@@ -76,6 +76,20 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 
 ---
 
+**RULE-CONTENT-009 — Elegir y editar contenidos en la página**
+- Source: `InlineContentService`, `CmsInlineContentController`, `inline-content-editor.js`, `page-view.html`
+- Rule: En modo edición, el visor de contenido permite elegir un contenido de la lista, crear uno o editarlo con los campos de
+  su estructura. Los campos son los mismos del panel (`fragments/structure-fields.html`)
+- Rule: Guardar un contenido se ve de inmediato en todas las páginas donde aparece. Qué contenido muestra cada visor es parte de
+  la página y se guarda con ella; una página con un visor vacío no se guarda
+- Rule: Los permisos se piden en el sitio de la página: `cms:content:read` para elegir, `cms:content:write` para crear y editar, y
+  `cms:content:publish` para publicar. Un contenido global solo lo edita quien tiene el permiso en un rol global
+- Rule: Si otra persona guardó el contenido mientras se editaba, no se pisa: el guardado se rechaza (409)
+- Rule: Una traducción guarda solo lo que difiere del idioma del sitio. Un campo vacío muestra el texto de ese idioma
+- Estado: activa
+
+---
+
 ## Slugs de páginas
 
 **RULE-PAGE-001 — Unicidad de slug por site**
