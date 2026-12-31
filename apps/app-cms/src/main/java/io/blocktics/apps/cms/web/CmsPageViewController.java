@@ -882,6 +882,8 @@ public class CmsPageViewController {
         if (privateApp) addPrivateAppModel(site, page, model);
 
         model.addAttribute("canEdit", canEdit);
+        model.addAttribute("canWriteContents", canEdit && access != null && access.can("cms:content:write", site.getId()));
+        model.addAttribute("canPublishContents", canEdit && access != null && access.can("cms:content:publish", site.getId()));
         model.addAttribute("initialEditMode", initialEditMode);
         model.addAttribute("availableContents", availableContents);
         model.addAttribute("availableWidgets", availableWidgets);
