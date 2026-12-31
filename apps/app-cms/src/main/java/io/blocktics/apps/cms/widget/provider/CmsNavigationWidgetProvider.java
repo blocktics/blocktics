@@ -3,6 +3,7 @@ package io.blocktics.apps.cms.widget.provider;
 import io.blocktics.platform.widget.PageWidgetDefinition;
 import io.blocktics.platform.widget.PageWidgetDefinition.ConfigField;
 import io.blocktics.platform.widget.PageWidgetProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -15,6 +16,10 @@ import java.util.Map;
  */
 @Component
 public class CmsNavigationWidgetProvider implements PageWidgetProvider {
+
+    /** Destino de «Impulsado por BlockTics». Vacío = texto sin enlace (RULE-PAGE-005). */
+    @Value("${blocktics.brand.url:}")
+    private String brandUrl = "";
 
     @Override
     public int order() {
@@ -31,6 +36,8 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
         if ("site-nav".equals(widgetCode)) {
             Object orientation = mergedConfig.get("orientation");
             mergedConfig.put("isVertical", orientation != null && "vertical".equalsIgnoreCase(orientation.toString()));
+        } else if ("site-footer".equals(widgetCode)) {
+            mergedConfig.put("brandUrl", brandUrl);
         }
     }
 
@@ -285,7 +292,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                   </div>
                   <div class="mt-8 pt-6 border-t border-slate-800 text-xs text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
                     <span>© {{currentYear}} {{site.name}}. {{labels.rights}}</span>
-                    <span>{{labels.poweredBy}} BlockTics</span>
+                    <span>{{labels.poweredBy}} {{#if config.brandUrl}}<a href="{{config.brandUrl}}" target="_blank" rel="noopener nofollow" class="underline hover:text-white">BlockTics</a>{{else}}BlockTics{{/if}}</span>
                   </div>
                 </footer>
                 """;

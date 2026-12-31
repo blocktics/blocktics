@@ -118,6 +118,10 @@ public class CmsPageViewController {
     private final ContentRenderService contentRenderService;
     private final ObjectMapper objectMapper;
 
+    /** Destino de «Impulsado por BlockTics» en el pie. Vacío = texto sin enlace (RULE-PAGE-005). */
+    @org.springframework.beans.factory.annotation.Value("${blocktics.brand.url:}")
+    private String brandUrl = "";
+
     public CmsPageViewController(SiteRepository siteRepository,
                                  PageRepository pageRepository,
                                  ContentRepository contentRepository) {
@@ -893,6 +897,7 @@ public class CmsPageViewController {
         model.addAttribute("headerNavTree", headerNavTree);
         model.addAttribute("navTitles", navTitles);
         model.addAttribute("chromeLabels", CmsChromeLabels.forLocale(activeLocale));
+        model.addAttribute("brandUrl", brandUrl);
         addChromeNavModel(model, sitePages, alternateLocaleUrls, activeLocale);
         model.addAttribute("isPrivatePage", isPrivatePage);
         model.addAttribute("isAuthenticated", isAuthenticated);
@@ -1107,6 +1112,7 @@ public class CmsPageViewController {
         addChromeNavModel(model, sitePages, alternateLocaleUrls, activeLocale);
         model.addAttribute("navTitles", navTitles);
         model.addAttribute("chromeLabels", CmsChromeLabels.forLocale(activeLocale));
+        model.addAttribute("brandUrl", brandUrl);
         model.addAttribute("site", site);
         model.addAttribute("siteCode", siteCode);
         model.addAttribute("pageBasePath", pageBasePath);

@@ -106,6 +106,10 @@ jwt:
     client-secret: ${JWT_INTROSPECTION_CLIENT_SECRET:}
 
 blocktics:
+  brand:
+    # RULE-PAGE-005: destino de «Impulsado por BlockTics» en el pie de los sitios. Vacío = texto sin enlace
+    url: ${BLOCKTICS_BRAND_URL:https://www.blocktics.org}
+
   boot:
     # Ejecuta tareas post-arranque (escaneo de plugins, auto-instalación) en Virtual Thread
     # para que el servidor responda HTTP lo antes posible

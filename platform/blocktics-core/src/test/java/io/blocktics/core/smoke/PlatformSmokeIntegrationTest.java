@@ -556,6 +556,12 @@ class PlatformSmokeIntegrationTest {
 
             assertThat(completePage("/public/smoke-paginas/hija"))
                 .contains("Volver a", "Madre visible", "href=\"/public/smoke-paginas/madre\"");
+            for (String layout : List.of("columns-3", "cta-band", "minimal-bar", "centered")) {
+                jdbcTemplate.update("UPDATE sites SET config = jsonb_build_object('theme', jsonb_build_object('footerLayout', ?::text)) "
+                    + "WHERE id = ?", layout, site);
+                assertThat(completePage("/public/smoke-paginas/hija")).as(layout)
+                    .containsOnlyOnce("href=\"https://www.blocktics.org\" target=\"_blank\" rel=\"noopener nofollow\"");
+            }
             assertThat(completePage("/public/smoke-paginas/hija-de-reservada"))
                 .as("un visitante anónimo no ve la página privada").doesNotContain("Madre reservada");
             assertThat(completePage("/public/smoke-paginas/aviso")).contains("Texto del aviso");

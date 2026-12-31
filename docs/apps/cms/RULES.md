@@ -105,6 +105,13 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
   columnas; cualquier otro equivale a una columna
 - Estado: activa
 
+**RULE-PAGE-005 — «Impulsado por BlockTics»**
+- Source: `CmsPageViewController`, `page-view.html`, `CmsNavigationWidgetProvider` (`site-footer`)
+- Rule: Todos los diseños del pie muestran el texto y lo enlazan a `blocktics.brand.url`, en una pestaña nueva y con
+  `rel="noopener nofollow"`: los buscadores penalizan los enlaces repetidos en el pie de muchos sitios
+- Config: `blocktics.brand.url` (`BLOCKTICS_BRAND_URL`). Vacío = texto sin enlace
+- Estado: activa
+
 ---
 
 ## Stubs pendientes

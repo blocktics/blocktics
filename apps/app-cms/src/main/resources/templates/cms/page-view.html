@@ -1576,6 +1576,8 @@
                 <span th:text="'© ' + ${#dates.year(#dates.createNow())} + ' ' + ${site.name} + '. ' + ${chromeLabels?.get('rights') ?: 'Todos los derechos reservados.'}"></span>
                 <span>·</span>
                 <a href="/admin" class="hover:opacity-100 underline-offset-2 hover:underline" th:text="${chromeLabels?.get('admin') ?: 'Acceso Admin'}">Acceso Admin</a>
+                <span>·</span>
+                <span><th:block th:replace="~{cms/page-view :: poweredBy}"></th:block></span>
             </div>
         </div>
 
@@ -1595,6 +1597,8 @@
                 <span th:text="'© ' + ${#dates.year(#dates.createNow())} + ' ' + ${site.name}"></span>
                 <span class="mx-1.5">·</span>
                 <a href="/admin" class="hover:opacity-100 hover:underline" th:text="${chromeLabels?.get('admin') ?: 'Acceso Admin'}">Acceso Admin</a>
+                <span class="mx-1.5">·</span>
+                <th:block th:replace="~{cms/page-view :: poweredBy}"></th:block>
             </p>
         </div>
 
@@ -1636,7 +1640,7 @@
                 <a href="/admin" class="hover:opacity-100 underline-offset-2 hover:underline" th:text="${chromeLabels?.get('admin') ?: 'Acceso Admin'}">Acceso Admin</a>
             </div>
                     <p class="text-xs opacity-50 mt-2">
-                        <span th:text="${chromeLabels?.get('poweredBy') ?: 'Impulsado por'}">Impulsado por</span> BlockTics · <a href="/admin" class="hover:opacity-100 hover:underline" th:text="${chromeLabels?.get('admin') ?: 'Acceso Admin'}">Acceso Admin</a>
+                        <th:block th:fragment="poweredBy"><span th:text="${chromeLabels?.get('poweredBy') ?: 'Impulsado por'}">Impulsado por</span> <a th:unless="${#strings.isEmpty(brandUrl)}" th:href="${brandUrl}" target="_blank" rel="noopener nofollow" class="font-semibold underline underline-offset-2 hover:opacity-100">BlockTics</a><th:block th:if="${#strings.isEmpty(brandUrl)}">BlockTics</th:block></th:block> · <a href="/admin" class="hover:opacity-100 hover:underline" th:text="${chromeLabels?.get('admin') ?: 'Acceso Admin'}">Acceso Admin</a>
                     </p>
                 </div>
             </div>
