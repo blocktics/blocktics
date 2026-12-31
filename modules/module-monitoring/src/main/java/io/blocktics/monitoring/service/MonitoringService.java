@@ -87,8 +87,10 @@ public class MonitoringService {
             warnings.add("Hay peticiones esperando una conexión a la base de datos");
         }
         if (resources.heap().percent() >= HIGH_USAGE_PERCENT) warnings.add("Queda poca memoria para BlockTics");
-        if (resources.serverMemory().percent() >= HIGH_USAGE_PERCENT) warnings.add("Queda poca memoria en el servidor");
-        if (resources.disk().percent() >= HIGH_USAGE_PERCENT) warnings.add("Queda poco espacio en disco");
+        if (resources.totalMemory().percent() >= HIGH_USAGE_PERCENT) {
+            warnings.add("Queda poca memoria en el " + (resources.memoryLimited() ? "contenedor" : "servidor"));
+        }
+        if (resources.disk().percent() >= HIGH_USAGE_PERCENT) warnings.add("Queda poco espacio en el disco del servidor");
         if (resources.appCpuPercent() >= HIGH_USAGE_PERCENT) warnings.add("BlockTics está usando casi toda la CPU");
 
         Level level = !problems.isEmpty() ? Level.PROBLEM : !warnings.isEmpty() ? Level.ATTENTION : Level.OK;

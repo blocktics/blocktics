@@ -285,6 +285,8 @@ Reglas de contenido (RULE-CONTENT-*): ver [docs/apps/cms/RULES.md](../apps/cms/R
 - Rule: Los datos viven en memoria, con tamaño acotado, y empiezan de cero en cada arranque
 - Rule: Es «problema» un servicio que no responde o un interbloqueo de hilos. Pide «atención» un error en la última hora,
   una petición de más de 10 segundos, esperas por conexiones a la base, o CPU, memoria o disco al 90 % o más
+- Rule: El disco que se muestra es el del servidor entero, porque Docker no da uno propio a cada contenedor; lo que
+  ocupan la base y los archivos se mide aparte, cada hora. La memoria es la del contenedor si tiene límite
 - Rule: Las apps comparten proceso: se miden sus peticiones, tiempos y errores, no su memoria ni su CPU
 - Estado: activa
 

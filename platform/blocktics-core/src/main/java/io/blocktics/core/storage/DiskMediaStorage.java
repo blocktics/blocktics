@@ -1,5 +1,6 @@
 package io.blocktics.core.storage;
 
+import io.blocktics.monitoring.service.StoredFilesSize;
 import io.blocktics.platform.storage.MediaStorage;
 
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Almacenamiento de archivos en una carpeta local (respaldo cuando SeaweedFS/S3 no está configurado).
@@ -17,7 +19,7 @@ import java.util.Optional;
  * <p>Usa escrituras atómicas vía archivo temporal y lecturas de rango vía {@link RandomAccessFile}
  * para servir videos sin cargar archivos completos en memoria.</p>
  */
-public class DiskMediaStorage implements MediaStorage {
+public class DiskMediaStorage implements MediaStorage, StoredFilesSize {
 
     private final Path root;
 
@@ -108,6 +110,17 @@ public class DiskMediaStorage implements MediaStorage {
             Files.deleteIfExists(path(key));
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo borrar el archivo en disco.", e);
+        }
+    }
+
+    @Override
+    public long storedBytes() {
+        if (!Files.isDirectory(root)) return 0;
+        try (Stream<Path> files = Files.walk(root)) {
+            // Un archivo puede borrarse mientras se recorre la carpeta: File.length() da 0 en ese caso
+            return files.filter(Files::isRegularFile).mapToLong(p -> p.toFile().length()).sum();
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo medir la carpeta de archivos.", e);
         }
     }
 

@@ -28,7 +28,7 @@ class MonitoringChartsTest {
 
     private static MonitoringCharts charts(int cpu, int memory, int disk, AppActivityDto... apps) {
         ResourcesDto resources = new ResourcesDto(Duration.ofHours(1), 8, cpu, null, new UsageDto(1, 100), null,
-            new UsageDto(memory, 100), new UsageDto(disk, 100), null);
+            new UsageDto(memory, 100), true, new UsageDto(disk, 100), 77L * 1024 * 1024, null);
         return new MonitoringCharts(new OverviewDto(Level.OK, List.of(), resources, new ThreadsDto(10, 10, 3, 7, 0, 0, List.of()),
             List.of(), List.of(apps), List.of(), List.of()), new MonitoringFormat());
     }
@@ -38,6 +38,14 @@ class MonitoringChartsTest {
         assertThat(charts(74, 75, 90).summary()).extracting(GaugeDto::warning).containsExactly(null, "Alto", "Casi al límite");
         // Sin base de datos conocida no se inventa su velocímetro
         assertThat(charts(0, 0, 0).gauges()).hasSize(4);
+    }
+
+    /** El disco es de todo el servidor: se dice, y aparte lo que ocupa BlockTics. */
+    @Test
+    void tellsTheServerFromTheContainer() {
+        assertThat(charts(0, 0, 0).summary()).extracting(GaugeDto::title)
+            .containsExactly("CPU de BlockTics", "Memoria del contenedor", "Disco del servidor");
+        assertThat(charts(0, 0, 0).summary().getLast().detail()).endsWith("los datos de BlockTics ocupan 77 MB");
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.blocktics.monitoring.service;
 
 import io.blocktics.monitoring.service.ResourceReader.ResourcesDto;
 import io.blocktics.monitoring.service.ResourceReader.UsageDto;
+import io.blocktics.platform.storage.MediaStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
@@ -14,7 +15,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ResourceReaderTest {
 
     private final ResourceReader reader =
-        new ResourceReader(new StaticListableBeanFactory().getBeanProvider(DataSource.class));
+        new ResourceReader(new StaticListableBeanFactory().getBeanProvider(DataSource.class), sizes());
+
+    private static DataSizeReader sizes() {
+        StaticListableBeanFactory empty = new StaticListableBeanFactory();
+        return new DataSizeReader(empty.getBeanProvider(DataSource.class), empty.getBeanProvider(MediaStorage.class));
+    }
 
     @Test
     void readsRealValuesWithoutADatabase() {
@@ -24,9 +30,16 @@ class ResourceReaderTest {
         assertThat(resources.processors()).isPositive();
         assertThat(resources.appCpuPercent()).isBetween(0, 100);
         assertThat(resources.heap().used()).isPositive();
-        assertThat(resources.serverMemory().percent()).isBetween(1, 100);
+        assertThat(resources.totalMemory().percent()).isBetween(1, 100);
         assertThat(resources.disk().max()).isPositive();
         assertThat(resources.database()).isNull();
+    }
+
+    @Test
+    void unknownDataSizeIsNotShownAsZero() {
+        DataSizeReader sizes = sizes();
+        sizes.measure();
+        assertThat(sizes.bytes()).isNull();
     }
 
     @Test

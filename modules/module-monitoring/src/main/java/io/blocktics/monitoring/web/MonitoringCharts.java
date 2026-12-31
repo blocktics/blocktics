@@ -48,11 +48,11 @@ public class MonitoringCharts {
 
     /** Los tres que caben en la tarjeta del inicio. */
     public List<GaugeDto> summary() {
-        return List.of(cpu(), serverMemory(), disk());
+        return List.of(cpu(), totalMemory(), disk());
     }
 
     public List<GaugeDto> gauges() {
-        List<GaugeDto> gauges = new ArrayList<>(List.of(cpu(), heap(), serverMemory(), disk()));
+        List<GaugeDto> gauges = new ArrayList<>(List.of(cpu(), heap(), totalMemory(), disk()));
         DatabasePoolDto db = overview.resources().database();
         if (db != null) {
             gauges.add(gauge("Conexiones a la base", new UsageDto(db.active(), db.max()).percent(),
@@ -106,17 +106,20 @@ public class MonitoringCharts {
             res.processMemory() == null ? limit : limit + " · en total ocupa " + fmt.bytes(res.processMemory()));
     }
 
-    private GaugeDto serverMemory() {
-        return usage("Memoria del servidor", overview.resources().serverMemory());
+    private GaugeDto totalMemory() {
+        ResourcesDto res = overview.resources();
+        return usage(res.memoryLimited() ? "Memoria del contenedor" : "Memoria del servidor", res.totalMemory(), "");
     }
 
     private GaugeDto disk() {
-        return usage("Disco", overview.resources().disk());
+        ResourcesDto res = overview.resources();
+        return usage("Disco del servidor", res.disk(),
+            res.dataBytes() == null ? "" : " · los datos de BlockTics ocupan " + fmt.bytes(res.dataBytes()));
     }
 
-    private GaugeDto usage(String title, UsageDto usage) {
+    private GaugeDto usage(String title, UsageDto usage, String more) {
         return gauge(title, usage.percent(), fmt.percent(usage.percent()),
-            fmt.bytes(usage.used()) + " de " + fmt.bytes(usage.max()));
+            fmt.bytes(usage.used()) + " de " + fmt.bytes(usage.max()) + more);
     }
 
     private static GaugeDto gauge(String title, int percent, String value, String detail) {

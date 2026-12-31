@@ -1,5 +1,6 @@
 package io.blocktics.core.storage;
 
+import io.blocktics.monitoring.service.StoredFilesSize;
 import io.blocktics.platform.storage.MediaStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -27,12 +29,13 @@ import java.util.regex.Pattern;
  * <p>Crea el bucket automáticamente en la primera escritura. Soporta lecturas parciales ({@code Range})
  * para streaming de video HTTP 206.</p>
  */
-public class S3MediaStorage implements MediaStorage {
+public class S3MediaStorage implements MediaStorage, StoredFilesSize {
 
     private static final Logger log = LoggerFactory.getLogger(S3MediaStorage.class);
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
     private static final String EMPTY_SHA256 = SigV4.sha256Hex(new byte[0]);
     private static final Pattern CONTENT_RANGE = Pattern.compile("bytes\\s+(\\d+)-(\\d+)/(\\d+)");
+    private static final Pattern LISTED = Pattern.compile("<Key>([^<]*)</Key>|<Size>(\\d+)</Size>");
 
     private final URI endpoint;
     private final String bucket;
@@ -142,6 +145,30 @@ public class S3MediaStorage implements MediaStorage {
         }
     }
 
+    /** Suma los tamaños de la lista del bucket, que llega en páginas de hasta 1000 archivos. */
+    @Override
+    public long storedBytes() {
+        long total = 0;
+        String last = "";
+        while (true) {
+            // Los parámetros van en orden alfabético: así los exige la firma
+            HttpResponse<byte[]> res = send("GET", "/" + bucket, "list-type=2&max-keys=1000&start-after="
+                    + SigV4.encodePath(last).replace("/", "%2F"), null, null, null);
+            if (res.statusCode() == 404) return 0;
+            if (res.statusCode() / 100 != 2) {
+                throw new IllegalStateException("El almacenamiento S3 respondió " + res.statusCode() + " al listar.");
+            }
+            String xml = new String(res.body(), StandardCharsets.UTF_8);
+            String previous = last;
+            Matcher m = LISTED.matcher(xml);
+            while (m.find()) {
+                if (m.group(1) != null) last = m.group(1);
+                else total += Long.parseLong(m.group(2));
+            }
+            if (last.equals(previous) || !xml.contains("<IsTruncated>true</IsTruncated>")) return total;
+        }
+    }
+
     private void ensureBucket() {
         if (bucketReady) return;
         synchronized (this) {
@@ -161,8 +188,13 @@ public class S3MediaStorage implements MediaStorage {
     }
 
     private HttpResponse<byte[]> send(String method, String path, byte[] body, String contentType, String range) {
+        return send(method, path, "", body, contentType, range);
+    }
+
+    private HttpResponse<byte[]> send(String method, String path, String query, byte[] body, String contentType, String range) {
         String canonicalUri = SigV4.encodePath(endpoint.getPath() + path);
-        URI uri = URI.create(endpoint.getScheme() + "://" + endpoint.getRawAuthority() + canonicalUri);
+        URI uri = URI.create(endpoint.getScheme() + "://" + endpoint.getRawAuthority() + canonicalUri
+                + (query.isEmpty() ? "" : "?" + query));
         String amzDate = ZonedDateTime.now(ZoneOffset.UTC).format(AMZ_DATE);
         String payloadHash = body == null || body.length == 0 ? EMPTY_SHA256 : SigV4.sha256Hex(body);
         Map<String, String> signed = new LinkedHashMap<>();
@@ -172,7 +204,7 @@ public class S3MediaStorage implements MediaStorage {
         if (contentType != null) signed.put("content-type", contentType);
         if (range != null) signed.put("range", range);
 
-        String auth = SigV4.authorization(method, canonicalUri, "", signed, payloadHash, amzDate, region, "s3", accessKey, secretKey);
+        String auth = SigV4.authorization(method, canonicalUri, query, signed, payloadHash, amzDate, region, "s3", accessKey, secretKey);
         HttpRequest.Builder req = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(120))
                 .header("x-amz-content-sha256", payloadHash)

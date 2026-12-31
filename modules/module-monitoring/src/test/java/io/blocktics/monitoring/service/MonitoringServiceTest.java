@@ -44,8 +44,8 @@ class MonitoringServiceTest {
 
     private void resources(long diskPercent, int waitingForDatabase) {
         UsageDto half = new UsageDto(50, 100);
-        when(resources.resources()).thenReturn(new ResourcesDto(Duration.ofHours(5), 8, 4, 20, half, null, half,
-            new UsageDto(diskPercent, 100), new DatabasePoolDto(1, 1, 10, waitingForDatabase)));
+        when(resources.resources()).thenReturn(new ResourcesDto(Duration.ofHours(5), 8, 4, 20, half, null, half, true,
+            new UsageDto(diskPercent, 100), null, new DatabasePoolDto(1, 1, 10, waitingForDatabase)));
     }
 
     private void threads(List<BlockedThreadDto> blocked) {
@@ -76,7 +76,7 @@ class MonitoringServiceTest {
     void fullDiskAndDatabaseQueueNeedAttention() {
         resources(90, 2);
         assertThat(service.overview().reasons()).containsExactly(
-            "Hay peticiones esperando una conexión a la base de datos", "Queda poco espacio en disco");
+            "Hay peticiones esperando una conexión a la base de datos", "Queda poco espacio en el disco del servidor");
     }
 
     @Test

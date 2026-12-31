@@ -11,9 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,7 +72,9 @@ class MediaStorageTest {
         String key = "inst1/2026/12/clip.mp4";
 
         assertThat(storage.exists(key)).isFalse();
+        assertThat(storage.storedBytes()).isZero();
         storage.put(key, content, "video/mp4");
+        assertThat(storage.storedBytes()).isEqualTo(16L);
         assertThat(storage.exists(key)).isTrue();
 
         Optional<MediaStorage.StoredObject> obj = storage.get(key);
@@ -187,6 +191,31 @@ class MediaStorageTest {
 
             storage.delete(key);
             assertThat(storage.exists(key)).isFalse();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void s3StorageAddsUpEveryPageOfTheList() throws Exception {
+        List<String> queries = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", ex -> {
+            queries.add(ex.getRequestURI().getRawQuery());
+            boolean first = queries.size() == 1;
+            byte[] xml = ("<ListBucketResult><IsTruncated>" + first + "</IsTruncated><Contents><Key>"
+                    + (first ? "a/1.png" : "b/2.png") + "</Key><Size>" + (first ? 100 : 20) + "</Size></Contents>"
+                    + "</ListBucketResult>").getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(200, xml.length);
+            ex.getResponseBody().write(xml);
+            ex.close();
+        });
+        server.start();
+        try {
+            assertThat(new S3MediaStorage("http://127.0.0.1:" + server.getAddress().getPort(), "blocktics-media", "", "k", "s")
+                    .storedBytes()).isEqualTo(120L);
+            assertThat(queries).hasSize(2);
+            assertThat(queries.getLast()).endsWith("start-after=a%2F1.png");
         } finally {
             server.stop(0);
         }

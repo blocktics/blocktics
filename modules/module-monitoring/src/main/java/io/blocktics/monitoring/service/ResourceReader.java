@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 /** Consumo de recursos del proceso y del servidor, con lo que ofrecen Java y {@code /proc}. */
 @Component
@@ -54,14 +55,18 @@ public class ResourceReader {
      * @param appCpuPercent    parte de todos los procesadores que usa BlockTics
      * @param serverCpuPercent uso total del servidor; nulo si no se puede leer
      * @param processMemory    memoria real del proceso; nulo fuera de Linux
+     * @param totalMemory      la del contenedor si tiene límite; si no, la del servidor
+     * @param disk             el del servidor entero: Docker no da a cada contenedor uno propio
+     * @param dataBytes        lo que ocupan la base y los archivos de BlockTics; nulo si no se conoce
      */
     public record ResourcesDto(Duration uptime, int processors, int appCpuPercent, Integer serverCpuPercent,
-                               UsageDto heap, Long processMemory, UsageDto serverMemory, UsageDto disk,
-                               DatabasePoolDto database) {}
+                               UsageDto heap, Long processMemory, UsageDto totalMemory, boolean memoryLimited,
+                               UsageDto disk, Long dataBytes, DatabasePoolDto database) {}
 
     private static final long STALE_NANOS = Duration.ofSeconds(30).toNanos();
 
     private final ObjectProvider<DataSource> dataSource;
+    private final DataSizeReader dataSize;
     private final OperatingSystemMXBean os = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class);
     private final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
 
@@ -69,9 +74,11 @@ public class ResourceReader {
     private long lastSampleNanos;
     private double appCpu;
     private double serverCpu = -1;
+    private long[] lastServerTicks = serverTicks();
 
-    public ResourceReader(ObjectProvider<DataSource> dataSource) {
+    public ResourceReader(ObjectProvider<DataSource> dataSource, DataSizeReader dataSize) {
         this.dataSource = dataSource;
+        this.dataSize = dataSize;
         this.lastCpuNanos = os.getProcessCpuTime();
         this.lastSampleNanos = System.nanoTime();
     }
@@ -83,7 +90,7 @@ public class ResourceReader {
         long cpu = os.getProcessCpuTime();
         double elapsed = (double) (now - lastSampleNanos) * os.getAvailableProcessors();
         if (elapsed > 0) appCpu = Math.clamp((cpu - lastCpuNanos) / elapsed, 0, 1);
-        serverCpu = os.getCpuLoad();
+        serverCpu = serverCpu();
         lastCpuNanos = cpu;
         lastSampleNanos = now;
     }
@@ -99,8 +106,10 @@ public class ResourceReader {
             serverCpu < 0 ? null : (int) Math.round(serverCpu * 100),
             new UsageDto(heap.getUsed(), Math.max(heap.getMax(), 0)),
             procBytes("/proc/self/status", "VmRSS:"),
-            serverMemory(),
+            totalMemory(),
+            memoryLimited(),
             new UsageDto(root.getTotalSpace() - root.getUsableSpace(), root.getTotalSpace()),
+            dataSize.bytes(),
             databasePool());
     }
 
@@ -128,11 +137,38 @@ public class ResourceReader {
             blocked);
     }
 
+    /** Dentro de un contenedor con límite, Java da el uso del contenedor; {@code /proc/stat} es siempre el servidor. */
+    private double serverCpu() {
+        long[] ticks = serverTicks();
+        if (ticks == null || lastServerTicks == null) return os.getCpuLoad();
+        long total = ticks[0] - lastServerTicks[0];
+        long idle = ticks[1] - lastServerTicks[1];
+        lastServerTicks = ticks;
+        return total <= 0 ? serverCpu : Math.clamp(1 - (double) idle / total, 0, 1);
+    }
+
+    /** Tiempo total y en reposo desde que encendió el servidor; nulo fuera de Linux. */
+    private static long[] serverTicks() {
+        try (Stream<String> lines = Files.lines(Path.of("/proc/stat"))) {
+            // cpu user nice system idle iowait irq softirq steal (lo que sigue ya está contado en user y nice)
+            long[] t = Arrays.stream(lines.findFirst().orElseThrow().trim().split("\\s+"))
+                .skip(1).limit(8).mapToLong(Long::parseLong).toArray();
+            return new long[] {LongStream.of(t).sum(), t[3] + t[4]};
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private boolean memoryLimited() {
+        Long total = procBytes("/proc/meminfo", "MemTotal:");
+        return total != null && os.getTotalMemorySize() < total;
+    }
+
     /** Linux cuenta como ocupada la memoria que usa de caché: «disponible» es la que de verdad queda. */
-    private UsageDto serverMemory() {
+    private UsageDto totalMemory() {
         Long total = procBytes("/proc/meminfo", "MemTotal:");
         Long available = procBytes("/proc/meminfo", "MemAvailable:");
-        if (total == null || available == null || os.getTotalMemorySize() < total) {
+        if (total == null || available == null || memoryLimited()) {
             // Fuera de Linux, o en un contenedor con su propio límite de memoria
             total = os.getTotalMemorySize();
             available = os.getFreeMemorySize();
