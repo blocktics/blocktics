@@ -129,7 +129,7 @@ public class SecurityConfig {
         "/",
         "/css/**", "/js/**", "/images/**",
         "/cms/**", "/extensions/**",
-        "/favicon.ico",
+        "/favicon.ico", "/robots.txt", "/sitemap.xml",
         "/public", "/public/**",
         "/p", "/p/**",
         "/w", "/w/**"

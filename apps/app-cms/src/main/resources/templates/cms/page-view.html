@@ -10,7 +10,9 @@
     <meta name="description" th:if="${(pageSeo == null or !pageSeo.hasDescription()) and !#strings.isEmpty(pageDescription)}"
           th:content="${pageDescription}">
     <meta name="keywords" th:if="${pageSeo != null and pageSeo.hasKeywords()}" th:content="${pageSeo.keywords}">
-    <link rel="alternate" th:each="entry : ${alternateLocaleUrls}" th:hreflang="${entry.key}" th:href="${entry.value}"/>
+    <th:block th:replace="~{cms/fragments/seo-head :: tags(${seo},
+        ${pageSeo != null and pageSeo.hasTitle() ? pageSeo.title : pageTitle},
+        ${pageSeo != null and pageSeo.hasDescription() ? pageSeo.description : pageDescription}, ${site.name})}"></th:block>
 
     <!-- CSRF Tokens para operaciones autenticadas -->
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
