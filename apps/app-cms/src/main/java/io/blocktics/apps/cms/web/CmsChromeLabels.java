@@ -14,7 +14,7 @@ public final class CmsChromeLabels {
     private static final Map<String, Map<String, String>> LABELS = Map.of(
             "es", Map.ofEntries(
                     entry("rights", "Todos los derechos reservados."), entry("admin", "Acceso Admin"),
-                    entry("poweredBy", "Impulsado por"), entry("menu", "Menú"),
+                    entry("poweredBy", "Desarrollado sobre"), entry("menu", "Menú"),
                     entry("language", "Idioma"), entry("scheme", "Modo claro / oscuro"),
                     entry("navigation", "Navegación"), entry("information", "Información"),
                     entry("ready", "¿Listo para comenzar con {site}?"), entry("contact", "Contáctanos"),
@@ -26,7 +26,7 @@ public final class CmsChromeLabels {
                     entry("contactTitle", "Contacto"), entry("breadcrumb", "Ruta de navegación")),
             "en", Map.ofEntries(
                     entry("rights", "All rights reserved."), entry("admin", "Admin access"),
-                    entry("poweredBy", "Powered by"), entry("menu", "Menu"),
+                    entry("poweredBy", "Built on"), entry("menu", "Menu"),
                     entry("language", "Language"), entry("scheme", "Light / dark mode"),
                     entry("navigation", "Navigation"), entry("information", "Information"),
                     entry("ready", "Ready to get started with {site}?"), entry("contact", "Contact us"),
@@ -38,7 +38,7 @@ public final class CmsChromeLabels {
                     entry("contactTitle", "Contact"), entry("breadcrumb", "Breadcrumb")),
             "pt", Map.ofEntries(
                     entry("rights", "Todos os direitos reservados."), entry("admin", "Acesso admin"),
-                    entry("poweredBy", "Desenvolvido com"), entry("menu", "Menu"),
+                    entry("poweredBy", "Desenvolvido sobre"), entry("menu", "Menu"),
                     entry("language", "Idioma"), entry("scheme", "Modo claro / escuro"),
                     entry("navigation", "Navegação"), entry("information", "Informações"),
                     entry("ready", "Pronto para começar com {site}?"), entry("contact", "Fale conosco"),
@@ -50,7 +50,7 @@ public final class CmsChromeLabels {
                     entry("contactTitle", "Contato"), entry("breadcrumb", "Trilha de navegação")),
             "fr", Map.ofEntries(
                     entry("rights", "Tous droits réservés."), entry("admin", "Accès admin"),
-                    entry("poweredBy", "Propulsé par"), entry("menu", "Menu"),
+                    entry("poweredBy", "Développé sur"), entry("menu", "Menu"),
                     entry("language", "Langue"), entry("scheme", "Mode clair / sombre"),
                     entry("navigation", "Navigation"), entry("information", "Informations"),
                     entry("ready", "Prêt à commencer avec {site} ?"), entry("contact", "Contactez-nous"),
@@ -62,7 +62,7 @@ public final class CmsChromeLabels {
                     entry("contactTitle", "Contact"), entry("breadcrumb", "Fil d’Ariane")),
             "zh", Map.ofEntries(
                     entry("rights", "保留所有权利。"), entry("admin", "管理后台"),
-                    entry("poweredBy", "技术支持"), entry("menu", "菜单"),
+                    entry("poweredBy", "开发平台："), entry("menu", "菜单"),
                     entry("language", "语言"), entry("scheme", "浅色 / 深色模式"),
                     entry("navigation", "导航"), entry("information", "信息"),
                     entry("ready", "准备好开始使用 {site} 了吗？"), entry("contact", "联系我们"),
@@ -74,7 +74,7 @@ public final class CmsChromeLabels {
                     entry("contactTitle", "联系方式"), entry("breadcrumb", "面包屑导航")),
             "ja", Map.ofEntries(
                     entry("rights", "無断転載を禁じます。"), entry("admin", "管理画面"),
-                    entry("poweredBy", "Powered by"), entry("menu", "メニュー"),
+                    entry("poweredBy", "開発基盤："), entry("menu", "メニュー"),
                     entry("language", "言語"), entry("scheme", "ライト / ダークモード"),
                     entry("navigation", "ナビゲーション"), entry("information", "情報"),
                     entry("ready", "{site} を始めてみませんか？"), entry("contact", "お問い合わせ"),

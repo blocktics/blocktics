@@ -121,7 +121,7 @@ public class CmsPageViewController {
     private final ContentRenderService contentRenderService;
     private final ObjectMapper objectMapper;
 
-    /** Destino de «Impulsado por BlockTics» en el pie. Vacío = texto sin enlace (RULE-PAGE-005). */
+    /** Destino de «Desarrollado sobre BlockTics» en el pie. Vacío = texto sin enlace (RULE-PAGE-005). */
     @org.springframework.beans.factory.annotation.Value("${blocktics.brand.url:}")
     private String brandUrl = "";
 

@@ -111,7 +111,7 @@ blocktics:
   public-url: ${BLOCKTICS_PUBLIC_URL:}
 
   brand:
-    # RULE-PAGE-005: destino de «Impulsado por BlockTics» en el pie de los sitios. Vacío = texto sin enlace
+    # RULE-PAGE-005: destino de «Desarrollado sobre BlockTics» en el pie de los sitios. Vacío = texto sin enlace
     url: ${BLOCKTICS_BRAND_URL:https://www.blocktics.org}
     # RULE-PAGE-006: <meta name="generator"> en los sitios, sin la versión
     generator: ${BLOCKTICS_BRAND_GENERATOR:true}

@@ -17,7 +17,7 @@ import java.util.Map;
 @Component
 public class CmsNavigationWidgetProvider implements PageWidgetProvider {
 
-    /** Destino de «Impulsado por BlockTics». Vacío = texto sin enlace (RULE-PAGE-005). */
+    /** Destino de «Desarrollado sobre BlockTics». Vacío = texto sin enlace (RULE-PAGE-005). */
     @Value("${blocktics.brand.url:}")
     private String brandUrl = "";
 
