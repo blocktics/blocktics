@@ -230,6 +230,15 @@ public class CmsI18nService {
         return titles;
     }
 
+    /**
+     * Categoría que ve el visitante. La categoría del contenido es también el filtro de los listados y no cambia con
+     * el idioma: su nombre traducido es el campo {@code categoria} de la traducción.
+     */
+    public static String categoryLabel(Content content, ContentTranslation translation) {
+        Object label = translation != null && translation.getData() != null ? translation.getData().get("categoria") : null;
+        return label != null && !label.toString().isBlank() ? label.toString() : content.getCategory();
+    }
+
     static String matchSupported(String candidate, List<String> supported) {
         if (candidate == null || candidate.isBlank() || supported == null || supported.isEmpty()) {
             return null;

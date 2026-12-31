@@ -66,6 +66,16 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 
 ---
 
+**RULE-CONTENT-008 — Sitio en varios idiomas**
+- Source: `CmsI18nService`, `CmsPageViewController`, `PageWidgetRenderService`
+- Rule: El idioma sale de `?lang=`, la cookie `bt_locale`, `Accept-Language` y, por último, el del sitio
+- Rule: Lo que no tiene traducción se muestra en el idioma del sitio, campo por campo
+- Rule: La categoría filtra los listados y no cambia con el idioma. Su nombre traducido es el campo `categoria` de la traducción
+- Rule: Las direcciones de las páginas son las mismas en todos los idiomas
+- Estado: activa
+
+---
+
 ## Slugs de páginas
 
 **RULE-PAGE-001 — Unicidad de slug por site**

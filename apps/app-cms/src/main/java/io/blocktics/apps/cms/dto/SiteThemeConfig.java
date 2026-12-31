@@ -322,7 +322,25 @@ public record SiteThemeConfig(
         return fromMap(merged);
     }
 
+    /** Descripción del sitio en {@code locale}: {@code themeI18n.<locale>.siteDescription} o, si falta, la del sitio. */
+    public static String siteDescription(Site site, String locale) {
+        if (site == null) return null;
+        Map<?, ?> values = localizedValues(site.getConfig() != null ? site.getConfig().get("themeI18n") : null, locale);
+        Object text = values.get("siteDescription");
+        return text != null && !text.toString().isBlank() ? text.toString() : site.getDescription();
+    }
+
     static Map<String, Object> localizedOverrides(Object themeI18n, String locale) {
+        Map<?, ?> values = localizedValues(themeI18n, locale);
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String key : TRANSLATABLE_KEYS) {
+            Object v = values.get(key);
+            if (v != null) out.put(key, v.toString());
+        }
+        return out;
+    }
+
+    private static Map<?, ?> localizedValues(Object themeI18n, String locale) {
         if (!(themeI18n instanceof Map<?, ?> byLocale) || locale == null || locale.isBlank()) return Map.of();
         String exact = locale.trim().replace('_', '-');
         int dash = exact.indexOf('-');
@@ -336,13 +354,7 @@ public record SiteThemeConfig(
                 if (e.getKey() != null && lang.equalsIgnoreCase(e.getKey().toString())) picked = e.getValue();
             }
         }
-        if (!(picked instanceof Map<?, ?> values)) return Map.of();
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (String key : TRANSLATABLE_KEYS) {
-            Object v = values.get(key);
-            if (v != null) out.put(key, v.toString());
-        }
-        return out;
+        return picked instanceof Map<?, ?> values ? values : Map.of();
     }
 
     public static SiteThemeConfig fromMap(Map<?, ?> m) {

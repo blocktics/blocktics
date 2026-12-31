@@ -64,6 +64,7 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
                     continue;
                 }
                 Map<String, Object> cm = new HashMap<>();
+                cm.put("id", c.getId() != null ? c.getId().toString() : "");
                 cm.put("title", c.getTitle() != null ? c.getTitle() : "");
                 cm.put("slug", c.getSlug() != null ? c.getSlug() : "");
                 cm.put("excerpt", c.getExcerpt() != null ? c.getExcerpt() : "");
@@ -78,6 +79,7 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
             }
         }
         templateContext.put("contents", items);
+        templateContext.put("categoryLabel", categoryFilter);
         templateContext.put("hasContents", !items.isEmpty());
     }
 
@@ -94,7 +96,7 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
                   <div class="flex items-center justify-between">
                     <h2 class="text-xl font-bold text-slate-900">{{config.title}}</h2>
                     {{#if config.category}}
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">{{config.category}}</span>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">{{categoryLabel}}</span>
                     {{/if}}
                   </div>
                   {{/if}}
@@ -123,14 +125,14 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
                         </div>
                       </div>
                       <div class="px-5 pb-4 pt-3 border-t border-slate-100">
-                        <a href="{{url}}" class="text-xs font-semibold text-brand-600 hover:text-brand-700">Leer más →</a>
+                        <a href="{{url}}" class="text-xs font-semibold text-brand-600 hover:text-brand-700">{{labels.readMore}} →</a>
                       </div>
                     </article>
                     {{/each}}
                   </div>
                   {{else}}
                   <div class="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-6 text-center text-sm text-slate-500">
-                    No hay publicaciones disponibles en esta categoría.
+                    {{labels.noContents}}
                   </div>
                   {{/if}}
                 </section>
@@ -150,7 +152,7 @@ public class CmsContentWidgetProvider implements PageWidgetProvider {
                         ConfigField.number("limit", "Cantidad máxima", "6"),
                         ConfigField.bool("showExcerpt", "Mostrar resumen (excerpt)")
                 ),
-                List.of("contents[].title", "contents[].excerpt", "contents[].category", "contents[].url", "hasContents", "config.title", "config.category", "config.showExcerpt"),
+                List.of("contents[].title", "contents[].excerpt", "contents[].category", "contents[].url", "hasContents", "config.title", "categoryLabel", "labels.readMore", "config.showExcerpt"),
                 template
         );
     }

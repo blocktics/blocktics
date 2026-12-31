@@ -2,6 +2,7 @@ package io.blocktics.apps.cms.web;
 
 import io.blocktics.apps.cms.domain.Site;
 import io.blocktics.apps.cms.dto.SiteThemeConfig;
+import io.blocktics.apps.cms.widget.NavigationTreeService;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -48,6 +49,23 @@ class CmsChromeI18nTest {
     }
 
     @Test
+    void everyLanguageHasTheSameLabels() {
+        for (String lang : List.of("en", "pt", "fr", "zh", "ja")) {
+            assertThat(CmsChromeLabels.forLocale(lang).keySet()).as(lang).isEqualTo(CmsChromeLabels.forLocale("es").keySet());
+        }
+    }
+
+    @Test
+    void siteDescriptionIsTranslatedWithFallback() {
+        Site site = new Site();
+        site.setDescription("Nuestra clínica");
+        site.setConfig(Map.of("themeI18n", Map.of("en", Map.of("siteDescription", "Our clinic"))));
+
+        assertThat(SiteThemeConfig.siteDescription(site, "en-US")).isEqualTo("Our clinic");
+        assertThat(SiteThemeConfig.siteDescription(site, "pt")).isEqualTo("Nuestra clínica");
+    }
+
+    @Test
     void navNodesTakeTranslatedTitlesBySlugIncludingChildren() {
         Map<String, Object> child = new LinkedHashMap<>(Map.of("slug", "terminos", "title", "Términos"));
         Map<String, Object> root = new LinkedHashMap<>();
@@ -56,10 +74,21 @@ class CmsChromeI18nTest {
         root.put("children", new ArrayList<>(List.of(child)));
         Map<String, Object> untouched = new LinkedHashMap<>(Map.of("slug", "bugs", "title", "Bugs"));
 
-        CmsPageViewController.localizeNavNodes(List.of(root, untouched), Map.of("acerca", "About", "terminos", "Terms"));
+        NavigationTreeService.localizeTitles(List.of(root, untouched), Map.of("acerca", "About", "terminos", "Terms"));
 
         assertThat(root.get("title")).isEqualTo("About");
         assertThat(child.get("title")).isEqualTo("Terms");
         assertThat(untouched.get("title")).isEqualTo("Bugs");
+    }
+
+    @Test
+    void localeResolverPrefersTheLocaleOfThePublicPage() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addPreferredLocale(java.util.Locale.FRENCH);
+        CmsLocaleResolver resolver = new CmsLocaleResolver();
+        assertThat(resolver.resolveLocale(request)).isEqualTo(java.util.Locale.FRENCH);
+
+        request.setAttribute(CmsLocaleResolver.ACTIVE_LOCALE, java.util.Locale.forLanguageTag("pt"));
+        assertThat(resolver.resolveLocale(request).getLanguage()).isEqualTo("pt");
     }
 }

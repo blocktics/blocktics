@@ -1154,6 +1154,15 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
                     : null;
             String title = tr.title() != null && !tr.title().isBlank() ? tr.title() : content.getTitle();
             String body = tr.body() != null ? resolveMediaRef(tr.body(), mediaUrlsByKey) : null;
+            if (spec.data() == null || spec.data().isEmpty()) {
+                // Contenido Básico: su plantilla lee estos campos, igual que en el idioma principal
+                Map<String, Object> basic = new LinkedHashMap<>();
+                basic.put("titulo", title);
+                if (tr.excerpt() != null) basic.put("descripcion", tr.excerpt());
+                if (body != null) basic.put("contenido_html", body);
+                if (data != null) basic.putAll(data);
+                data = basic;
+            }
             i18nService.saveContentTranslation(ctx.instanceId(), content.getId(), locale.trim(), title,
                     tr.excerpt(), body, data);
         });

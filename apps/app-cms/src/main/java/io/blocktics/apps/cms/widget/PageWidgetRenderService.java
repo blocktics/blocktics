@@ -3,8 +3,11 @@ package io.blocktics.apps.cms.widget;
 import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.Site;
 import io.blocktics.apps.cms.dto.PageLayoutDto;
+import io.blocktics.apps.cms.dto.SiteThemeConfig;
 import io.blocktics.apps.cms.repository.ContentRepository;
 import io.blocktics.apps.cms.service.CmsDisplayTemplateService;
+import io.blocktics.apps.cms.service.CmsI18nService;
+import io.blocktics.apps.cms.web.CmsChromeLabels;
 import io.blocktics.apps.cms.widget.provider.CmsContentWidgetProvider;
 import io.blocktics.apps.cms.widget.provider.ObjectWidgetProvider;
 import io.blocktics.platform.api.ObjectDataAPI;
@@ -86,6 +89,13 @@ public class PageWidgetRenderService {
     @Autowired(required = false)
     void setAccess(io.blocktics.platform.security.AccessService access) {
         this.access = access;
+    }
+
+    private CmsI18nService i18n;
+
+    @Autowired(required = false)
+    void setI18n(CmsI18nService i18n) {
+        this.i18n = i18n;
     }
 
     /** Lo que se muestra en lugar de un widget de datos cuando falta el permiso (ADR-0057 §7). */
@@ -200,6 +210,8 @@ public class PageWidgetRenderService {
                 : (site.getLocale() != null && !site.getLocale().isBlank() ? site.getLocale() : "es-CO");
         context.put("locale", locale);
         context.put("lang", Locale.forLanguageTag(locale.replace('_', '-')).getLanguage());
+        context.put("labels", CmsChromeLabels.forLocale(locale));
+        localizePages(context, site, currentPage, sitePages, locale);
         PageWidgetRenderContext renderContext = new PageWidgetRenderContext(
                 site.getInstanceId(),
                 dataSiteId,
@@ -225,7 +237,45 @@ public class PageWidgetRenderService {
             provider.enrichContext(widgetCode, renderContext, context);
         }
 
+        if (provider instanceof CmsContentWidgetProvider) localizeContents(context, site, locale);
         return templateEngine.render(templateBody, context);
+    }
+
+    /** Título y descripción de la página y del menú, y descripción del sitio, en {@code locale}. */
+    @SuppressWarnings("unchecked")
+    private void localizePages(Map<String, Object> context, Site site, Page currentPage, List<Page> sitePages, String locale) {
+        String siteDescription = SiteThemeConfig.siteDescription(site, locale);
+        ((Map<String, Object>) context.get("site")).put("description", siteDescription != null ? siteDescription : "");
+        if (i18n == null) return;
+        if (currentPage != null) {
+            i18n.findPageTranslation(currentPage.getId(), locale, site.getLocale()).ifPresent(tr -> {
+                Map<String, Object> page = (Map<String, Object>) context.get("page");
+                if (tr.getTitle() != null && !tr.getTitle().isBlank()) page.put("title", tr.getTitle());
+                if (tr.getDescription() != null && !tr.getDescription().isBlank()) page.put("description", tr.getDescription());
+            });
+        }
+        NavigationTreeService.localizeTitles((List<Map<String, Object>>) context.get("pages"),
+                i18n.pageTitlesBySlug(sitePages, locale, site.getLocale()));
+    }
+
+    /** Título, resumen y categoría de cada contenido listado, en {@code locale}. */
+    @SuppressWarnings("unchecked")
+    private void localizeContents(Map<String, Object> context, Site site, String locale) {
+        if (i18n == null || !(context.get("contents") instanceof List<?> items)) return;
+        for (Object raw : items) {
+            Map<String, Object> item = (Map<String, Object>) raw;
+            String id = String.valueOf(item.getOrDefault("id", ""));
+            if (id.isBlank()) continue;
+            i18n.findContentTranslation(UUID.fromString(id), locale, site.getLocale()).ifPresent(tr -> {
+                if (tr.getTitle() != null && !tr.getTitle().isBlank()) item.put("title", tr.getTitle());
+                if (tr.getSummary() != null && !tr.getSummary().isBlank()) item.put("excerpt", tr.getSummary());
+                Object category = tr.getData() != null ? tr.getData().get("categoria") : null;
+                if (category == null || category.toString().isBlank()) return;
+                item.put("category", category.toString());
+                // Con filtro, todos los contenidos son de la misma categoría
+                if (!String.valueOf(context.getOrDefault("categoryLabel", "")).isBlank()) context.put("categoryLabel", category.toString());
+            });
+        }
     }
 
     /**

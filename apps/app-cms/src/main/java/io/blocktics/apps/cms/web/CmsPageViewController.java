@@ -635,28 +635,14 @@ public class CmsPageViewController {
         Map<String, String> alternateLocaleUrls = Map.of();
         io.blocktics.apps.cms.domain.PageTranslation activeTranslation = null;
         if (cmsI18nService != null) {
-            jakarta.servlet.http.HttpServletRequest currentReq = null;
-            jakarta.servlet.http.HttpServletResponse currentResp = null;
-            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
-                currentReq = sra.getRequest();
-                currentResp = sra.getResponse();
-            }
-            String reqLang = currentReq != null ? currentReq.getParameter("lang") : null;
-            activeLocale = cmsI18nService.resolveLocale(site, reqLang, currentReq);
-            if (reqLang != null && !reqLang.isBlank() && currentResp != null) {
-                jakarta.servlet.http.Cookie langCookie = new jakarta.servlet.http.Cookie(
-                        io.blocktics.apps.cms.service.CmsI18nService.LOCALE_COOKIE, activeLocale);
-                langCookie.setPath("/");
-                langCookie.setHttpOnly(true);
-                langCookie.setMaxAge(60 * 60 * 24 * 180);
-                currentResp.addCookie(langCookie);
-            }
-            String reqUri = currentReq != null ? currentReq.getRequestURI() : "/";
-            alternateLocaleUrls = cmsI18nService.buildAlternateUrls(site, reqUri);
+            activeLocale = resolveActiveLocale(site);
+            alternateLocaleUrls = alternateUrls(site);
             activeTranslation = cmsI18nService.findPageTranslation(page.getId(), activeLocale, site.getLocale()).orElse(null);
         }
 
+        String effectiveDescription = (activeTranslation != null && activeTranslation.getDescription() != null && !activeTranslation.getDescription().isBlank())
+                ? activeTranslation.getDescription()
+                : page.getDescription();
         String layoutData = (activeTranslation != null && activeTranslation.getLayoutData() != null && !activeTranslation.getLayoutData().isBlank())
                 ? activeTranslation.getLayoutData()
                 : page.getLayoutData();
@@ -892,6 +878,8 @@ public class CmsPageViewController {
         model.addAttribute("siteCode", siteCode);
         model.addAttribute("pageBasePath", pageBasePath);
         model.addAttribute("pageTitle", effectiveTitle);
+        model.addAttribute("pageDescription", effectiveDescription);
+        model.addAttribute("siteDescription", SiteThemeConfig.siteDescription(site, activeLocale));
         model.addAttribute("pageSeo", io.blocktics.apps.cms.dto.PageSeo.parse(effectiveSeoData));
         model.addAttribute("activeLocale", activeLocale);
         model.addAttribute("supportedLocales", site.supportedLocaleList());
@@ -901,7 +889,7 @@ public class CmsPageViewController {
         Map<String, String> navTitles = cmsI18nService != null
                 ? cmsI18nService.pageTitlesBySlug(sitePages, activeLocale, site.getLocale())
                 : Map.of();
-        localizeNavNodes(headerNavTree, navTitles);
+        io.blocktics.apps.cms.widget.NavigationTreeService.localizeTitles(headerNavTree, navTitles);
         model.addAttribute("headerNavTree", headerNavTree);
         model.addAttribute("navTitles", navTitles);
         model.addAttribute("chromeLabels", CmsChromeLabels.forLocale(activeLocale));
@@ -965,6 +953,19 @@ public class CmsPageViewController {
         model.addAttribute("sidebarWidgets", zoneWidgets.getOrDefault("sidebar", Collections.emptyList()));
         model.addAttribute("footerWidgets", zoneWidgets.getOrDefault("footer", Collections.emptyList()));
         Map<UUID, String> contentTitles = new HashMap<>();
+        Map<UUID, String> contentExcerpts = new HashMap<>();
+        Map<UUID, String> contentCategories = new HashMap<>();
+        if (cmsI18nService != null) {
+            for (Content c : allResolvedContents) {
+                cmsI18nService.findContentTranslation(c.getId(), activeLocale, site.getLocale()).ifPresent(tr -> {
+                    if (tr.getSummary() != null && !tr.getSummary().isBlank()) contentExcerpts.put(c.getId(), tr.getSummary());
+                    String category = io.blocktics.apps.cms.service.CmsI18nService.categoryLabel(c, tr);
+                    if (category != null) contentCategories.put(c.getId(), category);
+                });
+            }
+        }
+        model.addAttribute("contentExcerpts", contentExcerpts);
+        model.addAttribute("contentCategories", contentCategories);
         Map<UUID, String> renderedContents = buildRenderedContents(zoneContents, allResolvedContents, fallbackContents,
                 activeLocale, site.getLocale(), contentTitles);
         model.addAttribute("renderedContents", renderedContents);
@@ -1008,19 +1009,31 @@ public class CmsPageViewController {
         return rendered;
     }
 
-    /** Sustituye los títulos de los nodos (y sus hijos) por los traducidos, según el slug de la página. */
-    @SuppressWarnings("unchecked")
-    static void localizeNavNodes(List<Map<String, Object>> nodes, Map<String, String> titlesBySlug) {
-        if (nodes == null || titlesBySlug == null || titlesBySlug.isEmpty()) return;
-        for (Map<String, Object> node : nodes) {
-            Object slug = node.get("slug");
-            if (slug != null && titlesBySlug.containsKey(slug.toString())) {
-                node.put("title", titlesBySlug.get(slug.toString()));
-            }
-            if (node.get("children") instanceof List<?> children) {
-                localizeNavNodes((List<Map<String, Object>>) children, titlesBySlug);
-            }
+    /** Idioma del visitante; {@code ?lang=} queda recordado en una cookie. */
+    private String resolveActiveLocale(Site site) {
+        if (!(org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attrs)) {
+            return cmsI18nService.resolveLocale(site, null, null);
         }
+        String requested = attrs.getRequest().getParameter("lang");
+        String locale = cmsI18nService.resolveLocale(site, requested, attrs.getRequest());
+        attrs.getRequest().setAttribute(CmsLocaleResolver.ACTIVE_LOCALE, Locale.forLanguageTag(locale.replace('_', '-')));
+        if (requested != null && !requested.isBlank() && attrs.getResponse() != null) {
+            jakarta.servlet.http.Cookie cookie = new jakarta.servlet.http.Cookie(
+                    io.blocktics.apps.cms.service.CmsI18nService.LOCALE_COOKIE, locale);
+            cookie.setPath("/");
+            cookie.setHttpOnly(true);
+            cookie.setMaxAge(60 * 60 * 24 * 180);
+            attrs.getResponse().addCookie(cookie);
+        }
+        return locale;
+    }
+
+    private Map<String, String> alternateUrls(Site site) {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        String path = attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra
+                ? sra.getRequest().getRequestURI() : "/";
+        return cmsI18nService.buildAlternateUrls(site, path);
     }
 
     /**
@@ -1045,6 +1058,22 @@ public class CmsPageViewController {
         boolean isDraft = content.getStatus() == Content.ContentStatus.DRAFT;
         List<Page> sitePages = resolveNavPages(site, routeVisibility, isAuthenticated);
 
+        String activeLocale = site.getLocale() != null ? site.getLocale() : "es";
+        Map<String, String> alternateLocaleUrls = Map.of();
+        Map<String, String> navTitles = Map.of();
+        io.blocktics.apps.cms.domain.ContentTranslation translation = null;
+        if (cmsI18nService != null) {
+            activeLocale = resolveActiveLocale(site);
+            alternateLocaleUrls = alternateUrls(site);
+            navTitles = cmsI18nService.pageTitlesBySlug(sitePages, activeLocale, site.getLocale());
+            translation = cmsI18nService.findContentTranslation(content.getId(), activeLocale, site.getLocale()).orElse(null);
+        }
+        boolean translatedTitle = translation != null && translation.getTitle() != null && !translation.getTitle().isBlank();
+        boolean translatedExcerpt = translation != null && translation.getSummary() != null && !translation.getSummary().isBlank();
+        String title = translatedTitle ? translation.getTitle() : content.getTitle();
+        String excerpt = translatedExcerpt ? translation.getSummary() : content.getExcerpt();
+        String category = io.blocktics.apps.cms.service.CmsI18nService.categoryLabel(content, translation);
+
         Page virtualPage = new Page();
         virtualPage.setTitle(content.getTitle());
         virtualPage.setSlug(content.getSlug());
@@ -1058,31 +1087,36 @@ public class CmsPageViewController {
                 ? navigationTreeService.buildNavNodes(site, virtualPage, sitePages, pageBasePath, Map.of("source", "pages", "rootMode", "root", "maxDepth", "2"))
                 : List.of();
 
+        io.blocktics.apps.cms.widget.NavigationTreeService.localizeTitles(headerNavTree, navTitles);
         model.addAttribute("page", virtualPage);
         model.addAttribute("contents", List.of(content));
         Map<UUID, String> contentTitles = new HashMap<>();
-        model.addAttribute("renderedContents", buildRenderedContents(null, null, List.of(content), null, null, contentTitles));
+        model.addAttribute("renderedContents", buildRenderedContents(null, null, List.of(content), activeLocale, site.getLocale(), contentTitles));
         model.addAttribute("contentTitles", contentTitles);
+        model.addAttribute("contentExcerpts", excerpt != null && content.getId() != null ? Map.of(content.getId(), excerpt) : Map.of());
+        model.addAttribute("contentCategories", category != null && content.getId() != null ? Map.of(content.getId(), category) : Map.of());
         model.addAttribute("renderedSections", List.of());
         model.addAttribute("hasAnySectionContent", false);
         model.addAttribute("hasLayoutZones", false);
         model.addAttribute("hasAnyWidgets", false);
         model.addAttribute("hasNavWidget", false);
         model.addAttribute("hasFooterWidget", false);
-        model.addAttribute("siteTheme", SiteThemeConfig.fromSite(site));
+        model.addAttribute("siteTheme", SiteThemeConfig.fromSite(site, activeLocale));
         model.addAttribute("sitePages", sitePages);
         model.addAttribute("headerNavTree", headerNavTree);
-        addChromeNavModel(model, sitePages, Map.of(), site.getLocale());
-        model.addAttribute("navTitles", Map.of());
-        model.addAttribute("chromeLabels", CmsChromeLabels.forLocale(site.getLocale()));
+        addChromeNavModel(model, sitePages, alternateLocaleUrls, activeLocale);
+        model.addAttribute("navTitles", navTitles);
+        model.addAttribute("chromeLabels", CmsChromeLabels.forLocale(activeLocale));
         model.addAttribute("site", site);
         model.addAttribute("siteCode", siteCode);
         model.addAttribute("pageBasePath", pageBasePath);
-        model.addAttribute("pageTitle", content.getTitle());
+        model.addAttribute("pageTitle", title);
+        model.addAttribute("pageDescription", excerpt);
+        model.addAttribute("siteDescription", SiteThemeConfig.siteDescription(site, activeLocale));
         model.addAttribute("isDraft", isDraft);
 
-        model.addAttribute("activeLocale", site.getLocale() != null ? site.getLocale() : "es");
-        model.addAttribute("alternateLocaleUrls", Map.of());
+        model.addAttribute("activeLocale", activeLocale);
+        model.addAttribute("alternateLocaleUrls", alternateLocaleUrls);
 
         model.addAttribute("isPrivatePage", false);
         // La plantilla niega este valor: si falta, Thymeleaf corta la página a la mitad

@@ -103,6 +103,21 @@ public class NavigationTreeService {
         return buildFromPages(startingPages, childrenByParent, base, currentSlug, 1, maxDepth, visited);
     }
 
+    /** Sustituye los títulos de los nodos (y sus hijos) por los traducidos, según el slug de la página. */
+    @SuppressWarnings("unchecked")
+    public static void localizeTitles(List<Map<String, Object>> nodes, Map<String, String> titlesBySlug) {
+        if (nodes == null || titlesBySlug == null || titlesBySlug.isEmpty()) return;
+        for (Map<String, Object> node : nodes) {
+            Object slug = node.get("slug");
+            if (slug != null && titlesBySlug.containsKey(slug.toString())) {
+                node.put("title", titlesBySlug.get(slug.toString()));
+            }
+            if (node.get("children") instanceof List<?> children) {
+                localizeTitles((List<Map<String, Object>>) children, titlesBySlug);
+            }
+        }
+    }
+
     private List<Page> resolveStartingPages(String rootMode,
                                             String rootPageSlug,
                                             Page currentPage,

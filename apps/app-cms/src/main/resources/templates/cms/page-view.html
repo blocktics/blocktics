@@ -7,8 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${pageSeo != null and pageSeo.hasTitle() ? pageSeo.title : pageTitle + ' — ' + site.name}">Página — Sitio</title>
     <meta name="description" th:if="${pageSeo != null and pageSeo.hasDescription()}" th:content="${pageSeo.description}">
-    <meta name="description" th:if="${(pageSeo == null or !pageSeo.hasDescription()) and page.description != null and !#strings.isEmpty(page.description)}"
-          th:content="${page.description}">
+    <meta name="description" th:if="${(pageSeo == null or !pageSeo.hasDescription()) and !#strings.isEmpty(pageDescription)}"
+          th:content="${pageDescription}">
     <meta name="keywords" th:if="${pageSeo != null and pageSeo.hasKeywords()}" th:content="${pageSeo.keywords}">
     <link rel="alternate" th:each="entry : ${alternateLocaleUrls}" th:hreflang="${entry.key}" th:href="${entry.value}"/>
 
@@ -182,6 +182,9 @@
         h1, h2, h3, h4, .font-display {
             font-family: var(--bt-font-heading);
         }
+        /* Chino y japonés: sin cursiva artificial; en japonés los títulos se parten por frases, no a mitad de palabra */
+        :is(:lang(zh), :lang(ja)) :is(blockquote, em, i) { font-style: normal; }
+        :lang(ja) :is(h1, h2, h3, h4, a, button) { word-break: auto-phrase; }
         /* Radio y estilo de tarjetas controlado globalmente por el tema del sitio */
         #main-content-canvas .content-item,
         #main-content-canvas article,
@@ -1244,23 +1247,23 @@
                         <!-- Contenido editorial estándar (artículo con imagen, metadatos y cuerpo prose) -->
                         <th:block th:if="${block.content.structureId == null}">
                             <div th:if="${block.content.featuredImageUrl != null and !#strings.isEmpty(block.content.featuredImageUrl)}" class="w-full max-h-96 overflow-hidden bg-slate-100">
-                                <img th:src="${block.content.featuredImageUrl}" th:alt="${block.content.title}" class="w-full h-full object-cover">
+                                <img th:src="${block.content.featuredImageUrl}" th:alt="${contentTitles?.get(block.content.id) ?: block.content.title}" class="w-full h-full object-cover">
                             </div>
                             <div class="bt-content-body p-6 sm:p-8">
                                 <div th:if="${(block.content.category != null and !#strings.isEmpty(block.content.category)) or block.content.publishedAt != null or block.content.readingTimeMinutes != null}"
                                      class="bt-content-meta flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-slate-500 mb-3">
                                     <span th:if="${block.content.category != null and !#strings.isEmpty(block.content.category)}"
                                           class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider bg-brand-50 text-brand-700"
-                                          th:text="${block.content.category}"></span>
+                                          th:text="${contentCategories?.get(block.content.id) ?: block.content.category}"></span>
                                     <span th:if="${block.content.publishedAt != null}" th:text="${#temporals.format(block.content.publishedAt, 'dd/MM/yyyy')}"></span>
-                                    <span th:if="${block.content.readingTimeMinutes != null}" th:text="${block.content.readingTimeMinutes + ' min de lectura'}"></span>
+                                    <span th:if="${block.content.readingTimeMinutes != null}" th:text="${block.content.readingTimeMinutes + ' ' + (chromeLabels?.get('minRead') ?: 'min de lectura')}"></span>
                                 </div>
                                 <h2 class="bt-content-title text-2xl sm:text-3xl font-bold text-slate-900 mb-4"
                                     th:if="${block.content.title != null and block.content.title != page.title}"
                                     th:text="${contentTitles?.get(block.content.id) ?: block.content.title}"></h2>
                                 <p th:if="${block.content.excerpt != null and !#strings.isEmpty(block.content.excerpt)}"
                                    class="bt-content-excerpt text-base text-slate-600 mb-6 italic border-l-4 border-brand-500 pl-4 py-1"
-                                   th:text="${block.content.excerpt}"></p>
+                                   th:text="${contentExcerpts?.get(block.content.id) ?: block.content.excerpt}"></p>
                                 <div class="prose prose-slate prose-lg max-w-none text-slate-800 leading-relaxed overflow-x-auto"
                                      th:utext="${renderedContents != null and renderedContents.containsKey(block.content.id) ? renderedContents.get(block.content.id) : ''}"></div>
                                 <div th:if="${block.content.tags != null and !#strings.isEmpty(block.content.tags)}"
@@ -1317,13 +1320,13 @@
                  class="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow overflow-hidden">
                 <div th:if="${content.featuredImageUrl != null and !#strings.isEmpty(content.featuredImageUrl)}"
                      class="w-full max-h-96 overflow-hidden bg-slate-100">
-                    <img th:src="${content.featuredImageUrl}" th:alt="${content.title}" class="w-full h-full object-cover">
+                    <img th:src="${content.featuredImageUrl}" th:alt="${contentTitles?.get(content.id) ?: content.title}" class="w-full h-full object-cover">
                 </div>
                 <div class="p-6 sm:p-8">
                     <div class="flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-slate-500 mb-3">
                         <span th:if="${content.category != null and !#strings.isEmpty(content.category)}"
                               class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider bg-brand-50 text-brand-700"
-                              th:text="${content.category}"></span>
+                              th:text="${contentCategories?.get(content.id) ?: content.category}"></span>
                         <span th:if="${content.publishedAt != null}" class="inline-flex items-center gap-1">
                             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -1334,24 +1337,24 @@
                             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            <span th:text="${content.readingTimeMinutes} + ' min de lectura'"></span>
+                            <span th:text="${content.readingTimeMinutes + ' ' + (chromeLabels?.get('minRead') ?: 'min de lectura')}"></span>
                         </span>
                     </div>
 
                     <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-4"
                         th:if="${content.title != null and content.title != page.title}"
-                        th:text="${content.title}"></h2>
+                        th:text="${contentTitles?.get(content.id) ?: content.title}"></h2>
 
                     <p th:if="${content.excerpt != null and !#strings.isEmpty(content.excerpt)}"
                        class="text-base text-slate-600 mb-6 italic border-l-4 border-brand-500 pl-4 py-1"
-                       th:text="${content.excerpt}"></p>
+                       th:text="${contentExcerpts?.get(content.id) ?: content.excerpt}"></p>
 
                     <div class="prose prose-slate prose-lg max-w-none text-slate-800 leading-relaxed overflow-x-auto"
                          th:utext="${renderedContents != null and renderedContents.containsKey(content.id) ? renderedContents.get(content.id) : ''}"></div>
 
                     <div th:if="${content.tags != null and !#strings.isEmpty(content.tags)}"
                          class="mt-6 pt-4 border-t border-slate-100 flex flex-wrap gap-1.5 items-center">
-                        <span class="text-xs text-slate-400 mr-1">Etiquetas:</span>
+                        <span class="text-xs text-slate-400 mr-1" th:text="${chromeLabels?.get('tags') ?: 'Etiquetas:'}">Etiquetas:</span>
                         <span th:each="tag : ${#strings.arraySplit(content.tags, ',')}"
                               class="inline-block px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600 font-medium"
                               th:text="${#strings.trim(tag)}"></span>
@@ -1397,7 +1400,7 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                 </svg>
-                <span>Volver a <strong th:text="${parentPage.title}">página anterior</strong></span>
+                <span><span th:text="${chromeLabels?.get('backTo') ?: 'Volver a'}">Volver a</span> <strong th:text="${navTitles?.get(parentPage.slug) ?: parentPage.title}">página anterior</strong></span>
             </a>
         </div>
 
@@ -1584,7 +1587,7 @@
                 <img th:if="${!#strings.isEmpty(siteTheme.logoUrl)}" th:src="${siteTheme.logoUrl}" th:alt="${site.name}" class="h-8 w-auto object-contain"/>
                 <span class="text-lg font-extrabold" th:text="${site.name}">Sitio</span>
             </div>
-            <p th:if="${site.description}" class="text-sm opacity-75 max-w-xl mx-auto" th:text="${site.description}"></p>
+            <p th:if="${siteDescription}" class="text-sm opacity-75 max-w-xl mx-auto" th:text="${siteDescription}"></p>
             <div th:if="${footerPages != null and !footerPages.isEmpty()}" class="flex flex-wrap justify-center gap-4 text-sm">
                 <a th:each="sp : ${footerPages}" th:href="${(sp.isPublic ? '/public/' : '/private/') + siteCode + '/' + sp.slug}" class="opacity-80 hover:opacity-100" th:text="${navTitles?.get(sp.slug) ?: sp.title}">Página</a>
             </div>
@@ -1602,12 +1605,12 @@
             <div th:if="${siteTheme != null and siteTheme.footerLayout == 'cta-band'}"
                  class="p-6 sm:p-8 rounded-2xl bg-brand-600 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h3 class="text-lg font-extrabold" th:text="'¿Listo para comenzar con ' + ${site.name} + '?'"></h3>
-                    <p class="text-sm text-white/85 mt-1" th:text="${site.description != null ? site.description : 'Descubre todo lo que tenemos para ofrecerte.'}"></p>
+                    <h3 class="text-lg font-extrabold" th:text="${#strings.replace(chromeLabels?.get('ready') ?: '¿Listo para comenzar con {site}?', '{site}', site.name)}"></h3>
+                    <p class="text-sm text-white/85 mt-1" th:text="${siteDescription != null ? siteDescription : 'Descubre todo lo que tenemos para ofrecerte.'}"></p>
                 </div>
                 <a th:href="${!#strings.isEmpty(siteTheme.headerCtaUrl) ? siteTheme.headerCtaUrl : (pageBasePath != null ? pageBasePath : '/public/' + siteCode)}"
                    class="px-5 py-2.5 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-100 transition-colors shrink-0"
-                   th:text="${!#strings.isEmpty(siteTheme.headerCtaLabel) ? siteTheme.headerCtaLabel : 'Contáctanos'}">Contáctanos</a>
+                   th:text="${!#strings.isEmpty(siteTheme.headerCtaLabel) ? siteTheme.headerCtaLabel : (chromeLabels?.get('contact') ?: 'Contáctanos')}">Contáctanos</a>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div>
@@ -1615,10 +1618,10 @@
                         <img th:if="${siteTheme != null and !#strings.isEmpty(siteTheme.logoUrl)}" th:src="${siteTheme.logoUrl}" th:alt="${site.name}" class="h-7 w-auto object-contain"/>
                         <span class="text-base font-extrabold" th:text="${site.name}">Sitio</span>
                     </div>
-                    <p class="text-sm opacity-75" th:text="${site.description}"></p>
+                    <p class="text-sm opacity-75" th:text="${siteDescription}"></p>
                 </div>
                 <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider opacity-60 mb-3">Navegación</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-wider opacity-60 mb-3" th:text="${chromeLabels?.get('navigation') ?: 'Navegación'}">Navegación</h4>
                     <ul class="space-y-2 text-sm">
                         <li th:each="sp : ${footerPages}">
                             <a th:href="${(sp.isPublic ? '/public/' : '/private/') + siteCode + '/' + sp.slug}" class="opacity-80 hover:opacity-100 transition-opacity" th:text="${navTitles?.get(sp.slug) ?: sp.title}">Página</a>
@@ -1626,7 +1629,7 @@
                     </ul>
                 </div>
                 <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider opacity-60 mb-3">Información</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-wider opacity-60 mb-3" th:text="${chromeLabels?.get('information') ?: 'Información'}">Información</h4>
                     <div class="flex items-center gap-3 text-xs opacity-70">
                 <span th:text="'© ' + ${#dates.year(#dates.createNow())} + ' ' + ${site.name} + '. ' + ${chromeLabels?.get('rights') ?: 'Todos los derechos reservados.'}"></span>
                 <span>·</span>

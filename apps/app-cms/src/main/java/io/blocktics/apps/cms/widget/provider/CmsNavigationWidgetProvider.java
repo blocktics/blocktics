@@ -49,7 +49,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
 
         String template = """
                 {{#if config.isVertical}}
-                <nav class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs" aria-label="Navegación lateral">
+                <nav class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs" aria-label="{{labels.sideNav}}">
                   {{#if config.title}}
                   <div class="pb-2.5 mb-2.5 border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-500">{{config.title}}</div>
                   {{else}}
@@ -95,7 +95,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                     {{/each}}
                   </ul>
                   {{else}}
-                  <p class="text-xs text-slate-400 italic px-2 py-1">Sin elementos en este nivel de navegación.</p>
+                  <p class="text-xs text-slate-400 italic px-2 py-1">{{labels.noNavItems}}</p>
                   {{/if}}
                   {{#if config.ctaUrl}}
                   <div class="mt-4 pt-3 border-t border-slate-100">
@@ -106,7 +106,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                   {{/if}}
                 </nav>
                 {{else}}
-                <nav x-data="{ open: false }" class="bg-white/85 backdrop-blur-md border border-slate-200/80 rounded-2xl px-4 sm:px-6 py-3.5 shadow-sm relative z-30" aria-label="Navegación principal">
+                <nav x-data="{ open: false }" class="bg-white/85 backdrop-blur-md border border-slate-200/80 rounded-2xl px-4 sm:px-6 py-3.5 shadow-sm relative z-30" aria-label="{{labels.navigation}}">
                   <div class="flex items-center justify-between gap-4">
                     {{#if config.showBrand}}
                     <a href="{{pageBasePath}}" class="flex items-center gap-2.5 text-base font-extrabold tracking-tight text-slate-900 hover:text-brand-600 transition-colors shrink-0">
@@ -155,7 +155,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                         {{config.ctaLabel}}
                       </a>
                       {{/if}}
-                      <button type="button" @click="open = !open" class="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label="Abrir menú">
+                      <button type="button" @click="open = !open" class="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label="{{labels.menu}}">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                       </button>
                     </div>
@@ -210,7 +210,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
         String template = """
                 <header class="bg-white border border-slate-200 rounded-xl px-6 py-5 shadow-xs">
                   {{#if config.showBreadcrumbs}}
-                  <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                  <nav aria-label="{{labels.breadcrumb}}" class="flex items-center gap-2 text-xs text-slate-500 mb-2">
                     <a href="{{pageBasePath}}" class="hover:text-brand-600 font-medium">{{config.homeLabel}}</a>
                     <span class="text-slate-300">/</span>
                     <span class="text-slate-800 font-semibold">{{page.title}}</span>
@@ -266,7 +266,7 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                     </div>
                     {{#if config.showNavLinks}}
                     <div>
-                      <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Navegación</h4>
+                      <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{{labels.navigation}}</h4>
                       <ul class="space-y-2 text-sm">
                         {{#each pages}}
                         <li><a href="{{url}}" class="hover:text-white transition-colors">{{title}}</a></li>
@@ -275,17 +275,17 @@ public class CmsNavigationWidgetProvider implements PageWidgetProvider {
                     </div>
                     {{/if}}
                     <div>
-                      <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Contacto</h4>
+                      <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{{labels.contactTitle}}</h4>
                       <ul class="space-y-2 text-sm text-slate-400">
-                        {{#if config.phone}}<li>Tel: {{config.phone}}</li>{{/if}}
-                        {{#if config.email}}<li>Email: {{config.email}}</li>{{/if}}
+                        {{#if config.phone}}<li>{{labels.phone}} {{config.phone}}</li>{{/if}}
+                        {{#if config.email}}<li>{{labels.email}} {{config.email}}</li>{{/if}}
                         {{#if config.address}}<li>{{config.address}}</li>{{/if}}
                       </ul>
                     </div>
                   </div>
                   <div class="mt-8 pt-6 border-t border-slate-800 text-xs text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
-                    <span>© {{currentYear}} {{site.name}}. Todos los derechos reservados.</span>
-                    <span>Impulsado por BlockTics</span>
+                    <span>© {{currentYear}} {{site.name}}. {{labels.rights}}</span>
+                    <span>{{labels.poweredBy}} BlockTics</span>
                   </div>
                 </footer>
                 """;

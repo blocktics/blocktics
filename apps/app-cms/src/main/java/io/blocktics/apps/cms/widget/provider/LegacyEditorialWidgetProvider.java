@@ -409,10 +409,10 @@ public class LegacyEditorialWidgetProvider implements PageWidgetProvider {
                   <h3 class="text-lg font-bold text-slate-900">{{config.title}}</h3>
                   {{#if config.subtitle}}<p class="mt-1 text-sm text-slate-600">{{config.subtitle}}</p>{{/if}}
                   <dl class="mt-4 space-y-2.5 text-sm text-slate-700">
-                    {{#if config.phone}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Teléfono:</dt><dd>{{config.phone}}</dd></div>{{/if}}
-                    {{#if config.email}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Email:</dt><dd>{{config.email}}</dd></div>{{/if}}
-                    {{#if config.hours}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Horario:</dt><dd>{{config.hours}}</dd></div>{{/if}}
-                    {{#if config.address}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Dirección:</dt><dd>{{config.address}}</dd></div>{{/if}}
+                    {{#if config.phone}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.phone}}</dt><dd>{{config.phone}}</dd></div>{{/if}}
+                    {{#if config.email}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.email}}</dt><dd>{{config.email}}</dd></div>{{/if}}
+                    {{#if config.hours}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.hours}}</dt><dd>{{config.hours}}</dd></div>{{/if}}
+                    {{#if config.address}}<div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.address}}</dt><dd>{{config.address}}</dd></div>{{/if}}
                   </dl>
                   {{#if config.ctaUrl}}
                   <a href="{{config.ctaUrl}}" class="mt-5 inline-flex w-full items-center justify-center px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors">{{config.ctaLabel}}</a>

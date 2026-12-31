@@ -481,16 +481,16 @@ public final class BuiltInContentCatalog {
                   {{/if}}
                   <dl class="mt-4 space-y-2.5 text-sm text-slate-700">
                     {{#if telefono}}
-                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Teléfono:</dt><dd>{{telefono}}</dd></div>
+                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.phone}}</dt><dd>{{telefono}}</dd></div>
                     {{/if}}
                     {{#if correo}}
-                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Email:</dt><dd>{{correo}}</dd></div>
+                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.email}}</dt><dd>{{correo}}</dd></div>
                     {{/if}}
                     {{#if horario}}
-                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Horario:</dt><dd>{{horario}}</dd></div>
+                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.hours}}</dt><dd>{{horario}}</dd></div>
                     {{/if}}
                     {{#if direccion}}
-                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">Dirección:</dt><dd>{{direccion}}</dd></div>
+                    <div class="flex items-start gap-2"><dt class="font-semibold text-slate-500 min-w-[70px]">{{labels.address}}</dt><dd>{{direccion}}</dd></div>
                     {{/if}}
                   </dl>
                   {{#if cta_url}}

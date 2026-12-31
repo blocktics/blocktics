@@ -4,6 +4,7 @@ import io.blocktics.apps.cms.domain.Content;
 import io.blocktics.apps.cms.domain.ContentStructure;
 import io.blocktics.apps.cms.domain.ContentTemplate;
 import io.blocktics.apps.cms.security.CmsHtmlSanitizer;
+import io.blocktics.apps.cms.web.CmsChromeLabels;
 import io.blocktics.apps.cms.widget.AdtTemplateEngine;
 import org.springframework.stereotype.Service;
 
@@ -82,6 +83,7 @@ public class ContentRenderService {
         Map<String, Object> sampleData = contentStructureService.generateSampleData(structure);
         Map<String, Object> ctx = new HashMap<>(sampleData);
         ctx.put("data", sampleData);
+        ctx.putIfAbsent("labels", CmsChromeLabels.forLocale(null));
 
         Map<String, Object> meta = new HashMap<>();
         meta.put("title", structure != null ? "Ejemplo: " + structure.getName() : "Contenido de ejemplo");
@@ -95,11 +97,11 @@ public class ContentRenderService {
     }
 
     private Map<String, Object> buildContext(Content content, io.blocktics.apps.cms.domain.ContentTranslation tr) {
-        Map<String, Object> data = tr != null && tr.getData() != null && !tr.getData().isEmpty()
-                ? tr.getData()
-                : (content.getData() != null ? content.getData() : Collections.emptyMap());
+        Map<String, Object> data = new HashMap<>(content.getData() != null ? content.getData() : Collections.emptyMap());
+        if (tr != null && tr.getData() != null) data.putAll(tr.getData());
         Map<String, Object> ctx = new HashMap<>(data);
         ctx.put("data", data);
+        ctx.putIfAbsent("labels", CmsChromeLabels.forLocale(tr != null ? tr.getLocale() : null));
 
         Map<String, Object> meta = new HashMap<>();
         meta.put("id", content.getId() != null ? content.getId().toString() : "");
@@ -108,7 +110,8 @@ public class ContentRenderService {
         meta.put("slug", content.getSlug() != null ? content.getSlug() : "");
         String excerpt = tr != null && tr.getSummary() != null && !tr.getSummary().isBlank() ? tr.getSummary() : content.getExcerpt();
         meta.put("excerpt", excerpt != null ? excerpt : "");
-        meta.put("category", content.getCategory() != null ? content.getCategory() : "");
+        String category = CmsI18nService.categoryLabel(content, tr);
+        meta.put("category", category != null ? category : "");
         meta.put("tags", content.getTags() != null ? content.getTags() : "");
         meta.put("featuredImageUrl", content.getFeaturedImageUrl() != null ? content.getFeaturedImageUrl() : "");
         meta.put("publishedAt", content.getPublishedAt() != null ? content.getPublishedAt().toString() : "");

@@ -88,6 +88,30 @@ initializer completo y se revierte la transacción.
 
 ---
 
+## Varios idiomas
+
+El selector aparece en la cabecera si el sitio tiene más de un idioma y el tema lleva `showLocaleSwitcher` (RULE-CONTENT-008).
+Los textos fijos (pie, «Leer más»…) existen en `es`, `en`, `pt`, `fr`, `zh` y `ja`; en otro idioma salen en español.
+
+```json
+// site.json
+"locale": "es-CO",
+"supportedLocales": ["es-CO", "en"],
+"theme": { "showLocaleSwitcher": true, "headerCtaLabel": "Contacto" },
+"themeTranslations": { "en": { "headerCtaLabel": "Contact", "siteDescription": "Our clinic" } }
+
+// pages.json: título y descripción. Las secciones se comparten
+"translations": { "en": { "title": "Home", "description": "Welcome" } }
+
+// pages.json: textos de un widget, dentro de su config
+"config": { "homeLabel": "Inicio", "i18n": { "en": { "homeLabel": "Home" } } }
+
+// contents.json: solo hacen falta los campos que cambian. En data, las listas van completas
+"translations": { "en": { "title": "…", "excerpt": "…", "body": "…", "data": { "categoria": "Guides" } } }
+```
+
+---
+
 ## `objects.json`
 
 Lista de objetos. Los campos usan el mismo formato que el editor de *Objetos Dinámicos*.
