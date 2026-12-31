@@ -122,6 +122,17 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 
 ---
 
+## Apariencia
+
+**RULE-THEME-001 — Forma de la cabecera y qué hace al bajar**
+- Source: `SiteThemeConfig`, `page-view.html`, `sites/customizer.html`
+- Rule: `headerLayout` elige la forma. `floating` es una cápsula centrada; el defecto lo da el preset del sitio
+- Rule: `headerScroll` (`compact` por defecto, `logo`, `full`) solo se aplica con `floating` y `headerSticky`. El espacio que
+  ocupa la cabecera no cambia al bajar, para que la página no salte
+- Rule: Con `logo`, el menú vuelve al subir, con el cursor o al llegar con el teclado. En táctil queda el botón de menú
+- Rule: Guardar desde Apariencia conserva `primaryDark` y `primarySoft` si el color primario no cambia
+- Estado: activa
+
 ## Buscadores y redes
 
 **RULE-SEO-001 — Una dirección principal por página**

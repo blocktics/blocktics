@@ -38,6 +38,37 @@ class SiteThemeChromeOptionsTest {
     }
 
     @Test
+    void floatingHeaderIsAcceptedAndRoundTrips() {
+        SiteThemeConfig t = SiteThemeConfig.fromMap(Map.of("headerLayout", "floating"));
+        assertThat(t.headerLayout()).isEqualTo("floating");
+        assertThat(SiteThemeConfig.fromMap(t.toMap())).isEqualTo(t);
+        assertThat(SiteThemeConfig.validate(Map.of("headerLayout", "floating"))).isEmpty();
+        assertThat(SiteThemeConfig.fromMap(Map.of("headerLayout", "otra")).headerLayout())
+                .isEqualTo(SiteThemeConfig.fromMap(Map.of()).headerLayout());
+    }
+
+    @Test
+    void headerScrollDefaultsToCompactAndRoundTrips() {
+        assertThat(SiteThemeConfig.fromMap(Map.of()).headerScroll()).isEqualTo("compact");
+        assertThat(SiteThemeConfig.fromMap(Map.of("headerScroll", "nada")).headerScroll()).isEqualTo("compact");
+        SiteThemeConfig t = SiteThemeConfig.fromMap(Map.of("headerScroll", "logo"));
+        assertThat(t.headerScroll()).isEqualTo("logo");
+        assertThat(SiteThemeConfig.fromMap(t.toMap())).isEqualTo(t);
+        assertThat(SiteThemeConfig.validate(t.toMap())).isEmpty();
+    }
+
+    @Test
+    void customizerKeepsBrandShadesUnlessPrimaryChanges() {
+        Map<String, Object> current = Map.of("primaryColor", "#2563eb", "primaryDark", "#1e40af", "primarySoft", "#eff6ff");
+        SiteThemeConfig same = SiteThemeConfig.fromCustomizer(Map.of("primaryColor", "#2563EB"), current);
+        assertThat(same.primaryDark()).isEqualTo("#1e40af");
+        assertThat(same.primarySoft()).isEqualTo("#eff6ff");
+        SiteThemeConfig changed = SiteThemeConfig.fromCustomizer(Map.of("primaryColor", "#059669"), current);
+        assertThat(changed.primaryDark()).isNotEqualTo("#1e40af");
+        assertThat(SiteThemeConfig.fromCustomizer(Map.of("primaryColor", "#2563eb"), null)).isNotNull();
+    }
+
+    @Test
     void validateReportsWhatFromMapWouldIgnore() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("preset", "emerald-gold");

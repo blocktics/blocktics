@@ -416,10 +416,10 @@ public class CmsSiteAdminController {
                                             @RequestBody Map<String, Object> themePayload) {
         UUID instanceId = resolveTenant().instanceId();
         return siteRepository.findByIdAndInstanceId(id, instanceId).map(site -> {
-            SiteThemeConfig theme = SiteThemeConfig.fromMap(themePayload);
             Map<String, Object> cfg = site.getConfig() != null
                     ? new LinkedHashMap<>(site.getConfig())
                     : new LinkedHashMap<>();
+            SiteThemeConfig theme = SiteThemeConfig.fromCustomizer(themePayload, cfg.get("theme"));
             cfg.put("theme", theme.toMap());
             site.setConfig(cfg);
             siteRepository.save(site);
