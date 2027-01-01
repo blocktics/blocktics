@@ -108,6 +108,15 @@ Los IDs son referenciales: `AGENTS.md`, el código y las pruebas los citan.
 - Rule: Se gestionan en `/admin/profile` o en `/api/v1/auth/tokens` con JWT; un token de API no puede crear ni revocar otros
 - Estado: activa | Configurable: No
 
+**RULE-AUTH-011 — Acceso con la marca del sitio**
+- Source: `LoginBrand`, `auth/brand.html`, `CmsLoginBranding`; contrato `LoginBrandingProvider` (`blocktics-sdk`)
+- Rule: El login y el código de verificación muestran el logo y el tema del sitio cuyo dominio coincide con la dirección o, si no hay, del sitio principal. Solo cuentan los sitios activos. Sin ninguno, llevan la marca de BlockTics
+- Rule: Siempre dicen «Desarrollado sobre BlockTics», con enlace a `blocktics.brand.url`
+- Rule: El modo claro u oscuro es el que el visitante eligió en el sitio o, si no eligió, el del tema. En oscuro se usa el logo en blanco (`theme.darkLogoUrl`); si falta, el normal va sobre una placa clara, salvo que el esquema del tema ya sea oscuro
+- Rule: La marca no cambia adónde llega el usuario: eso depende de `theme.privateLayout`
+- Qué necesita cada sitio: [guía de workspaces](../guides/extension-workspace.md#login-con-la-marca-del-sitio)
+- Estado: activa
+
 ---
 
 ### Sesiones

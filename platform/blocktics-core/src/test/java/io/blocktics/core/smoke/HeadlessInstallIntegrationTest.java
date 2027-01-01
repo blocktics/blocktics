@@ -5,14 +5,17 @@ import io.blocktics.auth.domain.User;
 import io.blocktics.auth.repository.MfaSecretRepository;
 import io.blocktics.auth.repository.UserRepository;
 import io.blocktics.auth.service.MfaService;
+import io.blocktics.auth.web.LoginStage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -69,6 +72,7 @@ class HeadlessInstallIntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired MfaService mfaService;
     @Autowired MfaSecretRepository mfaSecretRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
 
     @Test
     void configuredAccountCanAdministerThePlatform() throws Exception {
@@ -94,6 +98,30 @@ class HeadlessInstallIntegrationTest {
         mfaSecretRepository.save(secret);
         assertThat(mockMvc.perform(get("/admin/monitoring").session(session)).andReturn().getResponse().getStatus())
             .as("pantalla solo para SUPER_ADMIN").isEqualTo(200);
+    }
+
+    /** RULE-AUTH-011 */
+    @Test
+    void loginShowsTheSiteAndKeepsTheBlockTicsCredit() throws Exception {
+        jdbcTemplate.update("""
+            INSERT INTO sites (instance_id, organization_id, name, code, domain, config)
+            SELECT instance_id, id, 'Panadería Ana', 'panaderia', 'panaderia.test', '{"theme": {"logoUrl": "/cms/panaderia/logo.svg"}}'::jsonb
+            FROM organizations LIMIT 1""");
+        String login = mockMvc.perform(get("/login").with(onSite())).andReturn().getResponse().getContentAsString();
+        assertThat(login).contains("Iniciar sesión — Panadería Ana", "/cms/panaderia/logo.svg", "Volver al sitio", "Desarrollado sobre", "https://www.blocktics.org")
+            .doesNotContain("blocktics-logo.svg");
+
+        MockHttpSession pending = new MockHttpSession();
+        new LoginStage(UUID.randomUUID(), true, false).saveIn(pending);
+        assertThat(mockMvc.perform(get("/login/mfa").with(onSite()).session(pending)).andReturn().getResponse().getContentAsString())
+            .contains("Introduce tu código", "Volver al sitio").doesNotContain("blocktics-logo.svg");
+    }
+
+    private static RequestPostProcessor onSite() {
+        return request -> {
+            request.setServerName("panaderia.test");
+            return request;
+        };
     }
 
     private UUID setUpMfa() {

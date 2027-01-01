@@ -99,6 +99,25 @@ de colores fijos: `var(--bt-card)`, `var(--bt-surface)`, `var(--bt-text)`, `var(
 no sea `#rrggbb` o `preset` inexistente deja un `WARN site.json (<sitio>): …` en el log (antes se ignoraban
 en silencio).
 
+### Login con la marca del sitio
+
+`/login` y el código de verificación muestran el logo y el tema del sitio sin configurar nada aparte (RULE-AUTH-011). Lo que
+necesita cada sitio en `site.json`:
+
+| Clave | Para qué | Si falta |
+|-------|----------|----------|
+| `isDefault: true` (uno por instalación) o `domain` igual a la dirección real | Saber de qué sitio es el login | Login de BlockTics |
+| Sitio activo | Un sitio inactivo no presta su marca | Login de BlockTics |
+| `theme.logoUrl` | Logo. SVG o PNG con fondo transparente, desde 160 px de alto, en una ruta pública (`/cms/<sitio>/…`) | Solo el nombre del sitio |
+| `theme.darkLogoUrl` | El logo en blanco, con fondo transparente, para el modo oscuro. Solo lo usa el login: la cabecera sigue con `logoUrl` | El normal sobre una placa clara |
+| `theme.showSiteNameWithLogo` | `false` si el logo ya incluye el nombre | El del `preset` |
+| `theme.primaryColor`, `primaryDark` | Botón. El texto sale blanco o negro según lo claro que sea el color | Los del `preset` |
+| `theme.surfaceColor`, `textColor`, `bgType` y `bgGradient*` | Fondo y texto de la página | Los del `preset` |
+| `theme.headingFont`, `bodyFont`, `borderRadius` | Letra y esquinas. Las fuentes deben estar en Google Fonts | Las del `preset` |
+| `theme.colorScheme`, `colorSchemeToggle`, `dark*Color` | Modo oscuro | Solo modo claro |
+
+`customCss` no se aplica al login.
+
 ### Traducciones
 
 El idioma activo sale de `?lang=` (que queda en la cookie `bt_locale`), luego `Accept-Language` y por último

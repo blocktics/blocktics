@@ -115,7 +115,7 @@ Las páginas privadas usaban el mismo diseño que la tienda pública: cabecera g
   - «Ver el sitio público» y «Cerrar sesión»;
   - en el celular, el menú es un cajón.
   - Mantiene los colores, el logo y la tipografía del sitio. Las secciones no pintan su fondo, para que las tarjetas de los widgets se lean sobre un fondo neutro.
-- **Login con la marca:** si el sitio del host o, si no hay, el sitio principal usa `app`, la pantalla de inicio de sesión muestra su nombre, logo y colores y un enlace para volver al sitio. Va por el SPI `LoginBrandingProvider` que implementa app-cms. Sin un sitio así, el login sigue siendo el de BlockTics.
+- **Login con la marca:** si el sitio del host o, si no hay, el sitio principal usa `app`, la pantalla de inicio de sesión muestra su nombre, logo y colores y un enlace para volver al sitio. Va por el SPI `LoginBrandingProvider` que implementa app-cms. Sin un sitio así, el login sigue siendo el de BlockTics. *Cambiado el 2027-01-01: la marca ya no depende de `app`, la presta cualquier sitio (RULE-AUTH-011).*
 
 ### 8. Tableros: gráficos y datos nuevos (2026-12-16)
 

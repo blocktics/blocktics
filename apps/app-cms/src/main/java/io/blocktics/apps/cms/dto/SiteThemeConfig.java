@@ -63,7 +63,8 @@ public record SiteThemeConfig(
         String headerSecondaryCtaLabel,
         String headerSecondaryCtaUrl,
         // Selector de idioma en la cabecera (solo se pinta si el sitio tiene más de un idioma)
-        boolean showLocaleSwitcher
+        boolean showLocaleSwitcher,
+        String darkLogoUrl         // logo en blanco, para fondos oscuros (vacío = no hay)
 ) {
 
     /** Valores admitidos por campo enumerado; los usa {@link #fromMap} y {@link #validate}. */
@@ -94,7 +95,7 @@ public record SiteThemeConfig(
             "bgGradientFrom", "bgGradientVia", "bgGradientTo", "darkSurfaceColor", "darkCardColor", "darkTextColor");
 
     private static final List<String> FREE_KEYS = List.of(
-            "label", "headingFont", "bodyFont", "logoUrl", "showSiteNameWithLogo", "headerCtaLabel", "headerCtaUrl",
+            "label", "headingFont", "bodyFont", "logoUrl", "darkLogoUrl", "showSiteNameWithLogo", "headerCtaLabel", "headerCtaUrl",
             "headerSticky", "customCss", "colorSchemeToggle", "headerSecondaryCtaLabel", "headerSecondaryCtaUrl",
             "showLocaleSwitcher");
 
@@ -135,7 +136,7 @@ public record SiteThemeConfig(
                     "site",
                     "dark", true, "#08090a", "#121414", "#f1f5f9",
                     "", "",
-                    true
+                    true, ""
             );
             default -> base("modern-indigo", "Modern Indigo", "#4f46e5", "#3730a3", "#eef2ff", "#06b6d4", "#f8fafc", "#0f172a", "Plus Jakarta Sans", "Inter", "split-cta", "glass", "columns-3", "dark");
         };
@@ -159,7 +160,7 @@ public record SiteThemeConfig(
                 "site",
                 "light", false, "#0b1120", "#111827", "#e5e7eb",
                 "", "",
-                true
+                true, ""
         );
     }
 
@@ -262,6 +263,7 @@ public record SiteThemeConfig(
         map.put("headerSecondaryCtaLabel", headerSecondaryCtaLabel);
         map.put("headerSecondaryCtaUrl", headerSecondaryCtaUrl);
         map.put("showLocaleSwitcher", showLocaleSwitcher);
+        map.put("darkLogoUrl", darkLogoUrl);
         return map;
     }
 
@@ -427,7 +429,8 @@ public record SiteThemeConfig(
                 sanitizeColor(asString(m.get("darkTextColor"), base.darkTextColor()), base.darkTextColor()),
                 asString(m.get("headerSecondaryCtaLabel"), base.headerSecondaryCtaLabel()),
                 sanitizeUrl(asString(m.get("headerSecondaryCtaUrl"), base.headerSecondaryCtaUrl())),
-                asBoolean(m.get("showLocaleSwitcher"), base.showLocaleSwitcher())
+                asBoolean(m.get("showLocaleSwitcher"), base.showLocaleSwitcher()),
+                sanitizeUrl(asString(m.get("darkLogoUrl"), base.darkLogoUrl()))
         );
     }
 

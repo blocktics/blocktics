@@ -4,56 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${brand != null ? 'Iniciar sesión — ' + brand.name() : 'Iniciar sesión — BlockTics'}">Iniciar sesión — BlockTics</title>
-    <th:block th:if="${brand == null}">
-        <link rel="icon" type="image/svg+xml" th:href="@{/images/brand/favicon.svg}">
-        <link rel="alternate icon" th:href="@{/images/brand/favicon.ico}">
-    </th:block>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script th:inline="javascript">
-        /*<![CDATA[*/
-        const b = /*[[${brand != null ? {brand.primarySoft(), brand.primary(), brand.primaryDark()} : null}]]*/ null;
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: b ? { 50: b[0], 500: b[1], 600: b[1], 700: b[2] }
-                                 : { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1e40af', 900: '#0f1f3d' }
-                    }
-                }
-            }
-        }
-        /*]]>*/
-    </script>
-    <th:block th:if="${brand != null}">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link th:href="${'https://fonts.googleapis.com/css2?family=' + #strings.replace(brand.headingFont(), ' ', '+') + ':wght@600;700&family=Inter:wght@400;500;600&display=swap'}" rel="stylesheet">
-        <style th:inline="css">
-            body { font-family: 'Inter', system-ui, sans-serif; }
-            .brand-heading { font-family: '[(${brand.headingFont()})]', Georgia, serif; }
-        </style>
-    </th:block>
+    <th:block th:replace="~{auth/brand :: brandHead}"></th:block>
 </head>
-<body class="min-h-screen bg-gray-50 flex items-center justify-center p-4"
-      th:classappend="${brand != null ? 'bg-gradient-to-br from-brand-50 via-white to-brand-50' : ''}">
+<body class="min-h-screen bg-gray-50 flex items-center justify-center p-4">
 
 <div class="w-full max-w-md">
 
-    <!-- Marca del sitio (área privada con diseño propio) -->
-    <div th:if="${brand != null}" class="text-center mb-8">
-        <img th:if="${!#strings.isEmpty(brand.logoUrl())}" th:src="${brand.logoUrl()}" th:alt="${brand.name()}"
-             class="mx-auto h-20 w-auto object-contain mb-4"/>
-        <h1 class="brand-heading text-3xl font-bold text-gray-900" th:text="${brand.name()}">Sitio</h1>
-        <p class="text-sm text-brand-700 mt-1 font-medium">Área privada</p>
-    </div>
-
-    <!-- Logo -->
-    <div th:if="${brand == null}" class="text-center mb-8">
-        <h1><img th:src="@{/images/brand/blocktics-logo.svg}" alt="BlockTics" class="mx-auto h-14 w-auto mb-3"></h1>
-        <p class="text-sm text-gray-500 mt-1">Panel de administración</p>
-    </div>
+    <div th:replace="~{auth/brand :: brandLogo('Área privada', 'Panel de administración')}"></div>
 
     <!-- Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+    <div class="brand-card bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
 
         <h2 class="text-lg font-semibold text-gray-900 mb-6">Iniciar sesión</h2>
 
@@ -145,12 +105,7 @@
 
     </div>
 
-    <p th:if="${brand != null}" class="text-center text-sm mt-6">
-        <a th:href="${brand.publicUrl()}" class="text-brand-700 hover:underline">← Volver al sitio</a>
-    </p>
-    <p class="text-center text-xs text-gray-400 mt-6" th:classappend="${brand != null ? 'mt-3' : ''}">
-        <th:block th:if="${brand != null}">Con tecnología de </th:block>BlockTics &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span>
-    </p>
+    <div th:replace="~{auth/brand :: brandFooter}"></div>
 
 </div>
 
