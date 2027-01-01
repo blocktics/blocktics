@@ -27,17 +27,20 @@ public class MfaLoginController {
     private static final int MAX_FAILURES_PER_SESSION = 5;
 
     private final MfaService mfaService;
+    private final LoginBrand loginBrand;
 
-    public MfaLoginController(MfaService mfaService) {
+    public MfaLoginController(MfaService mfaService, LoginBrand loginBrand) {
         this.mfaService = mfaService;
+        this.loginBrand = loginBrand;
     }
 
     @GetMapping
-    public String form(HttpSession session) {
+    public String form(HttpServletRequest request, HttpSession session, Model model) {
         LoginStage stage = LoginStage.of(session);
         if (stage == null || !stage.mfaPending()) {
             return "redirect:/login";
         }
+        loginBrand.addTo(model, request.getServerName());
         return "auth/mfa-login";
     }
 
@@ -69,6 +72,7 @@ public class MfaLoginController {
         }
         session.setAttribute(FAILED_ATTR, failures);
         model.addAttribute("errorMessage", "Código incorrecto. Intenta de nuevo.");
+        loginBrand.addTo(model, request.getServerName());
         return "auth/mfa-login";
     }
 }

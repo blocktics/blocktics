@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<!-- Marca del sitio en las pantallas de acceso (RULE-AUTH-011). Sin «brand», la de BlockTics. -->
+<head>
+<th:block th:fragment="brandHead">
+    <th:block th:if="${brand == null}">
+        <link rel="icon" type="image/svg+xml" th:href="@{/images/brand/favicon.svg}">
+        <link rel="alternate icon" th:href="@{/images/brand/favicon.ico}">
+    </th:block>
+    <!-- Mismo modo de color que el sitio: lo que eligió el visitante o, si no, el del tema -->
+    <script th:if="${brand != null and brand.theme().darkMode()}" th:inline="javascript">
+        /*<![CDATA[*/
+        (function () {
+            var mode = /*[[${brand.theme().colorScheme()}]]*/ 'light';
+            try {
+                var stored = localStorage.getItem('bt-color-scheme:' + /*[[${brand.theme().siteCode()}]]*/ 'site');
+                if (stored === 'dark' || stored === 'light') mode = stored;
+            } catch (e) {}
+            if (mode === 'system') mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            if (mode === 'dark') document.documentElement.classList.add('dark');
+        })();
+        /*]]>*/
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        const b = /*[[${brand != null ? {brand.primarySoft(), brand.primary(), brand.primaryDark()} : null}]]*/ null;
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: b ? { 50: b[0], 500: b[1], 600: b[1], 700: b[2] }
+                                 : { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1e40af', 900: '#0f1f3d' }
+                    }
+                }
+            }
+        }
+        /*]]>*/
+    </script>
+    <th:block th:if="${brand != null}" th:with="theme=${brand.theme()}">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link th:href="${'https://fonts.googleapis.com/css2?family=' + #strings.replace(brand.headingFont(), ' ', '+') + ':wght@600;700&display=swap'}" rel="stylesheet">
+        <link th:href="${'https://fonts.googleapis.com/css2?family=' + #strings.replace(theme.bodyFont(), ' ', '+') + ':wght@400;500;600&display=swap'}" rel="stylesheet">
+        <style th:inline="css">
+            body {
+                background: [(${theme.surface()})] [(${theme.background()})] fixed;
+                color: [(${theme.text()})];
+                font-family: '[(${theme.bodyFont()})]', system-ui, sans-serif;
+            }
+            .brand-heading { font-family: '[(${brand.headingFont()})]', system-ui, sans-serif; color: inherit; }
+            .brand-card { border-radius: [(${theme.radius()})]; }
+            /* Texto del botón negro o blanco, según lo claro que sea el color del sitio */
+            .brand-card button.bg-brand-600 { color: oklch(from [(${brand.primary()})] clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+            .brand-card button.bg-brand-600:hover { color: oklch(from [(${brand.primaryDark()})] clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+            html.dark { color-scheme: dark; }
+            html.dark body { background: [(${theme.darkSurface()})]; color: [(${theme.darkText()})]; }
+            html.dark .brand-card, html.dark .brand-card .bg-white { background-color: [(${theme.darkCard()})]; border-color: rgba(255, 255, 255, 0.12); }
+            html.dark .brand-card :is(h2, label, button.bg-white) { color: [(${theme.darkText()})]; }
+            html.dark :is(.text-gray-400, .text-gray-500, .text-brand-700) { color: color-mix(in srgb, [(${theme.darkText()})] 75%, [(${theme.darkSurface()})]); }
+            html.dark .brand-card input { background-color: [(${theme.darkSurface()})]; border-color: rgba(255, 255, 255, 0.22); color: inherit; }
+            html.dark .brand-card button.bg-brand-600 { border: 1px solid rgba(255, 255, 255, 0.22); }
+        </style>
+    </th:block>
+</th:block>
+</head>
+<body>
+
+<!-- Logo. En modo oscuro, el blanco del sitio. Si no lo tiene, el normal va sobre una placa clara, salvo que el sitio sea oscuro de por sí -->
+<div th:fragment="brandLogo(subtitle, blockticsSubtitle)" class="text-center mb-8">
+    <th:block th:if="${brand != null}" th:with="hasLogo=${!#strings.isEmpty(brand.logoUrl())}, darkLogo=${!#strings.isEmpty(brand.theme().darkLogoUrl())}">
+        <h1 class="brand-heading text-2xl font-bold">
+            <img th:if="${hasLogo}" th:src="${brand.logoUrl()}" th:alt="${brand.name()}"
+                 class="mx-auto max-h-20 w-auto max-w-full object-contain"
+                 th:classappend="${darkLogo ? 'dark:hidden' : (brand.theme().colorScheme() != 'dark' ? 'dark:bg-white dark:rounded-xl dark:px-5 dark:py-3' : '')}">
+            <img th:if="${hasLogo and darkLogo}" th:src="${brand.theme().darkLogoUrl()}" th:alt="${brand.name()}"
+                 class="hidden dark:block mx-auto max-h-20 w-auto max-w-full object-contain">
+            <span th:if="${!hasLogo or brand.theme().nameWithLogo()}" th:text="${brand.name()}" class="block mt-3">Sitio</span>
+        </h1>
+        <p class="text-sm text-gray-500 mt-3" th:text="${subtitle}">Área privada</p>
+    </th:block>
+    <th:block th:if="${brand == null}">
+        <h1><img th:src="@{/images/brand/blocktics-logo.svg}" alt="BlockTics" class="mx-auto h-14 w-auto mb-3"></h1>
+        <p class="text-sm text-gray-500 mt-1" th:text="${blockticsSubtitle}">Panel de administración</p>
+    </th:block>
+</div>
+
+<div th:fragment="brandFooter" class="text-center mt-6">
+    <p th:if="${brand != null}" class="text-sm mb-3">
+        <a th:href="${brand.publicUrl()}" class="text-brand-700 hover:underline">← Volver al sitio</a>
+    </p>
+    <p th:if="${brand != null}" class="text-xs text-gray-500">
+        Desarrollado sobre <a th:unless="${#strings.isEmpty(brandUrl)}" th:href="${brandUrl}" target="_blank"
+            rel="noopener nofollow" class="font-semibold underline underline-offset-2">BlockTics</a><th:block th:if="${#strings.isEmpty(brandUrl)}">BlockTics</th:block>
+    </p>
+    <p th:if="${brand == null}" class="text-xs text-gray-400">BlockTics &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span></p>
+</div>
+
+</body>
+</html>

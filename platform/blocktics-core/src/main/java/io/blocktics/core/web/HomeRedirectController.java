@@ -85,6 +85,7 @@ public class HomeRedirectController {
         if (provider == null) return Optional.empty();
         try {
             return provider.forHost(host)
+                .filter(io.blocktics.platform.api.LoginBrandingProvider.Branding::privateApp)
                 .map(io.blocktics.platform.api.LoginBrandingProvider.Branding::publicUrl)
                 .filter(u -> u != null && u.startsWith("/public/"))
                 .map(u -> "/private/" + u.substring("/public/".length()));

@@ -1,6 +1,7 @@
 package io.blocktics.core.web;
 
 import io.blocktics.auth.passkey.PasskeyService;
+import io.blocktics.auth.web.LoginBrand;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -10,12 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class LoginController {
 
-    private final org.springframework.beans.factory.ObjectProvider<io.blocktics.platform.api.LoginBrandingProvider> branding;
+    private final LoginBrand loginBrand;
     private final PasskeyService passkeyService;
 
-    public LoginController(org.springframework.beans.factory.ObjectProvider<io.blocktics.platform.api.LoginBrandingProvider> branding,
-                           PasskeyService passkeyService) {
-        this.branding = branding;
+    public LoginController(LoginBrand loginBrand, PasskeyService passkeyService) {
+        this.loginBrand = loginBrand;
         this.passkeyService = passkeyService;
     }
 
@@ -52,14 +52,7 @@ public class LoginController {
         // enviarse (página de más de un búfer) no se puede crear la sesión y el formulario falla.
         Object csrf = request.getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
         if (csrf instanceof org.springframework.security.web.csrf.CsrfToken token) token.getToken();
-        io.blocktics.platform.api.LoginBrandingProvider provider = branding.getIfAvailable();
-        if (provider != null) {
-            try {
-                provider.forHost(request.getServerName()).ifPresent(b -> model.addAttribute("brand", b));
-            } catch (RuntimeException ignored) {
-                // sin marca: login de BlockTics
-            }
-        }
+        loginBrand.addTo(model, request.getServerName());
         return "auth/login";
     }
 }
