@@ -70,6 +70,11 @@
                         <input type="text" id="f-darkLogoUrl" data-bt-media th:value="${siteTheme.darkLogoUrl}" placeholder="/cms/mi-logo-blanco.png"
                                class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"/>
                     </div>
+                    <div>
+                        <label for="f-faviconUrl" class="block text-[11px] font-semibold text-slate-600 mb-1">Icono de la pestaña (ICO, PNG o SVG cuadrado)</label>
+                        <input type="text" id="f-faviconUrl" data-bt-media th:value="${siteTheme.faviconUrl}" placeholder="/favicon.ico"
+                               class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"/>
+                    </div>
                     <label class="inline-flex items-center gap-2 text-xs text-slate-700">
                         <input type="checkbox" id="f-showSiteNameWithLogo" th:checked="${siteTheme.showSiteNameWithLogo}" class="rounded border-slate-300 text-indigo-600"/>
                         <span>Mostrar nombre junto al logo</span>
@@ -665,6 +670,7 @@
                 bgGradientSpeed: document.getElementById('f-bgGradientSpeed').value,
                 logoUrl: document.getElementById('f-logoUrl').value,
                 darkLogoUrl: document.getElementById('f-darkLogoUrl').value,
+                faviconUrl: document.getElementById('f-faviconUrl').value,
                 showSiteNameWithLogo: document.getElementById('f-showSiteNameWithLogo').checked,
                 headerCtaLabel: document.getElementById('f-headerCtaLabel').value,
                 headerCtaUrl: document.getElementById('f-headerCtaUrl').value,

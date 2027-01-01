@@ -32,6 +32,7 @@ public record SiteThemeConfig(
         String bodyFont,
         // Identidad / Logo
         String logoUrl,
+        String faviconUrl,      // vacío = /favicon.ico, que el navegador pide solo
         boolean showSiteNameWithLogo,
         String headerCtaLabel,
         String headerCtaUrl,
@@ -95,7 +96,7 @@ public record SiteThemeConfig(
             "bgGradientFrom", "bgGradientVia", "bgGradientTo", "darkSurfaceColor", "darkCardColor", "darkTextColor");
 
     private static final List<String> FREE_KEYS = List.of(
-            "label", "headingFont", "bodyFont", "logoUrl", "darkLogoUrl", "showSiteNameWithLogo", "headerCtaLabel", "headerCtaUrl",
+            "label", "headingFont", "bodyFont", "logoUrl", "darkLogoUrl", "faviconUrl", "showSiteNameWithLogo", "headerCtaLabel", "headerCtaUrl",
             "headerSticky", "customCss", "colorSchemeToggle", "headerSecondaryCtaLabel", "headerSecondaryCtaUrl",
             "showLocaleSwitcher");
 
@@ -128,7 +129,7 @@ public record SiteThemeConfig(
                     "#06b6d4", "#0e7490", "#ecfeff", "#00f2ff", "#f8fafc", "#0f172a",
                     "cyber-grid", "#08090a", "#121414", "#0c1921", "135deg", "slow",
                     "Space Grotesk", "Inter",
-                    "", true, "", "",
+                    "", "", true, "", "",
                     "split-cta", "glass", true, "normal", "compact",
                     "wide", "normal", "spotlight", "md",
                     "columns-3", "dark",
@@ -152,7 +153,7 @@ public record SiteThemeConfig(
                 primary, dark, soft, accent, surface, text,
                 "solid", soft, surface, tintHex(accent, 0.88), "135deg", "slow",
                 headingFont, bodyFont,
-                "", true, "", "",
+                "", "", true, "", "",
                 headerLayout, headerStyle, true, "normal", "compact",
                 "boxed", "normal", "elevated", "xl",
                 footerLayout, footerTone,
@@ -239,6 +240,7 @@ public record SiteThemeConfig(
         map.put("headingFont", headingFont);
         map.put("bodyFont", bodyFont);
         map.put("logoUrl", logoUrl);
+        map.put("faviconUrl", faviconUrl);
         map.put("showSiteNameWithLogo", showSiteNameWithLogo);
         map.put("headerCtaLabel", headerCtaLabel);
         map.put("headerCtaUrl", headerCtaUrl);
@@ -406,6 +408,7 @@ public record SiteThemeConfig(
                 sanitizeFont(asString(m.get("headingFont"), base.headingFont()), base.headingFont()),
                 sanitizeFont(asString(m.get("bodyFont"), base.bodyFont()), base.bodyFont()),
                 sanitizeUrl(asString(m.get("logoUrl"), base.logoUrl())),
+                sanitizeUrl(asString(m.get("faviconUrl"), base.faviconUrl())),
                 asBoolean(m.get("showSiteNameWithLogo"), base.showSiteNameWithLogo()),
                 asString(m.get("headerCtaLabel"), base.headerCtaLabel()),
                 sanitizeUrl(asString(m.get("headerCtaUrl"), base.headerCtaUrl())),

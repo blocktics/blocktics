@@ -58,6 +58,17 @@ class SiteThemeChromeOptionsTest {
     }
 
     @Test
+    void faviconIsOptionalSanitizedAndRoundTrips() {
+        assertThat(SiteThemeConfig.fromMap(Map.of()).faviconUrl()).isEmpty();
+        assertThat(SiteThemeConfig.fromMap(Map.of("faviconUrl", "javascript:alert(1)")).faviconUrl()).isEmpty();
+        SiteThemeConfig t = SiteThemeConfig.fromMap(Map.of("faviconUrl", "/favicon.ico", "logoUrl", "/cms/logo.svg"));
+        assertThat(t.faviconUrl()).isEqualTo("/favicon.ico");
+        assertThat(t.logoUrl()).isEqualTo("/cms/logo.svg");
+        assertThat(SiteThemeConfig.fromMap(t.toMap())).isEqualTo(t);
+        assertThat(SiteThemeConfig.validate(t.toMap())).isEmpty();
+    }
+
+    @Test
     void customizerKeepsBrandShadesUnlessPrimaryChanges() {
         Map<String, Object> current = Map.of("primaryColor", "#2563eb", "primaryDark", "#1e40af", "primarySoft", "#eff6ff");
         SiteThemeConfig same = SiteThemeConfig.fromCustomizer(Map.of("primaryColor", "#2563EB"), current);
