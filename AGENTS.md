@@ -50,7 +50,7 @@ blocktics/
 │   └── src/main/java/io/blocktics/core/   (config/, platform/ = PlatformAPIImpl, web/ = login, dashboard)
 ├── modules/                      ← módulos internos de plataforma (NO son Spring Boot apps)
 ├── apps/                         ← apps instalables (implementan PlatformApp)
-├── infrastructure/infra-persistence/  ← configuración JPA y Flyway (V1–V55)
+├── infrastructure/infra-persistence/  ← configuración JPA y Flyway (V1–V56)
 └── docs/                         ← ADRs, reglas de negocio, guías
 ```
 

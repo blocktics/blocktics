@@ -29,6 +29,12 @@
 
             <div id="qrcode" class="flex justify-center mb-4"></div>
 
+            <p class="text-sm text-gray-500 mb-4 text-center">
+                En tu app verás
+                <span class="block font-semibold text-gray-900 break-words" th:text="${accountIssuer}"></span>
+                <span class="block text-gray-700 break-all" th:text="${accountName}"></span>
+            </p>
+
             <details class="text-xs text-gray-400">
                 <summary class="cursor-pointer hover:text-gray-600">¿No puedes escanear? Ingresa la clave manual</summary>
                 <code class="block mt-2 p-2 bg-gray-50 rounded break-all font-mono" th:text="${secretKey}"></code>

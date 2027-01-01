@@ -127,11 +127,11 @@ public class DataInitializationService implements CommandLineRunner {
 
     private void createDefaultUsers(Instance defaultInstance) {
         log.info("Verificando usuarios por defecto...");
-        ensureDefaultUser("admin", "admin@blocktics.com", "Administrador", "Sistema",
+        ensureDefaultUser("admin", "admin@blocktics.org", "Administrador", "Sistema",
                           DefaultCredentials.ADMIN_PASSWORD, User.UserStatus.ACTIVE, defaultInstance, List.of("SUPER_ADMIN", "ADMIN"));
-        ensureDefaultUser("editor", "editor@blocktics.com", "Editor", "Sistema",
+        ensureDefaultUser("editor", "editor@blocktics.org", "Editor", "Sistema",
                           DefaultCredentials.EDITOR_PASSWORD, User.UserStatus.ACTIVE, defaultInstance, List.of("EDITOR"));
-        ensureDefaultUser("viewer", "viewer@blocktics.com", "Usuario", "Visualizador",
+        ensureDefaultUser("viewer", "viewer@blocktics.org", "Usuario", "Visualizador",
                           DefaultCredentials.VIEWER_PASSWORD, User.UserStatus.ACTIVE, defaultInstance, List.of("VIEWER"));
         log.info("Usuarios por defecto verificados y sincronizados");
     }
