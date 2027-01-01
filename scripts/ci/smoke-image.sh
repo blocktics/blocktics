@@ -22,10 +22,11 @@ limpiar() {
   rm -rf "$WORK" 2>/dev/null || sudo -n rm -rf "$WORK" 2>/dev/null || echo "Quedó una carpeta temporal: $WORK"
   exit "$code"
 }
+# El guion cada tres caracteres evita repeticiones que la política de contraseñas rechaza
 sed -e "s|^PROJECT_NAME=.*|PROJECT_NAME=$NAME|" -e "s|^APP_PORT=.*|APP_PORT=$PORT|" \
     -e "s|^BLOCKTICS_CORE_IMAGE=.*|BLOCKTICS_CORE_IMAGE=$IMAGE|" \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
-    -e "s|^BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=.*|BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=Kx9!$(openssl rand -hex 8 | tr 123abc 456def)Wq|" \
+    -e "s|^BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=.*|BLOCKTICS_INITIALIZER_ADMIN_PASSWORD=Kx9!$(openssl rand -hex 8 | tr 123abc 456def | sed 's/.../&-/g')Wq|" \
     docker/.env.example > docker/.env
 trap limpiar EXIT
 

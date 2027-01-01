@@ -28,6 +28,10 @@ window.inlineContentEditor = function (options) {
         } catch (e) {
             throw new Error('No hay conexión con el servidor. Tus cambios siguen aquí: inténtalo de nuevo.');
         }
+        // Sin segundo factor, el panel redirige a los administradores a configurarlo (RULE-AUTH-003)
+        if (res.redirected && new URL(res.url).pathname.endsWith('/admin/mfa')) {
+            throw new Error('Tu cuenta necesita el segundo factor para editar. Actívalo en otra pestaña, en «Seguridad (MFA)» del panel, e inténtalo de nuevo.');
+        }
         const isJson = (res.headers.get('content-type') || '').includes('application/json');
         if (res.redirected || !isJson) throw new Error('Tu sesión terminó o no tienes acceso. Inicia sesión en otra pestaña e inténtalo de nuevo.');
         const data = await res.json();

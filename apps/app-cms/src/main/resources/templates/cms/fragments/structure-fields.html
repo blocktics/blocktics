@@ -15,32 +15,32 @@
             <!-- text / email / phone / file -->
             <template x-if="f.type === 'text' || f.type === 'email' || f.type === 'phone' || f.type === 'file'">
                 <input :type="f.type === 'email' ? 'email' : (f.type === 'phone' ? 'tel' : (f.type === 'file' ? 'url' : 'text'))"
-                       x-model="values[f.name]" :required="f.required"
+                       x-model="values[f.name]" :required="!!f.required"
                        :placeholder="f.placeholder || (f.type === 'file' ? 'https://... (URL del documento o archivo)' : '')"
                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
             </template>
 
             <!-- textarea -->
             <template x-if="f.type === 'textarea'">
-                <textarea rows="3" x-model="values[f.name]" :required="f.required" :placeholder="f.placeholder || ''"
+                <textarea rows="3" x-model="values[f.name]" :required="!!f.required" :placeholder="f.placeholder || ''"
                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
             </template>
 
             <!-- richtext -->
             <template x-if="f.type === 'richtext'">
-                <textarea rows="6" x-model="values[f.name]" :required="f.required" :placeholder="f.placeholder || 'HTML o contenido formateado'"
+                <textarea rows="6" x-model="values[f.name]" :required="!!f.required" :placeholder="f.placeholder || 'HTML o contenido formateado'"
                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500"></textarea>
             </template>
 
             <!-- number -->
             <template x-if="f.type === 'number'">
-                <input type="number" step="any" x-model="values[f.name]" :required="f.required" :placeholder="f.placeholder || ''"
+                <input type="number" step="any" x-model="values[f.name]" :required="!!f.required" :placeholder="f.placeholder || ''"
                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
             </template>
 
             <!-- date -->
             <template x-if="f.type === 'date'">
-                <input type="date" x-model="values[f.name]" :required="f.required"
+                <input type="date" x-model="values[f.name]" :required="!!f.required"
                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
             </template>
 
@@ -54,7 +54,7 @@
 
             <!-- select -->
             <template x-if="f.type === 'select'">
-                <select x-model="values[f.name]" :required="f.required"
+                <select x-model="values[f.name]" :required="!!f.required"
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500">
                     <option value="">— Selecciona una opción —</option>
                     <template x-for="opt in (f.options || [])" :key="opt">
@@ -66,7 +66,7 @@
             <!-- image -->
             <template x-if="f.type === 'image'">
                 <div class="space-y-2">
-                    <input type="text" data-bt-media x-model="values[f.name]" :required="f.required" :placeholder="f.placeholder || '/cms/media/... o https://...'"
+                    <input type="text" data-bt-media x-model="values[f.name]" :required="!!f.required" :placeholder="f.placeholder || '/cms/media/... o https://...'"
                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"/>
                     <img x-show="values[f.name]" :src="values[f.name]" alt="Vista previa"
                          class="h-28 rounded-lg border border-gray-200 object-cover"/>
@@ -100,14 +100,14 @@
                                             <span x-show="sf.required" class="text-red-500">*</span>
                                         </label>
                                         <template x-if="sf.type === 'textarea' || sf.type === 'richtext'">
-                                            <textarea rows="2" x-model="item[sf.name]" :required="sf.required"
+                                            <textarea rows="2" x-model="item[sf.name]" :required="!!sf.required"
                                                       class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg"></textarea>
                                         </template>
                                         <template x-if="sf.type === 'boolean'">
                                             <input type="checkbox" x-model="item[sf.name]" class="rounded border-gray-300 text-indigo-600"/>
                                         </template>
                                         <template x-if="sf.type === 'select'">
-                                            <select x-model="item[sf.name]" :required="sf.required"
+                                            <select x-model="item[sf.name]" :required="!!sf.required"
                                                     class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
                                                 <option value="">— Seleccionar —</option>
                                                 <template x-for="opt in (sf.options || [])" :key="opt">
@@ -117,7 +117,7 @@
                                         </template>
                                         <template x-if="sf.type !== 'textarea' && sf.type !== 'richtext' && sf.type !== 'boolean' && sf.type !== 'select'">
                                             <input :type="sf.type === 'number' ? 'number' : (sf.type === 'date' ? 'date' : 'text')" :data-bt-media="sf.type === 'image' ? '' : null"
-                                                   x-model="item[sf.name]" :required="sf.required" :placeholder="sf.placeholder || ''"
+                                                   x-model="item[sf.name]" :required="!!sf.required" :placeholder="sf.placeholder || ''"
                                                    class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg"/>
                                         </template>
                                     </div>

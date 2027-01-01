@@ -1995,7 +1995,8 @@
                                 visibleInBatch++;
                             }
                         });
-                    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+                    // Sin porcentaje mínimo: un bloque más alto que la pantalla podría no alcanzarlo nunca y quedar oculto
+                    }, { threshold: 0, rootMargin: '0px 0px -30px 0px' });
                     blocks.forEach((el, idx) => { if (idx > 0) observer.observe(el); });
                 }
             }
