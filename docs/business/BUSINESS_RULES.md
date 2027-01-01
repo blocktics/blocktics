@@ -58,6 +58,13 @@ Los IDs son referenciales: `AGENTS.md`, el código y las pruebas los citan.
 - Rule: Algoritmo TOTP conforme a RFC 6238 (Google Authenticator compatible)
 - Estado: activa
 
+**RULE-AUTH-005b — Nombre de la cuenta en la app autenticadora**
+- Source: `MfaAccountLabel`
+- Rule: Emisor «BlockTics - Proyecto» y cuenta con el correo del usuario, para distinguir varias instalaciones
+- Rule: El proyecto es el nombre de la instancia; si conserva el de la instalación, el de su primer sitio
+- Rule: Las cuentas ya activadas conservan su nombre anterior; cambia al volver a configurar MFA
+- Estado: activa
+
 **RULE-AUTH-006 — Backup codes de MFA**
 - Source: `MfaService`
 - Config: `mfa.backup-codes-count` (6)

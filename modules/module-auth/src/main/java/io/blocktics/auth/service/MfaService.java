@@ -10,7 +10,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -28,6 +30,7 @@ public class MfaService {
     private final TrustedDeviceRepository trustedDeviceRepository;
     private final SecurityAuditService securityAuditService;
     private final MfaConfig mfaConfig;
+    private final MfaAccountLabel accountLabel;
 
     @Value("${mfa.time-step:30}")
     private int timeStepSeconds;
@@ -44,11 +47,13 @@ public class MfaService {
     public MfaService(MfaSecretRepository mfaSecretRepository,
                       TrustedDeviceRepository trustedDeviceRepository,
                       SecurityAuditService securityAuditService,
-                      MfaConfig mfaConfig) {
+                      MfaConfig mfaConfig,
+                      MfaAccountLabel accountLabel) {
         this.mfaSecretRepository = mfaSecretRepository;
         this.trustedDeviceRepository = trustedDeviceRepository;
         this.securityAuditService = securityAuditService;
         this.mfaConfig = mfaConfig;
+        this.accountLabel = accountLabel;
     }
 
     public boolean isMfaGloballyEnabled() {
@@ -119,10 +124,11 @@ public class MfaService {
 
         mfaSecretRepository.save(mfaSecret);
 
-        String qrCodeUrl = generateQrCodeUrl(secretKey, username);
+        MfaAccountLabel.Label label = accountLabel.of(userId, username);
+        String qrCodeUrl = generateQrCodeUrl(secretKey, label);
         log.info("MFA setup iniciado para usuario: {}", username);
 
-        return new MfaSetupResponse(secretKey, qrCodeUrl, backupCodes.split(","));
+        return new MfaSetupResponse(secretKey, qrCodeUrl, backupCodes.split(","), label.issuer(), label.account());
     }
 
     @Transactional
@@ -342,11 +348,11 @@ public class MfaService {
         return String.format("%06d", code % 1000000);
     }
 
-    private String generateQrCodeUrl(String secret, String username) {
-        String issuer = "BlockTics";
-        String accountName = username + "@blocktics.com";
+    private String generateQrCodeUrl(String secret, MfaAccountLabel.Label label) {
+        String issuer = UriUtils.encode(label.issuer(), StandardCharsets.UTF_8);
+        String account = UriUtils.encode(label.account(), StandardCharsets.UTF_8);
         return String.format("otpauth://totp/%s:%s?secret=%s&issuer=%s&algorithm=SHA1&digits=6&period=%d",
-                             issuer, accountName, secret, issuer, timeStepSeconds);
+                             issuer, account, secret, issuer, timeStepSeconds);
     }
 
     public Optional<MfaInfo> getMfaInfo(UUID userId) {
@@ -355,7 +361,8 @@ public class MfaService {
                         secret.getRemainingBackupCodes(), secret.isLocked(), secret.getMinutesUntilUnlock()));
     }
 
-    public record MfaSetupResponse(String secretKey, String qrCodeUrl, String[] backupCodes) {}
+    public record MfaSetupResponse(String secretKey, String qrCodeUrl, String[] backupCodes,
+                                   String issuer, String account) {}
 
     public record MfaRequirementStatus(boolean required, String reason, boolean forcedByRole, String forcedRole) {
         public boolean isRequired() { return required; }

@@ -14,6 +14,8 @@ import java.util.UUID;
 @Table(name = "instances")
 public class Instance {
 
+    private static final String DEFAULT_NAME = "Instancia por Defecto";
+
     public Instance() {}
 
     public static Builder builder() {
@@ -110,6 +112,10 @@ public class Instance {
     public void setDomain(String domain) { this.domain = domain; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    /** Conserva el nombre genérico de las migraciones o del arranque: nadie le ha puesto el de su proyecto. */
+    public boolean hasSeededName() {
+        return name == null || name.isBlank() || "Default Instance".equals(name) || DEFAULT_NAME.equals(name);
+    }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public InstanceStatus getStatus() { return status; }
@@ -150,7 +156,7 @@ public class Instance {
     public static Instance createDefaultInstance() {
         return Instance.builder()
             .domain("default")
-            .name("Instancia por Defecto")
+            .name(DEFAULT_NAME)
             .description("Instancia de desarrollo por defecto")
             .status(InstanceStatus.ACTIVE)
             .build();

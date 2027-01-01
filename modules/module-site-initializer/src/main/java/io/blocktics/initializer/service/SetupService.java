@@ -340,10 +340,13 @@ public class SetupService {
         }
         admin.setRoles(roles);
         admin = userRepository.save(admin);
+        if (instance.hasSeededName() && !isBlank(form.getSiteName())) {
+            instance.setName(form.getSiteName().trim());
+        }
         if (instance.getOwner() == null) {
             instance.setOwner(admin);
-            instanceRepository.save(instance);
         }
+        instanceRepository.save(instance);
         log.info("Instalación nueva: '{}' es el SUPER_ADMIN de la plataforma", username);
         return true;
     }

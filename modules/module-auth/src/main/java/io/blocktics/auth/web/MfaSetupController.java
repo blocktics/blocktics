@@ -56,6 +56,8 @@ public class MfaSetupController {
         model.addAttribute("secretKey", setup.secretKey());
         model.addAttribute("qrCodeUrl", setup.qrCodeUrl());
         model.addAttribute("backupCodes", setup.backupCodes());
+        model.addAttribute("accountIssuer", setup.issuer());
+        model.addAttribute("accountName", setup.account());
         model.addAttribute("userId", user.getId());
         model.addAttribute("pageTitle", "Configurar MFA — Paso 2");
         return "auth/mfa-setup-scan";

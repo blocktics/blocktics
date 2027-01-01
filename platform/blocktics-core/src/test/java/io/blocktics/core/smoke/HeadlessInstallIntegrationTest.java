@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
     "blocktics.marketplace.enabled=false",
     "blocktics.media.storage=disk",
     "blocktics.initializer.headless=true",
+    "blocktics.initializer.site-name=Panaderia Ana",
     "blocktics.initializer.admin-username=admin",
     "blocktics.initializer.admin-email=admin@prueba.example.com",
     "blocktics.initializer.admin-password=" + HeadlessInstallIntegrationTest.PASSWORD
@@ -83,6 +84,11 @@ class HeadlessInstallIntegrationTest {
             .as("fuera de desarrollo, primero configura MFA").isEqualTo("/admin/mfa?required=true");
         assertThat(mockMvc.perform(get("/admin/mfa").session(session)).andReturn().getResponse().getStatus()).isEqualTo(200);
 
+        assertThat(mockMvc.perform(post("/admin/mfa/setup").with(csrf()).session(session)).andReturn().getResponse().getContentAsString())
+            .as("la pantalla muestra cómo se verá la cuenta").contains("BlockTics - Panaderia Ana", "admin@prueba.example.com");
+        assertThat(userRepository.findAll()).filteredOn(user -> !"admin".equals(user.getUsername()))
+            .extracting(User::getEmail).isNotEmpty().allMatch(email -> email.endsWith("@blocktics.org"));
+
         MfaSecret secret = mfaSecretRepository.findByUserId(setUpMfa()).orElseThrow();
         secret.enable();
         mfaSecretRepository.save(secret);
@@ -92,7 +98,9 @@ class HeadlessInstallIntegrationTest {
 
     private UUID setUpMfa() {
         User admin = userRepository.findByUsername("admin").orElseThrow();
-        mfaService.setupMfa(admin.getId(), admin.getUsername());
+        MfaService.MfaSetupResponse setup = mfaService.setupMfa(admin.getId(), admin.getUsername());
+        assertThat(setup.account()).isEqualTo("admin@prueba.example.com");
+        assertThat(setup.issuer()).as("nombre del proyecto, no el sembrado").isEqualTo("BlockTics - Panaderia Ana");
         return admin.getId();
     }
 

@@ -21,6 +21,7 @@ class MfaServiceTest {
     private TrustedDeviceRepository trustedDeviceRepository;
     private SecurityAuditService auditService;
     private MfaConfig config;
+    private MfaAccountLabel label;
     private MfaService service;
     private UUID userId;
     private AtomicReference<MfaSecret> storedSecret;
@@ -31,7 +32,9 @@ class MfaServiceTest {
         trustedDeviceRepository = mock(TrustedDeviceRepository.class);
         auditService = mock(SecurityAuditService.class);
         config = new MfaConfig();
-        service = new MfaService(repository, trustedDeviceRepository, auditService, config);
+        label = mock(MfaAccountLabel.class);
+        when(label.of(any(), any())).thenReturn(new MfaAccountLabel.Label("BlockTics - Panadería Ana", "ana@ejemplo.org"));
+        service = new MfaService(repository, trustedDeviceRepository, auditService, config, label);
         userId = UUID.randomUUID();
         storedSecret = new AtomicReference<>();
         when(repository.findByUserId(userId)).thenAnswer(invocation -> Optional.ofNullable(storedSecret.get()));
@@ -102,6 +105,15 @@ class MfaServiceTest {
 
         assertThat(setup.secretKey()).matches("[A-Z2-7]{32}");
         assertThat(setup.qrCodeUrl()).contains("secret=" + setup.secretKey());
+    }
+
+    @Test
+    void qrNamesTheProjectAndTheRealEmail() {
+        var setup = service.setupMfa(userId, "admin");
+
+        assertThat(setup.qrCodeUrl())
+            .startsWith("otpauth://totp/BlockTics%20-%20Panader%C3%ADa%20Ana:ana%40ejemplo.org?secret=")
+            .contains("&issuer=BlockTics%20-%20Panader%C3%ADa%20Ana&");
     }
 
     @Test
