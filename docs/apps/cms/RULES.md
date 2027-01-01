@@ -86,6 +86,7 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
   `cms:content:publish` para publicar. Un contenido global solo lo edita quien tiene el permiso en un rol global
 - Rule: Si otra persona guardó el contenido mientras se editaba, no se pisa: el guardado se rechaza (409)
 - Rule: Una traducción guarda solo lo que difiere del idioma del sitio. Un campo vacío muestra el texto de ese idioma
+- Rule: Un sitio en `es-CO` que ofrece `es` tiene un solo español: editarlo cambia el contenido base, no una traducción
 - Estado: activa
 
 ---

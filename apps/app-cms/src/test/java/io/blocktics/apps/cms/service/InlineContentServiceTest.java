@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -196,6 +197,22 @@ class InlineContentServiceTest {
         when(i18nService.findContentTranslation(content.getId(), "en", "es")).thenReturn(Optional.empty());
         service.save(siteId, content.getId(), request("Home", Map.of("titulo", ""), "en", "", false), "en");
         verify(i18nService).saveContentTranslation(instanceId, content.getId(), "en", "Home", null, null, Map.of());
+    }
+
+    @Test
+    void aVariantOfTheSiteLanguageIsNotATranslation() {
+        for (String[] locales : new String[][] {{"es-CO", "es", "es"}, {"es", "es-CO,en", "es-CO"}}) {
+            Site site = siteRepository.findByIdAndInstanceId(siteId, instanceId).orElseThrow();
+            site.setLocale(locales[0]);
+            site.setSupportedLocales(locales[1]);
+
+            assertThat(service.detail(siteId, content.getId(), locales[2]).locale()).isEmpty();
+            service.save(siteId, content.getId(), request("Nueva", Map.of("titulo", "Chao"), locales[2], "3", false), locales[2]);
+        }
+        verify(contentService, times(2)).update(eq(content.getId()), any());
+        verify(i18nService, never()).saveContentTranslation(any(), any(), any(), any(), any(), any(), any());
+        assertThat(service.detail(siteId, content.getId(), "").languages())
+            .extracting(InlineContent.Language::code).containsExactly("", "en");
     }
 
     @Test

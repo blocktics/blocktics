@@ -263,9 +263,8 @@ public class InlineContentService {
     }
 
     private static List<InlineContent.Language> languages(Site site) {
-        String main = CmsI18nService.normalizeLocale(site.getLocale());
-        List<String> others = site.supportedLocaleList().stream()
-            .filter(code -> !CmsI18nService.normalizeLocale(code).equalsIgnoreCase(main)).toList();
+        String main = mainLocale(site);
+        List<String> others = site.supportedLocaleList().stream().filter(code -> !code.equalsIgnoreCase(main)).toList();
         if (others.isEmpty()) return List.of();
         List<InlineContent.Language> all = new ArrayList<>();
         all.add(new InlineContent.Language("", languageName(main)));
@@ -279,9 +278,16 @@ public class InlineContentService {
         return name.isBlank() ? code : name.substring(0, 1).toUpperCase(locale) + name.substring(1);
     }
 
+    /** El idioma del sitio tal como figura en su lista: un sitio en {@code es-CO} que ofrece {@code es} tiene un solo español. */
+    private static String mainLocale(Site site) {
+        String listed = CmsI18nService.matchSupported(site.getLocale(), site.supportedLocaleList());
+        return listed != null ? listed : CmsI18nService.normalizeLocale(site.getLocale());
+    }
+
     private static boolean isTranslation(Site site, String locale) {
         if (locale == null || locale.isBlank()) return false;
-        if (CmsI18nService.normalizeLocale(locale).equalsIgnoreCase(CmsI18nService.normalizeLocale(site.getLocale()))) return false;
+        if (locale.equalsIgnoreCase(mainLocale(site))
+            || CmsI18nService.normalizeLocale(locale).equalsIgnoreCase(CmsI18nService.normalizeLocale(site.getLocale()))) return false;
         if (site.supportedLocaleList().stream().noneMatch(locale::equalsIgnoreCase)) {
             throw new IllegalArgumentException("El sitio no tiene el idioma " + locale + ".");
         }
