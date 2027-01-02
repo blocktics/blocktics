@@ -49,7 +49,7 @@ blocktics:
   security:
     cors:
       # Solo desarrollo: frontends locales en cualquier puerto
-      allowed-origins: http://localhost:*,http://127.0.0.1:*,https://*.blocktics.io,https://*.blocktics.local
+      allowed-origins: http://localhost:*,http://127.0.0.1:*
     default-accounts:
       # Solo desarrollo: conservar admin/editor/viewer con su contraseña inicial (RULE-USER-004)
       deactivate: false

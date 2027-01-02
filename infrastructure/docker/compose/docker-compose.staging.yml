@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-blocktics_staging}
       POSTGRES_USER: ${POSTGRES_USER:-blocktics}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blocktics_staging_pass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en staging}
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     volumes:
       - postgres_staging_data:/var/lib/postgresql/data
@@ -62,7 +62,7 @@ services:
       - SERVER_PORT=8081
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-staging:5432/${POSTGRES_DB:-blocktics_staging}
       - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-blocktics}
-      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-blocktics_staging_pass}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en staging}
       - SPRING_DATA_REDIS_HOST=redis-staging
       - SPRING_DATA_REDIS_PORT=6379
       - JWT_ISSUER=blocktics-staging
@@ -79,6 +79,8 @@ services:
       - BLOCKTICS_PUBLIC_URL=${BLOCKTICS_PUBLIC_URL:-}
       - BLOCKTICS_PASSKEYS_RP_ID=${BLOCKTICS_PASSKEYS_RP_ID:-}
       - BLOCKTICS_PASSKEYS_ORIGINS=${BLOCKTICS_PASSKEYS_ORIGINS:-}
+      # Otros dominios que pueden llamar a /api/** desde el navegador, separados por comas. Vacío: ninguno
+      - BLOCKTICS_CORS_ALLOWED_ORIGINS=${BLOCKTICS_CORS_ALLOWED_ORIGINS:-}
       # Igual que en el perfil prod: IP y https reales detrás de un proxy
       - SERVER_FORWARD_HEADERS_STRATEGY=native
       # Proxies con IP pública delante del tuyo (p. ej. una CDN): rangos CIDR separados por comas
