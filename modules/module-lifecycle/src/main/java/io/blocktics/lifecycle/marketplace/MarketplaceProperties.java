@@ -17,7 +17,6 @@ public class MarketplaceProperties {
     private String coreVersion = "2.0.0";
     private String catalogUrl = "classpath:marketplace/default-catalog.json";
     private List<String> allowedDownloadHosts = new ArrayList<>(List.of(
-        "marketplace.blocktics.io",
         "github.com",
         "objects.githubusercontent.com"
     ));

@@ -135,7 +135,7 @@ blocktics:
     core-version: ${BLOCKTICS_CORE_VERSION:2.0.0}
     catalog-url: ${BLOCKTICS_MARKETPLACE_CATALOG_URL:classpath:marketplace/default-catalog.json}
     # Allowlist estricta de hosts permitidos para descarga remota de JARs (anti-SSRF)
-    allowed-download-hosts: ${BLOCKTICS_MARKETPLACE_ALLOWED_HOSTS:marketplace.blocktics.io,github.com,objects.githubusercontent.com}
+    allowed-download-hosts: ${BLOCKTICS_MARKETPLACE_ALLOWED_HOSTS:github.com,objects.githubusercontent.com}
     max-jar-size-bytes: ${BLOCKTICS_MARKETPLACE_MAX_JAR_BYTES:104857600}
 
   media:
@@ -192,8 +192,8 @@ blocktics:
       # Orígenes admitidos, separados por comas. Vacío: https://<rp-id>
       allowed-origins: ${BLOCKTICS_PASSKEYS_ORIGINS:}
     cors:
-      # Orígenes que pueden llamar a /api/** desde otro dominio, separados por comas; admiten comodines
-      allowed-origins: ${BLOCKTICS_CORS_ALLOWED_ORIGINS:https://*.blocktics.io,https://*.blocktics.local}
+      # Orígenes que pueden llamar a /api/** desde otro dominio, separados por comas; admiten comodines. Vacío: ninguno
+      allowed-origins: ${BLOCKTICS_CORS_ALLOWED_ORIGINS:}
     login:
       max-attempts: 5
       lockout-minutes: 15

@@ -123,8 +123,10 @@ docker-compose.override.yml
 /persistence/
 /*.data
 
-# Claude Code worktrees — nunca versionar worktrees
-.claude/worktrees/
+# Configuración local de agentes de IA
+/.claude/
+/.cursor/
+/.opencode/
 
 # SDK clonado por el CI
 /.blocktics-sdk/

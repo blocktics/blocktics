@@ -82,7 +82,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -745,16 +744,12 @@ class PlatformSmokeIntegrationTest {
     }
 
     @Test
-    void apiCorsRejectsLocalhostOutsideDevelopment() throws Exception {
-        for (String origin : List.of("http://localhost:3000", "http://127.0.0.1:8080")) {
+    void apiCorsRejectsEveryOtherOriginByDefault() throws Exception {
+        for (String origin : List.of("http://localhost:3000", "http://127.0.0.1:8080", "https://portal.blocktics.io")) {
             mockMvc.perform(options("/api/v1/auth/login")
                     .header("Origin", origin).header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden());
         }
-        mockMvc.perform(options("/api/v1/auth/login")
-                .header("Origin", "https://portal.blocktics.io").header("Access-Control-Request-Method", "POST"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Access-Control-Allow-Origin", "https://portal.blocktics.io"));
     }
 
     @Test

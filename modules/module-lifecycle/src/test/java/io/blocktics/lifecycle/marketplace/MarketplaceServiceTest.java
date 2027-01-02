@@ -27,7 +27,7 @@ class MarketplaceServiceTest {
         properties = new MarketplaceProperties();
         properties.setCoreVersion("2.0.0");
         properties.setCatalogUrl("classpath:marketplace/default-catalog.json");
-        properties.setAllowedDownloadHosts(List.of("marketplace.blocktics.io", "github.com"));
+        properties.setAllowedDownloadHosts(List.of("plugins.example.com", "github.com"));
 
         AppRegistry appRegistry = new AppRegistry(List.of());
         PluginStorageService storageService = mock(PluginStorageService.class);
@@ -47,15 +47,21 @@ class MarketplaceServiceTest {
 
     @Test
     void blocksUnallowedHostsAndInsecureHttp() throws Exception {
-        service.validateAllowedDownloadUri(URI.create("https://marketplace.blocktics.io/plugins/app-ejemplo-2.0.0.jar"));
+        service.validateAllowedDownloadUri(URI.create("https://plugins.example.com/plugins/app-ejemplo-2.0.0.jar"));
 
         assertThatThrownBy(() -> service.validateAllowedDownloadUri(URI.create("https://evil.example.com/a.jar")))
             .isInstanceOf(PluginLoadException.class)
             .hasMessageContaining("allowlist");
 
-        assertThatThrownBy(() -> service.validateAllowedDownloadUri(URI.create("http://marketplace.blocktics.io/a.jar")))
+        assertThatThrownBy(() -> service.validateAllowedDownloadUri(URI.create("http://plugins.example.com/a.jar")))
             .isInstanceOf(PluginLoadException.class)
             .hasMessageContaining("HTTPS");
+    }
+
+    @Test
+    void onlyGitHubIsAllowedByDefault() {
+        assertThat(new MarketplaceProperties().getAllowedDownloadHosts())
+            .containsExactly("github.com", "objects.githubusercontent.com");
     }
 
     @Test
