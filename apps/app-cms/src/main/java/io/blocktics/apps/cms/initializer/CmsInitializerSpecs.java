@@ -121,13 +121,24 @@ public final class CmsInitializerSpecs {
             List<SectionSpec> sections,
             String accessPermission,  // ADR-0057: permiso que exige la página privada
             String navPlacement,      // both (defecto) | header | footer | none — dónde se enlaza en el chrome
-            Map<String, PageTranslationSpec> translations   // por idioma: { "en": { title, description } }
+            Map<String, PageTranslationSpec> translations,  // por idioma: { "en": { title, description, seo } }
+            PageSeoSpec seo
+    ) {}
+
+    /** Datos para buscadores y redes (RULE-SEO-002); {@code image} admite {@code media:archivo.jpg}. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record PageSeoSpec(
+            String title,
+            String description,
+            String keywords,
+            String image
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PageTranslationSpec(
             String title,
-            String description
+            String description,
+            PageSeoSpec seo
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

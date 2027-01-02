@@ -8,12 +8,14 @@ import io.blocktics.apps.cms.domain.Page;
 import io.blocktics.apps.cms.domain.PageType;
 import io.blocktics.apps.cms.domain.Site;
 import io.blocktics.apps.cms.dto.PageLayoutDto;
+import io.blocktics.apps.cms.dto.PageSeo;
 import io.blocktics.apps.cms.repository.CmsDisplayTemplateRepository;
 import io.blocktics.apps.cms.repository.CmsMediaRepository;
 import io.blocktics.apps.cms.repository.ContentRepository;
 import io.blocktics.apps.cms.repository.PageRepository;
 import io.blocktics.apps.cms.repository.PageTypeRepository;
 import io.blocktics.apps.cms.repository.SiteRepository;
+import io.blocktics.apps.cms.service.CmsI18nService;
 import io.blocktics.apps.cms.service.CmsMediaService;
 import io.blocktics.platform.api.ObjectProvisioningAPI;
 import io.blocktics.platform.api.WorkflowProvisioningAPI;
@@ -467,6 +469,12 @@ class CmsDeclarativeSiteInitializerHandlerTest {
                   {
                     "slug": "inicio",
                     "title": "Inicio",
+                    "seo": { "image": "media:hero-main", "description": "Declarada" },
+                    "translations": {
+                      "en": { "title": "Home", "seo": { "image": "media:hero.png" } },
+                      "fr": { "title": "Accueil" },
+                      "pt": { "title": "Início", "seo": { "image": "media:no-existe.jpg" } }
+                    },
                     "sections": [
                       {
                         "id": "sec-1",
@@ -497,6 +505,9 @@ class CmsDeclarativeSiteInitializerHandlerTest {
         });
         when(pageRepository.findBySiteIdAndInstanceIdAndSlug(any(), any(), any())).thenReturn(Optional.empty());
         when(pageRepository.save(any(Page.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CmsI18nService i18n = org.mockito.Mockito.mock(CmsI18nService.class);
+        ReflectionTestUtils.setField(handlerWithMedia, "i18nService", i18n);
 
         InitializerContext ctx = new InitializerContext(
                 instanceId, "acme.local", "Acme", "es-CO", "America/Bogota", null, false, initDir, Map.of());
@@ -531,6 +542,27 @@ class CmsDeclarativeSiteInitializerHandlerTest {
         // Page section background imageUrl resuelto a /cms/media/...
         ArgumentCaptor<Page> pageCaptor = ArgumentCaptor.forClass(Page.class);
         verify(pageRepository).save(pageCaptor.capture());
-        assertThat(pageCaptor.getValue().getLayoutData()).contains(hero.getUrl());
+        Page savedPage = pageCaptor.getValue();
+        assertThat(savedPage.getLayoutData()).contains(hero.getUrl());
+
+        // SEO de la página y de cada idioma, también resuelto
+        assertThat(PageSeo.parse(savedPage.getSeoData())).isEqualTo(new PageSeo("", "Declarada", "", hero.getUrl()));
+        verify(i18n).savePageTranslation(any(), any(), org.mockito.ArgumentMatchers.eq("en"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.eq("{\"image\":\"" + hero.getUrl() + "\"}"));
+        verify(i18n).savePageTranslation(any(), any(), org.mockito.ArgumentMatchers.eq("fr"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.isNull());
+        // Una imagen que no existe se omite: no se publica una dirección «media:»
+        verify(i18n).savePageTranslation(any(), any(), org.mockito.ArgumentMatchers.eq("pt"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.isNull());
+
+        // Al volver a aplicar, lo declarado manda y lo demás se conserva
+        savedPage.setSeoData("{\"title\":\"Puesto en el panel\",\"description\":\"Anterior\"}");
+        when(pageRepository.findBySiteIdAndInstanceIdAndSlug(any(), any(), any())).thenReturn(Optional.of(savedPage));
+        handlerWithMedia.initialize(new InitializerContext(instanceId, "acme.local", "Acme", "es-CO", "America/Bogota",
+                null, false, initDir, Map.of("refreshExisting", true)));
+        PageSeo refreshed = PageSeo.parse(savedPage.getSeoData());
+        assertThat(refreshed.title()).isEqualTo("Puesto en el panel");
+        assertThat(refreshed.description()).isEqualTo("Declarada");
+        assertThat(refreshed.image()).startsWith("/cms/media/");
     }
 }

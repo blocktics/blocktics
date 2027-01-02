@@ -166,6 +166,8 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 - Rule: Título y descripción son los de buscadores; si faltan, los de la página o el contenido
 - Rule: La imagen es `seo_data.image` en páginas y la imagen destacada en contenidos; si falta, el logo. Los SVG no se usan
   porque las redes no los muestran
+- Rule: El initializer la toma de `seo` en `pages.json`, por página y por idioma. Al volver a aplicarlo, lo declarado
+  reemplaza a lo guardado y lo demás se conserva
 - Estado: activa
 
 **RULE-SEO-003 — Mapa del sitio**
