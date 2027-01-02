@@ -88,6 +88,20 @@ initializer completo y se revierte la transacción.
 
 ---
 
+## Buscadores y redes
+
+Cada página de `pages.json` acepta `seo`, y también cada idioma en `translations` (RULE-SEO-002). Todos los campos son
+opcionales. La imagen, ideal de 1200 × 630 en JPG o PNG, admite `media:`. Un idioma sin imagen usa la de la página:
+
+```json
+"seo": { "title": "…", "description": "…", "keywords": "…", "image": "media:compartir-es.jpg" },
+"translations": { "en": { "title": "Home", "seo": { "image": "media:compartir-en.jpg" } } }
+```
+
+Con `refreshExisting`, los campos declarados reemplazan a los guardados y los demás se conservan.
+
+---
+
 ## Varios idiomas
 
 El selector aparece en la cabecera si el sitio tiene más de un idioma y el tema lleva `showLocaleSwitcher` (RULE-CONTENT-008).
@@ -100,7 +114,7 @@ Los textos fijos (pie, «Leer más»…) existen en `es`, `en`, `pt`, `fr`, `zh`
 "theme": { "showLocaleSwitcher": true, "headerCtaLabel": "Contacto" },
 "themeTranslations": { "en": { "headerCtaLabel": "Contact", "siteDescription": "Our clinic" } }
 
-// pages.json: título y descripción. Las secciones se comparten
+// pages.json: título, descripción y seo. Las secciones se comparten
 "translations": { "en": { "title": "Home", "description": "Welcome" } }
 
 // pages.json: textos de un widget, dentro de su config

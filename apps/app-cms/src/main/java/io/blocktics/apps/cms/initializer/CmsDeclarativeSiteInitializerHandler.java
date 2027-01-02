@@ -14,6 +14,7 @@ import io.blocktics.apps.cms.domain.PageType;
 import io.blocktics.apps.cms.domain.Site;
 import io.blocktics.apps.cms.domain.VisibilityWindow;
 import io.blocktics.apps.cms.dto.PageLayoutDto;
+import io.blocktics.apps.cms.dto.PageSeo;
 import io.blocktics.apps.cms.initializer.CmsInitializerSpecs.*;
 import io.blocktics.apps.cms.repository.CmsDisplayTemplateRepository;
 import io.blocktics.apps.cms.repository.ContentRepository;
@@ -1134,9 +1135,11 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
                 throw new IllegalStateException("Error serializando layout de página '" + slug + "': " + e.getMessage(), e);
             }
 
+            page.setSeoData(mergeSeo(page.getSeoData(), spec.seo(), mediaUrlsByKey));
+
             Page saved = pageRepository.save(page);
             pagesBySlug.put(slug, saved);
-            savePageTranslations(ctx, saved, spec);
+            savePageTranslations(ctx, saved, spec, mediaUrlsByKey);
             created++;
         }
         return created;
@@ -1168,8 +1171,30 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
         });
     }
 
-    /** {@code pages.json → translations}: título y descripción por idioma (el layout se comparte). */
-    private void savePageTranslations(InitializerContext ctx, Page page, PageSpec spec) {
+    /** Los campos declarados reemplazan a los guardados; los demás, también los puestos en el panel, se conservan. */
+    private String mergeSeo(String current, PageSeoSpec spec, Map<String, String> mediaUrlsByKey) {
+        if (spec == null) return current;
+        PageSeo saved = PageSeo.parse(current);
+        Map<String, String> merged = new LinkedHashMap<>();
+        putSeo(merged, "title", spec.title(), saved.title());
+        putSeo(merged, "description", spec.description(), saved.description());
+        putSeo(merged, "keywords", spec.keywords(), saved.keywords());
+        String image = resolveMediaRef(spec.image(), mediaUrlsByKey);
+        if (image != null && image.trim().startsWith(MEDIA_REF_PREFIX)) {
+            log.warn("Imagen SEO '{}' no encontrada entre los medios del initializer — se omite", image);
+            image = null;
+        }
+        putSeo(merged, "image", image, saved.image());
+        return merged.isEmpty() ? null : objectMapper.writeValueAsString(merged);
+    }
+
+    private static void putSeo(Map<String, String> target, String key, String declared, String saved) {
+        String value = declared != null && !declared.isBlank() ? declared.trim() : saved;
+        if (!value.isBlank()) target.put(key, value);
+    }
+
+    /** {@code pages.json → translations}: título, descripción y SEO por idioma (el layout se comparte). */
+    private void savePageTranslations(InitializerContext ctx, Page page, PageSpec spec, Map<String, String> mediaUrlsByKey) {
         if (i18nService == null || spec.translations() == null) return;
         spec.translations().forEach((locale, tr) -> {
             if (locale == null || locale.isBlank() || tr == null || tr.title() == null || tr.title().isBlank()) return;
@@ -1178,7 +1203,7 @@ public class CmsDeclarativeSiteInitializerHandler implements SiteInitializerHand
                     .findFirst();
             i18nService.savePageTranslation(ctx.instanceId(), page.getId(), locale.trim(), tr.title(), tr.description(),
                     existing.map(io.blocktics.apps.cms.domain.PageTranslation::getLayoutData).orElse(null),
-                    existing.map(io.blocktics.apps.cms.domain.PageTranslation::getSeoData).orElse(null));
+                    mergeSeo(existing.map(io.blocktics.apps.cms.domain.PageTranslation::getSeoData).orElse(null), tr.seo(), mediaUrlsByKey));
         });
     }
 
