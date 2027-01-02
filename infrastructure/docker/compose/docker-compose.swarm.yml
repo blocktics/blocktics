@@ -11,7 +11,7 @@ services:
   # ── Infraestructura ─────────────────────────────────────────────────────────
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     container_name: blocktics-postgres-prod
     environment:
       POSTGRES_DB: blocktics_prod
