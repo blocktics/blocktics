@@ -16,7 +16,7 @@
 #   - /app/static-build → frontend compilado
 #   - /app/media        → biblioteca de medios, solo con BLOCKTICS_MEDIA_STORAGE=disk
 # ==============================================================================
-FROM eclipse-temurin:25.0.5.1_2-jre
+FROM eclipse-temurin:27.0.1.1_4-jre
 
 WORKDIR /app
 
