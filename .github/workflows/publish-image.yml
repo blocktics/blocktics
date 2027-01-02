@@ -55,7 +55,7 @@ jobs:
           [ -n "$DOCKERHUB_IMAGE$GHCR_IMAGE" ] || { echo "::error::Define DOCKERHUB_IMAGE o GHCR_IMAGE"; exit 1; }
 
       - name: Set up Java 25 LTS (Temurin)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
