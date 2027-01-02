@@ -149,6 +149,14 @@ Para reglas del platform (AUTH, SESSION, PASS, USER), ver [docs/business/BUSINES
 - Rule: Guardar desde Apariencia conserva `primaryDark` y `primarySoft` si el color primario no cambia
 - Estado: activa
 
+**RULE-THEME-002 — Icono de la pestaña**
+- Source: `SiteIcon`, `SiteThemeConfig`, `page-view.html`, `site-index.html`, `sites/customizer.html`
+- Rule: `faviconUrl` declara el icono en las páginas del sitio. Vacío = sin etiqueta, y el navegador pide `/favicon.ico`
+- Rule: A los archivos estáticos se les añade `?v=` con una versión calculada de su contenido. Los navegadores guardan el icono
+  durante días y solo lo renuevan si cambia la dirección. Un cambio de archivo se nota en 30 segundos como máximo
+- Rule: Las direcciones de otro dominio, de Documentos y Multimedia o que ya traen `?` se usan tal cual
+- Estado: activa
+
 ## Buscadores y redes
 
 **RULE-SEO-001 — Una dirección principal por página**

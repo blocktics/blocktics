@@ -74,6 +74,7 @@ Opciones de `theme` en `site.json` (también en *Gestión del Sitio → Aparienc
 |---|---|---|
 | `headerLayout` | `classic` · `centered` · `split-cta` · `floating` · `sidebar-left` | Forma de la cabecera. `floating` es una cápsula centrada. |
 | `headerScroll` | `compact` (defecto) · `logo` · `full` | Qué queda de la cabecera `floating` al bajar: más baja con el menú a la vista, solo el logo (el menú vuelve al subir, con el cursor o con el teclado; en táctil queda el botón de menú) o igual. Necesita `headerSticky`. |
+| `faviconUrl` | `/favicon.ico`, `/cms/<sitio>/icono.svg`, `media:<clave>`… | Icono de la pestaña. Se le añade una versión según su contenido, para que el navegador lo renueve al cambiarlo. Vacío: el navegador pide `/favicon.ico`. |
 | `colorScheme` | `light` (defecto) · `dark` · `system` | Esquema inicial del sitio. |
 | `colorSchemeToggle` | `true` / `false` | Botón sol/luna en la cabecera; la elección del visitante se guarda en su navegador. |
 | `darkSurfaceColor` · `darkCardColor` · `darkTextColor` | `#rrggbb` | Paleta del modo oscuro (fondo, tarjetas/cabecera, texto). |

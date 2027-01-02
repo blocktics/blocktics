@@ -562,6 +562,12 @@ class PlatformSmokeIntegrationTest {
                     .containsOnlyOnce("href=\"https://www.blocktics.org\" target=\"_blank\" rel=\"noopener nofollow\"")
                     .containsOnlyOnce("<meta name=\"generator\" content=\"BlockTics (https://www.blocktics.org)\">");
             }
+            // RULE-THEME-002: sin faviconUrl no hay etiqueta; con él, la dirección lleva versión
+            assertThat(completePage("/public/smoke-paginas/hija")).doesNotContain("rel=\"icon\"");
+            jdbcTemplate.update("UPDATE sites SET config = jsonb_build_object('theme', jsonb_build_object('faviconUrl', "
+                + "'/images/brand/favicon.svg')) WHERE id = ?", site);
+            assertThat(completePage("/public/smoke-paginas/hija"))
+                .containsPattern("<link rel=\"icon\" href=\"/images/brand/favicon\\.svg\\?v=[0-9a-f]{8}\">");
             assertThat(completePage("/public/smoke-paginas/hija-de-reservada"))
                 .as("un visitante anónimo no ve la página privada").doesNotContain("Madre reservada");
             assertThat(completePage("/public/smoke-paginas/aviso")).contains("Texto del aviso");

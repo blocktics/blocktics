@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="generator" th:if="${@siteGenerator.content() != null}" th:content="${@siteGenerator.content()}">
+    <th:block th:with="icon=${@siteIcon.href(site)}"><link rel="icon" th:if="${icon != null}" th:href="${icon}"></th:block>
     <title th:text="${pageSeo != null and pageSeo.hasTitle() ? pageSeo.title : pageTitle + ' — ' + site.name}">Página — Sitio</title>
     <meta name="description" th:if="${pageSeo != null and pageSeo.hasDescription()}" th:content="${pageSeo.description}">
     <meta name="description" th:if="${(pageSeo == null or !pageSeo.hasDescription()) and !#strings.isEmpty(pageDescription)}"
